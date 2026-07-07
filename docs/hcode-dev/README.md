@@ -1,0 +1,22 @@
+# HCode 开发过程文档
+
+本目录记录 HCode 基于 Codex 全量源码二次开发过程中的工程产物，不替代 `docs/需求文档` 中的需求总纲。
+
+## 当前文件
+
+- `local-docs-index.md`: 本地需求文档索引与 P0/P1 有效目标。
+- `plugin-skill-usage-report.md`: 本轮可用插件、Skills、MCP 与实际使用策略。
+- `codex-source-map.md`: Codex 主链路源码入口与职责映射。
+- `hcode-extension-points.md`: HCode 第一阶段和后续扩展点。
+- `reasonix-feature-reference.md`: Reasonix 源码位置、许可状态与可参考功能。
+- `hcode-auto-task-board.md`: HCode 自动执行任务板。
+- `hcode-execution-report.md`: 本轮执行报告、命令和风险。
+- `hcode-cli-notes.md`: HCode CLI 当前命令与边界。
+- `hcode-skill-routing-notes.md`: Skill/Knowledge 路由模型说明。
+- `hcode-migration-notes.md`: 迁移复刻引擎与 CLI/skill 设计说明。
+- `hcode-provider-notes.md`: 模型供应商配置、安全边界与 provider CLI 说明。
+- `openharmony-docs-source.md`: OpenHarmony 官方文档外部仓库同步与轻量索引建议。
+
+## 当前阶段结论
+
+当前已完成 P0/P1/P2/P2.5/P3/P5 基础能力，并进入 P4 provider 配置阶段。新增能力保持为独立 Rust crate 与 skills/knowledge 资源，仍未接入或改写 `codex-core`、`patch`、`exec`、`model-provider` 主流程；app-server v2 已开始增加 HCode 专属只读 API。

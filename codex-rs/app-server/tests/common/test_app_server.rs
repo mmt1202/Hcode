@@ -40,6 +40,9 @@ use codex_app_server_protocol::FsWriteFileParams;
 use codex_app_server_protocol::GetAccountParams;
 use codex_app_server_protocol::GetAuthStatusParams;
 use codex_app_server_protocol::GetConversationSummaryParams;
+use codex_app_server_protocol::HcodeProviderConfigValidateParams;
+use codex_app_server_protocol::HcodeProviderDefaultsListParams;
+use codex_app_server_protocol::HcodeProviderRecommendParams;
 use codex_app_server_protocol::HooksListParams;
 use codex_app_server_protocol::InitializeCapabilities;
 use codex_app_server_protocol::InitializeParams;
@@ -762,6 +765,35 @@ impl TestAppServer {
         let params = Some(serde_json::to_value(params)?);
         self.send_request("modelProvider/capabilities/read", params)
             .await
+    }
+
+    /// Send a `hcodeProvider/defaults/list` JSON-RPC request.
+    pub async fn send_hcode_provider_defaults_list_request(
+        &mut self,
+        params: HcodeProviderDefaultsListParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeProvider/defaults/list", params)
+            .await
+    }
+
+    /// Send a `hcodeProvider/config/validate` JSON-RPC request.
+    pub async fn send_hcode_provider_config_validate_request(
+        &mut self,
+        params: HcodeProviderConfigValidateParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeProvider/config/validate", params)
+            .await
+    }
+
+    /// Send a `hcodeProvider/recommend` JSON-RPC request.
+    pub async fn send_hcode_provider_recommend_request(
+        &mut self,
+        params: HcodeProviderRecommendParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeProvider/recommend", params).await
     }
 
     /// Send an `experimentalFeature/list` JSON-RPC request.

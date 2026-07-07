@@ -1,0 +1,2 @@
+@Component
+export struct UserCard {}

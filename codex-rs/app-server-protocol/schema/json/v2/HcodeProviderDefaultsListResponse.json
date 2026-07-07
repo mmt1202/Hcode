@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "HcodeModelCapability": {
+      "enum": [
+        "reasoning",
+        "code",
+        "longContext",
+        "toolCalling",
+        "vision",
+        "design",
+        "lowCost",
+        "localExecution",
+        "enterprisePolicy"
+      ],
+      "type": "string"
+    },
+    "HcodeProviderKind": {
+      "enum": [
+        "openAiCompatible",
+        "deepSeek",
+        "qwen",
+        "local",
+        "enterpriseGateway"
+      ],
+      "type": "string"
+    },
+    "HcodeProviderProfile": {
+      "properties": {
+        "baseUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "capabilities": {
+          "items": {
+            "$ref": "#/definitions/HcodeModelCapability"
+          },
+          "type": "array"
+        },
+        "defaultModel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "envKey": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/HcodeProviderKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "priority": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "secretRef": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "usageNotes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "capabilities",
+        "id",
+        "kind",
+        "name",
+        "usageNotes"
+      ],
+      "type": "object"
+    }
+  },
+  "properties": {
+    "data": {
+      "items": {
+        "$ref": "#/definitions/HcodeProviderProfile"
+      },
+      "type": "array"
+    },
+    "nextCursor": {
+      "description": "Opaque cursor to pass to the next call to continue after the last item. If None, there are no more items to return.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "data"
+  ],
+  "title": "HcodeProviderDefaultsListResponse",
+  "type": "object"
+}

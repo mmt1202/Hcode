@@ -1,0 +1,2 @@
+@Observed
+export class AppState {}

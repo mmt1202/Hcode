@@ -37,6 +37,137 @@ pub struct ModelProviderCapabilitiesReadResponse {
     pub web_search: bool,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeProviderDefaultsListParams {
+    /// Opaque pagination cursor returned by a previous call.
+    #[ts(optional = nullable)]
+    pub cursor: Option<String>,
+    /// Optional page size; defaults to a reasonable server-side value.
+    #[ts(optional = nullable)]
+    pub limit: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeProviderKind {
+    OpenAiCompatible,
+    DeepSeek,
+    Qwen,
+    Local,
+    EnterpriseGateway,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeModelCapability {
+    Reasoning,
+    Code,
+    LongContext,
+    ToolCalling,
+    Vision,
+    Design,
+    LowCost,
+    LocalExecution,
+    EnterprisePolicy,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeProviderTask {
+    SourceAnalysis,
+    ArkTsFix,
+    Documentation,
+    Migration,
+    LogDiagnosis,
+    UiDesign,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeProviderProfile {
+    pub id: String,
+    pub name: String,
+    pub kind: HcodeProviderKind,
+    pub base_url: Option<String>,
+    pub env_key: Option<String>,
+    pub secret_ref: Option<String>,
+    pub default_model: Option<String>,
+    pub priority: Option<u32>,
+    pub capabilities: Vec<HcodeModelCapability>,
+    pub usage_notes: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeProviderDefaultsListResponse {
+    pub data: Vec<HcodeProviderProfile>,
+    /// Opaque cursor to pass to the next call to continue after the last item.
+    /// If None, there are no more items to return.
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeProviderConfigValidateParams {
+    pub config_toml: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeProviderValidationIssue {
+    pub provider_id: Option<String>,
+    pub field: String,
+    pub message: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeProviderConfigValidateResponse {
+    pub provider_count: usize,
+    pub valid: bool,
+    pub issues: Vec<HcodeProviderValidationIssue>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeProviderRecommendParams {
+    pub task: HcodeProviderTask,
+    /// Optional HCode provider TOML. When omitted, built-in provider templates are used.
+    #[ts(optional = nullable)]
+    pub config_toml: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeProviderRecommendation {
+    pub provider_id: String,
+    pub name: String,
+    pub kind: HcodeProviderKind,
+    pub default_model: Option<String>,
+    pub score: u32,
+    pub reasons: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeProviderRecommendResponse {
+    pub task: HcodeProviderTask,
+    pub recommendations: Vec<HcodeProviderRecommendation>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]

@@ -41,6 +41,12 @@ members = [
     "core-plugins",
     "core-skills",
     "hooks",
+    "hcode-cli",
+    "hcode-harmony",
+    "hcode-migration",
+    "hcode-provider",
+    "hcode-skills",
+    "hcode-tools",
     "secrets",
     "exec",
     "file-system",
@@ -191,6 +197,12 @@ codex-file-search = { path = "file-search" }
 codex-file-watcher = { path = "file-watcher" }
 codex-git-utils = { path = "git-utils" }
 codex-hooks = { path = "hooks" }
+codex-hcode-cli = { path = "hcode-cli" }
+codex-hcode-harmony = { path = "hcode-harmony" }
+codex-hcode-migration = { path = "hcode-migration" }
+codex-hcode-provider = { path = "hcode-provider" }
+codex-hcode-skills = { path = "hcode-skills" }
+codex-hcode-tools = { path = "hcode-tools" }
 codex-keyring-store = { path = "keyring-store" }
 codex-linux-sandbox = { path = "linux-sandbox" }
 codex-lmstudio = { path = "lmstudio" }

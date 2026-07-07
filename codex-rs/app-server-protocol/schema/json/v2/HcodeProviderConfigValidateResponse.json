@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "HcodeProviderValidationIssue": {
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "providerId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "field",
+        "message"
+      ],
+      "type": "object"
+    }
+  },
+  "properties": {
+    "issues": {
+      "items": {
+        "$ref": "#/definitions/HcodeProviderValidationIssue"
+      },
+      "type": "array"
+    },
+    "providerCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "valid": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "issues",
+    "providerCount",
+    "valid"
+  ],
+  "title": "HcodeProviderConfigValidateResponse",
+  "type": "object"
+}

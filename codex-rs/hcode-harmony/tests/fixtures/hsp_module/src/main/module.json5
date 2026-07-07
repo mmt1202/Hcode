@@ -1,0 +1,6 @@
+{
+  "module": {
+    "name": "hsp_module",
+    "type": "shared"
+  }
+}

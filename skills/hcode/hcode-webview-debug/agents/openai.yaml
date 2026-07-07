@@ -1,0 +1,4 @@
+interface:
+  display_name: "HCode WebView Debug"
+  short_description: "Debug Harmony WebView injection and lifecycle problems."
+  default_prompt: "Use $hcode-webview-debug to diagnose this Harmony WebView issue."

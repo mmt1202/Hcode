@@ -1,0 +1,4 @@
+interface:
+  display_name: "HCode Video Performance"
+  short_description: "Diagnose Harmony video, swiper, and first-frame performance."
+  default_prompt: "Use $hcode-video-performance to analyze this Harmony video performance problem."

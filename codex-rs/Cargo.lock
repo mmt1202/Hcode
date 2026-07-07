@@ -1990,6 +1990,7 @@ dependencies = [
  "codex-git-utils",
  "codex-goal-extension",
  "codex-guardian",
+ "codex-hcode-provider",
  "codex-home",
  "codex-hooks",
  "codex-image-generation-extension",
@@ -3177,6 +3178,64 @@ dependencies = [
  "codex-core",
  "codex-extension-api",
  "codex-protocol",
+]
+
+[[package]]
+name = "codex-hcode-cli"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "codex-hcode-harmony",
+ "codex-hcode-migration",
+ "codex-hcode-provider",
+ "codex-hcode-skills",
+ "codex-hcode-tools",
+ "pretty_assertions",
+ "tempfile",
+]
+
+[[package]]
+name = "codex-hcode-harmony"
+version = "0.0.0"
+dependencies = [
+ "codex-utils-cargo-bin",
+ "pretty_assertions",
+]
+
+[[package]]
+name = "codex-hcode-migration"
+version = "0.0.0"
+dependencies = [
+ "pretty_assertions",
+ "tempfile",
+]
+
+[[package]]
+name = "codex-hcode-provider"
+version = "0.0.0"
+dependencies = [
+ "codex-model-provider-info",
+ "pretty_assertions",
+ "serde",
+ "toml 0.9.11+spec-1.1.0",
+]
+
+[[package]]
+name = "codex-hcode-skills"
+version = "0.0.0"
+dependencies = [
+ "codex-hcode-harmony",
+ "codex-hcode-migration",
+ "codex-hcode-tools",
+ "pretty_assertions",
+]
+
+[[package]]
+name = "codex-hcode-tools"
+version = "0.0.0"
+dependencies = [
+ "pretty_assertions",
 ]
 
 [[package]]

@@ -1,0 +1,4 @@
+interface:
+  display_name: "HCode ArkUI State"
+  short_description: "Review ArkUI state decorators and component data flow."
+  default_prompt: "Use $hcode-arkui-state to review this ArkUI state issue and suggest a fix."

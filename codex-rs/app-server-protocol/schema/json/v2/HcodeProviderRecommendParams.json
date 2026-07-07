@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "HcodeProviderTask": {
+      "enum": [
+        "sourceAnalysis",
+        "arkTsFix",
+        "documentation",
+        "migration",
+        "logDiagnosis",
+        "uiDesign"
+      ],
+      "type": "string"
+    }
+  },
+  "properties": {
+    "configToml": {
+      "description": "Optional HCode provider TOML. When omitted, built-in provider templates are used.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "task": {
+      "$ref": "#/definitions/HcodeProviderTask"
+    }
+  },
+  "required": [
+    "task"
+  ],
+  "title": "HcodeProviderRecommendParams",
+  "type": "object"
+}

@@ -29,6 +29,7 @@ use crate::request_processors::ExternalAgentConfigRequestProcessorArgs;
 use crate::request_processors::FeedbackRequestProcessor;
 use crate::request_processors::FsRequestProcessor;
 use crate::request_processors::GitRequestProcessor;
+use crate::request_processors::HcodeProviderRequestProcessor;
 use crate::request_processors::InitializeRequestProcessor;
 use crate::request_processors::MarketplaceRequestProcessor;
 use crate::request_processors::McpRequestProcessor;
@@ -198,6 +199,7 @@ pub(crate) struct MessageProcessor {
     feedback_processor: FeedbackRequestProcessor,
     fs_processor: FsRequestProcessor,
     git_processor: GitRequestProcessor,
+    hcode_provider_processor: HcodeProviderRequestProcessor,
     initialize_processor: InitializeRequestProcessor,
     marketplace_processor: MarketplaceRequestProcessor,
     mcp_processor: McpRequestProcessor,
@@ -443,6 +445,7 @@ impl MessageProcessor {
             state_db.clone(),
         );
         let git_processor = GitRequestProcessor::new();
+        let hcode_provider_processor = HcodeProviderRequestProcessor::new();
         let initialize_processor = InitializeRequestProcessor::new(
             outgoing.clone(),
             analytics_events_client.clone(),
@@ -567,6 +570,7 @@ impl MessageProcessor {
             feedback_processor,
             fs_processor,
             git_processor,
+            hcode_provider_processor,
             initialize_processor,
             marketplace_processor,
             mcp_processor,
@@ -1090,6 +1094,15 @@ impl MessageProcessor {
                 .model_provider_capabilities_read()
                 .await
                 .map(|response| Some(response.into())),
+            ClientRequest::HcodeProviderDefaultsList { params, .. } => {
+                self.hcode_provider_processor.defaults_list(params).await
+            }
+            ClientRequest::HcodeProviderConfigValidate { params, .. } => {
+                self.hcode_provider_processor.config_validate(params).await
+            }
+            ClientRequest::HcodeProviderRecommend { params, .. } => {
+                self.hcode_provider_processor.recommend(params).await
+            }
             ClientRequest::ThreadStart { params, .. } => {
                 self.thread_processor
                     .thread_start(

@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "HcodeProviderKind": {
+      "enum": [
+        "openAiCompatible",
+        "deepSeek",
+        "qwen",
+        "local",
+        "enterpriseGateway"
+      ],
+      "type": "string"
+    },
+    "HcodeProviderRecommendation": {
+      "properties": {
+        "defaultModel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/definitions/HcodeProviderKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "providerId": {
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "score": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "providerId",
+        "reasons",
+        "score"
+      ],
+      "type": "object"
+    },
+    "HcodeProviderTask": {
+      "enum": [
+        "sourceAnalysis",
+        "arkTsFix",
+        "documentation",
+        "migration",
+        "logDiagnosis",
+        "uiDesign"
+      ],
+      "type": "string"
+    }
+  },
+  "properties": {
+    "recommendations": {
+      "items": {
+        "$ref": "#/definitions/HcodeProviderRecommendation"
+      },
+      "type": "array"
+    },
+    "task": {
+      "$ref": "#/definitions/HcodeProviderTask"
+    }
+  },
+  "required": [
+    "recommendations",
+    "task"
+  ],
+  "title": "HcodeProviderRecommendResponse",
+  "type": "object"
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "HCode Migration"
+  short_description: "Plan source app migration to HarmonyOS."
+  default_prompt: "Use $hcode-migration to analyze this source project and produce a HarmonyOS migration plan."

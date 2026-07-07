@@ -1532,6 +1532,78 @@
             },
             "method": {
               "enum": [
+                "hcodeProvider/defaults/list"
+              ],
+              "title": "HcodeProvider/defaults/listRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeProviderDefaultsListParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeProvider/defaults/listRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeProvider/config/validate"
+              ],
+              "title": "HcodeProvider/config/validateRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeProviderConfigValidateParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeProvider/config/validateRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeProvider/recommend"
+              ],
+              "title": "HcodeProvider/recommendRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeProviderRecommendParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeProvider/recommendRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
                 "experimentalFeature/list"
               ],
               "title": "ExperimentalFeature/listRequestMethod",
@@ -10743,6 +10815,290 @@
           "threadId"
         ],
         "title": "GuardianWarningNotification",
+        "type": "object"
+      },
+      "HcodeModelCapability": {
+        "enum": [
+          "reasoning",
+          "code",
+          "longContext",
+          "toolCalling",
+          "vision",
+          "design",
+          "lowCost",
+          "localExecution",
+          "enterprisePolicy"
+        ],
+        "type": "string"
+      },
+      "HcodeProviderConfigValidateParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "configToml": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "configToml"
+        ],
+        "title": "HcodeProviderConfigValidateParams",
+        "type": "object"
+      },
+      "HcodeProviderConfigValidateResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeProviderValidationIssue"
+            },
+            "type": "array"
+          },
+          "providerCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "issues",
+          "providerCount",
+          "valid"
+        ],
+        "title": "HcodeProviderConfigValidateResponse",
+        "type": "object"
+      },
+      "HcodeProviderDefaultsListParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "cursor": {
+            "description": "Opaque pagination cursor returned by a previous call.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "description": "Optional page size; defaults to a reasonable server-side value.",
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "title": "HcodeProviderDefaultsListParams",
+        "type": "object"
+      },
+      "HcodeProviderDefaultsListResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeProviderProfile"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Opaque cursor to pass to the next call to continue after the last item. If None, there are no more items to return.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "HcodeProviderDefaultsListResponse",
+        "type": "object"
+      },
+      "HcodeProviderKind": {
+        "enum": [
+          "openAiCompatible",
+          "deepSeek",
+          "qwen",
+          "local",
+          "enterpriseGateway"
+        ],
+        "type": "string"
+      },
+      "HcodeProviderProfile": {
+        "properties": {
+          "baseUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capabilities": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeModelCapability"
+            },
+            "type": "array"
+          },
+          "defaultModel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "envKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/definitions/v2/HcodeProviderKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "priority": {
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "secretRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usageNotes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "capabilities",
+          "id",
+          "kind",
+          "name",
+          "usageNotes"
+        ],
+        "type": "object"
+      },
+      "HcodeProviderRecommendParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "configToml": {
+            "description": "Optional HCode provider TOML. When omitted, built-in provider templates are used.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "task": {
+            "$ref": "#/definitions/v2/HcodeProviderTask"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "title": "HcodeProviderRecommendParams",
+        "type": "object"
+      },
+      "HcodeProviderRecommendResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "recommendations": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeProviderRecommendation"
+            },
+            "type": "array"
+          },
+          "task": {
+            "$ref": "#/definitions/v2/HcodeProviderTask"
+          }
+        },
+        "required": [
+          "recommendations",
+          "task"
+        ],
+        "title": "HcodeProviderRecommendResponse",
+        "type": "object"
+      },
+      "HcodeProviderRecommendation": {
+        "properties": {
+          "defaultModel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/definitions/v2/HcodeProviderKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "providerId": {
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "score": {
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "providerId",
+          "reasons",
+          "score"
+        ],
+        "type": "object"
+      },
+      "HcodeProviderTask": {
+        "enum": [
+          "sourceAnalysis",
+          "arkTsFix",
+          "documentation",
+          "migration",
+          "logDiagnosis",
+          "uiDesign"
+        ],
+        "type": "string"
+      },
+      "HcodeProviderValidationIssue": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "providerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
         "type": "object"
       },
       "HookCompletedNotification": {

@@ -1232,6 +1232,67 @@
       },
       "type": "object"
     },
+    "HcodeProviderConfigValidateParams": {
+      "properties": {
+        "configToml": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "configToml"
+      ],
+      "type": "object"
+    },
+    "HcodeProviderDefaultsListParams": {
+      "properties": {
+        "cursor": {
+          "description": "Opaque pagination cursor returned by a previous call.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit": {
+          "description": "Optional page size; defaults to a reasonable server-side value.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "HcodeProviderRecommendParams": {
+      "properties": {
+        "configToml": {
+          "description": "Optional HCode provider TOML. When omitted, built-in provider templates are used.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "task": {
+          "$ref": "#/definitions/HcodeProviderTask"
+        }
+      },
+      "required": [
+        "task"
+      ],
+      "type": "object"
+    },
+    "HcodeProviderTask": {
+      "enum": [
+        "sourceAnalysis",
+        "arkTsFix",
+        "documentation",
+        "migration",
+        "logDiagnosis",
+        "uiDesign"
+      ],
+      "type": "string"
+    },
     "HookMigration": {
       "properties": {
         "name": {
@@ -6127,6 +6188,78 @@
         "params"
       ],
       "title": "ModelProvider/capabilities/readRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeProvider/defaults/list"
+          ],
+          "title": "HcodeProvider/defaults/listRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeProviderDefaultsListParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeProvider/defaults/listRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeProvider/config/validate"
+          ],
+          "title": "HcodeProvider/config/validateRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeProviderConfigValidateParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeProvider/config/validateRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeProvider/recommend"
+          ],
+          "title": "HcodeProvider/recommendRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeProviderRecommendParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeProvider/recommendRequest",
       "type": "object"
     },
     {

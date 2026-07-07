@@ -1,0 +1,30 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "codex-hcode-cli"
+version.workspace = true
+
+[[bin]]
+name = "hcode"
+path = "src/main.rs"
+
+[lib]
+doctest = false
+name = "codex_hcode_cli"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { workspace = true, features = ["derive"] }
+codex-hcode-harmony = { workspace = true }
+codex-hcode-migration = { workspace = true }
+codex-hcode-provider = { workspace = true }
+codex-hcode-skills = { workspace = true }
+codex-hcode-tools = { workspace = true }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+tempfile = { workspace = true }

@@ -1,0 +1,432 @@
+# HCode 执行报告
+
+## 本轮目标
+
+完成 HCode P0/P1 第一批工程基础: 过程文档、Reasonix 参考边界、Codex 主链路映射、独立 HarmonyOS/OpenHarmony 项目识别 crate、fixtures 和测试验证。
+
+## 新增代码
+
+- `D:\Hcode\codex-rs\hcode-harmony\Cargo.toml`
+- `D:\Hcode\codex-rs\hcode-harmony\BUILD.bazel`
+- `D:\Hcode\codex-rs\hcode-harmony\src\lib.rs`
+- `D:\Hcode\codex-rs\hcode-harmony\src\analyzer.rs`
+- `D:\Hcode\codex-rs\hcode-harmony\src\renderer.rs`
+- `D:\Hcode\codex-rs\hcode-harmony\tests\analyzer.rs`
+- `D:\Hcode\codex-rs\hcode-harmony\tests\detector.rs`
+- `D:\Hcode\codex-rs\hcode-harmony\tests\fixtures\...`
+- `D:\Hcode\codex-rs\hcode-tools\Cargo.toml`
+- `D:\Hcode\codex-rs\hcode-tools\BUILD.bazel`
+- `D:\Hcode\codex-rs\hcode-tools\src\lib.rs`
+- `D:\Hcode\codex-rs\hcode-tools\tests\tooling.rs`
+- `D:\Hcode\codex-rs\hcode-cli\Cargo.toml`
+- `D:\Hcode\codex-rs\hcode-cli\BUILD.bazel`
+- `D:\Hcode\codex-rs\hcode-cli\src\main.rs`
+- `D:\Hcode\codex-rs\hcode-cli\src\lib.rs`
+- `D:\Hcode\codex-rs\hcode-skills\Cargo.toml`
+- `D:\Hcode\codex-rs\hcode-skills\BUILD.bazel`
+- `D:\Hcode\codex-rs\hcode-skills\src\lib.rs`
+- `D:\Hcode\codex-rs\hcode-migration\Cargo.toml`
+- `D:\Hcode\codex-rs\hcode-migration\BUILD.bazel`
+- `D:\Hcode\codex-rs\hcode-migration\src\lib.rs`
+- `D:\Hcode\codex-rs\hcode-provider\Cargo.toml`
+- `D:\Hcode\codex-rs\hcode-provider\BUILD.bazel`
+- `D:\Hcode\codex-rs\hcode-provider\src\lib.rs`
+- `D:\Hcode\codex-rs\hcode-provider\src\config.rs`
+- `D:\Hcode\codex-rs\hcode-provider\src\defaults.rs`
+- `D:\Hcode\codex-rs\hcode-provider\src\strategy.rs`
+- `D:\Hcode\codex-rs\hcode-provider\src\render.rs`
+- `D:\Hcode\codex-rs\app-server\src\request_processors\hcode_provider_processor.rs`
+- `D:\Hcode\codex-rs\app-server\tests\suite\v2\hcode_provider.rs`
+- `D:\Hcode\skills\hcode\hcode-arkts-fix\...`
+- `D:\Hcode\skills\hcode\hcode-arkui-state\...`
+- `D:\Hcode\skills\hcode\hcode-webview-debug\...`
+- `D:\Hcode\skills\hcode\hcode-video-performance\...`
+- `D:\Hcode\skills\hcode\hcode-migration\...`
+- `D:\Hcode\knowledge\hcode\...`
+
+## 修改代码
+
+- `D:\Hcode\codex-rs\Cargo.toml`: workspace 增加 `hcode-harmony`、`hcode-tools`、`hcode-cli`、`hcode-skills`、`hcode-migration`、`hcode-provider`。
+- `D:\Hcode\codex-rs\Cargo.lock`: 增加并串接 `codex-hcode-harmony`、`codex-hcode-tools`、`codex-hcode-cli`、`codex-hcode-skills`、`codex-hcode-migration`、`codex-hcode-provider` package 条目。
+- `D:\Hcode\codex-rs\hcode-cli\Cargo.toml`: 增加 `codex-hcode-provider` 依赖。
+- `D:\Hcode\codex-rs\hcode-cli\src\lib.rs`: 增加 `hcode providers` 命令组。
+- `D:\Hcode\codex-rs\app-server-protocol\src\protocol\v2\model.rs`: 增加 HCode provider v2 payload 类型。
+- `D:\Hcode\codex-rs\app-server-protocol\src\protocol\common.rs`: 增加 `hcodeProvider/*` JSON-RPC 方法声明。
+- `D:\Hcode\codex-rs\app-server\Cargo.toml`: 增加 `codex-hcode-provider` 依赖。
+- `D:\Hcode\codex-rs\app-server\src\message_processor.rs`: 分发 `hcodeProvider/defaults/list`、`hcodeProvider/config/validate`、`hcodeProvider/recommend`。
+- `D:\Hcode\codex-rs\app-server\README.md`: 增加 HCode provider app-server API 说明。
+- `D:\Hcode\docs\hcode-dev\README.md`: 补充 provider 阶段文档索引。
+- `D:\Hcode\docs\hcode-dev\hcode-auto-task-board.md`: 增加 P4 provider 任务板。
+- `D:\Hcode\docs\hcode-dev\openharmony-docs-source.md`: 记录 OpenHarmony 官方 docs 外部仓库同步与轻量索引策略。
+
+## 新增 crate
+
+- Cargo package: `codex-hcode-harmony`
+- Rust library crate: `codex_hcode_harmony`
+- Workspace path: `D:\Hcode\codex-rs\hcode-harmony`
+- Cargo package: `codex-hcode-tools`
+- Rust library crate: `codex_hcode_tools`
+- Workspace path: `D:\Hcode\codex-rs\hcode-tools`
+- Cargo package: `codex-hcode-cli`
+- Rust library crate: `codex_hcode_cli`
+- Binary: `hcode`
+- Workspace path: `D:\Hcode\codex-rs\hcode-cli`
+- Cargo package: `codex-hcode-skills`
+- Rust library crate: `codex_hcode_skills`
+- Workspace path: `D:\Hcode\codex-rs\hcode-skills`
+- Cargo package: `codex-hcode-migration`
+- Rust library crate: `codex_hcode_migration`
+- Workspace path: `D:\Hcode\codex-rs\hcode-migration`
+- Cargo package: `codex-hcode-provider`
+- Rust library crate: `codex_hcode_provider`
+- Workspace path: `D:\Hcode\codex-rs\hcode-provider`
+
+## 实现能力
+
+`ProjectDetector` 当前识别:
+
+- `oh-package.json5`
+- `build-profile.json5`
+- `hvigorfile.ts`
+- `module.json5`
+- `AppScope/app.json5`
+- `entry/src/main/ets`
+- 多 module 目录
+- OpenHarmony `applications` + `foundation` 布局
+- HAR/HSP module 类型轻量识别
+- Windows 风格 root path 兼容
+
+输出模型包含:
+
+- `is_harmony_project`
+- `project_root`
+- `project_type`
+- `modules`
+- `entry_module`
+- `arkts_roots`
+- `build_files`
+- `manifest_files`
+- `package_files`
+- `detected_features`
+- `warnings`
+
+`ProjectAnalyzer` 当前分析:
+
+- 页面结构: `pages` 目录下 `.ets` 文件。
+- 组件结构: `components` 目录下 `.ets` 文件。
+- API 层: `api`、`apis`、`service`、`services`、`network`、`http` 目录下 `.ets` 文件。
+- 状态管理: `state`、`states`、`store`、`stores`、`viewmodel`、`viewmodels` 目录下 `.ets` 文件。
+- 路由配置: `main_pages.json`。
+- 资源目录: `src/main/resources`。
+- 构建配置汇总: build files、manifest files、package files。
+- 风险和建议: 非 Harmony 项目、缺少构建配置、缺少 module manifest、缺少页面结构、缺少资源目录、缺少 API 层、缺少状态管理。
+
+`ProjectReport::to_chinese_summary` 当前输出稳定中文摘要:
+
+- 项目概览: 是否 Harmony 项目、项目类型、项目根目录、模块数量、入口模块。
+- 模块结构: 模块类型、模块路径、ArkTS 根目录、页面、组件、接口层、状态管理、路由配置、资源目录。
+- 构建配置: build-profile、hvigorfile、module.json5、oh-package、AppScope app.json5。
+- 潜在风险: P1 结构风险列表或无风险提示。
+- 后续建议: 与风险对应的下一步动作和 AppGallery 检查清单提示。
+
+
+`HarmonyToolRegistry` 当前建模:
+
+- 工具目录: `hvigor`、`ohpm`、`hdc`、`hilog`。
+- 候选命令: Windows wrapper 和裸命令名称，例如 `hvigorw.bat` / `hvigor`。
+- 检测输入: 已知可执行路径列表，第一版不扫描系统 PATH，不执行真实工具。
+- 检测输出: `ToolDetectionSummary`、`ToolDetectionReport`、`DetectedTool`、`DetectionStatus`。
+- 中文摘要: 工具总数、已发现、缺失、每个工具的命令、路径和候选命令。
+
+P2 第一版边界:
+
+- 不执行 `hvigor build`、`ohpm install`、`hdc` 或 `hilog`。
+- 不绕过 Codex execpolicy / approval。
+- 后续真实命令执行必须由 Codex 既有 exec/app-server 链路发起。
+
+P2 第二版命令模型:
+
+- `HarmonyToolAction`: 建模 `hvigor build`、`ohpm install`、`hdc list targets`、`hdc install`、`hdc shell aa start`、`hilog read`。
+- `ToolCommandRequest`: 描述待执行程序、参数、工作目录、工具类型和动作类型。
+- `ToolExecutionPolicy`: 当前所有请求都标记为 `RequiresCodexExecPolicyApproval`。
+- `ToolCommandResult`: 捕获 stdout、stderr、exit code 和成功/失败状态。
+- 当前仍不直接执行真实 HarmonyOS 工具命令。
+
+P2 第三版执行/诊断边界:
+
+- `ToolExecutionAdapter`: 明确真实执行必须由外层 Codex exec/approval 链路实现，`hcode-tools` 本身不直接起进程。
+- `ToolExecutionOutcome`: 区分策略阻断和命令完成结果。
+- `ToolDiagnostic`: 结构化承载工具类型、严重级别、位置、消息和原始日志。
+- `ToolDiagnosticKind`: 区分 `arkTsCompileError`、`hvigorConfigError`、`ohpmDependencyError`、`hdcDeviceError`、`hdcInstallError`、`hilogErrorLog`、`commandFailure`。
+- 已支持多类基础诊断: ArkTS/hvigor 文件定位错误、hvigor 配置错误、ohpm 依赖解析失败、hdc 无设备、hdc 安装失败、hilog 错误日志、非 ArkTS 的通用失败诊断。
+- `ToolCommandResult` 现在保留来源 `tool`，避免后续 diagnostics 归因错误。
+- `ToolCommandResult::to_chinese_summary`: 输出稳定的命令诊断摘要，包含工具、状态、退出码、diagnostic severity/kind/location/message 明细。
+
+P2.5 本地可调用入口:
+
+- 新增独立 `codex-hcode-cli` crate，避免直接深改 Codex 主 CLI 或 app-server v2 协议。
+- `hcode project detect [PROJECT_ROOT]`: 调用 `ProjectDetector::detect()` 并输出中文项目识别摘要。
+- `hcode project analyze [PROJECT_ROOT]`: 调用 `ProjectAnalyzer::analyze()` 并输出中文项目分析报告。
+- `hcode tools detect --workspace <DIR> [--candidate <PATH>...] [--no-path-env]`: 从 PATH 中实际存在的 Harmony 工具文件和显式候选路径生成工具链检测摘要。
+- `hcode diagnostics summarize --tool <hvigor|ohpm|hdc|hilog> --exit-code <CODE> [--stdout|--stdout-file] [--stderr|--stderr-file]`: 将已捕获日志转换为 HCode 命令诊断摘要。
+- `hcode skills route-diagnostics --tool <hvigor|ohpm|hdc|hilog> ...`: 根据已捕获日志推荐 HCode Skill 和 Knowledge 文件。
+- `hcode skills route-project [PROJECT_ROOT]`: 根据项目结构风险推荐 HCode Skill 和 Knowledge 文件。
+- `hcode migration detect [SOURCE_ROOT]`: 调用 `SourceProjectDetector::detect()`，输出源项目技术栈、检测特征和迁移桶统计。
+- `hcode migration plan [SOURCE_ROOT] --target <TARGET_PROJECT>`: 调用 `MigrationAnalyzer::analyze()`，输出迁移复刻报告、风险和任务计划。
+- `hcode skills route-migration [SOURCE_ROOT] --target <TARGET_PROJECT>`: 根据迁移复刻风险推荐 HCode Skill 和 Knowledge 文件。
+- 该入口仍不直接执行 hvigor/ohpm/hdc/hilog，不绕过 Codex execpolicy/approval。
+- 迁移入口当前只读源项目并生成规划报告，不直接写入目标 Harmony 工程。
+
+P3 Skill / Knowledge 基础入口:
+
+- 新增 `skills/hcode/hcode-arkts-fix`，用于 ArkTS/hvigor 编译错误诊断和最小 patch 规则。
+- 新增 `skills/hcode/hcode-arkui-state`，用于 ArkUI 状态装饰器、父子组件数据流和生命周期状态问题。
+- 新增 `skills/hcode/hcode-webview-debug`，用于 Harmony WebView 注入、桥接、加载、生命周期问题。
+- 新增 `skills/hcode/hcode-video-performance`，用于视频首帧、swiper/feed 播放、surface/controller 生命周期和滚动性能问题。
+- 新增 `skills/hcode/hcode-migration`，用于 Android/RN/Flutter/小程序/Web 到 HarmonyOS 的迁移复刻规划和风险复核。
+- 新增 `knowledge/hcode`，包含 ArkTS errors、ArkUI state、hvigor、ohpm/hdc/hilog、WebView debug、video performance 基础知识文件。
+- 新增 `knowledge/hcode/migration`，包含迁移规则和迁移风险基础知识文件。
+- 新增 `codex-hcode-skills` crate，提供 `HcodeSkillRouter`，把 `ToolDiagnosticKind` 和 `ProjectRisk` 路由到 HCode Skill 与 Knowledge。
+- `HcodeSkillRouter` 当前也支持把 `MigrationRisk` 路由到 `hcode-migration` / `hcode-arkui-state` 和 migration knowledge。
+- P3 当前仍是基础知识与技能入口，不执行真实 patch 自动验证，也不绕过 Codex approval。
+
+P5 迁移复刻第一版:
+
+- 新增 `codex-hcode-migration` crate，建模源项目技术栈、迁移特征、迁移映射、迁移任务、风险等级和迁移报告。
+- `SourceProjectDetector` 静态识别 Android、React Native、Flutter、小程序、Web/H5 源项目，不执行源项目。
+- `MigrationAnalyzer` 输出页面、组件、路由、API、状态和资源到 HarmonyOS 目标路径的映射建议。
+- `MigrationReport::to_chinese_summary` 输出中文迁移复刻报告，包含风险和人工处理点。
+- 新增 `hcode-migration` skill 和 migration knowledge，支持后续迁移任务路由。
+- 本轮使用 Context7 查询 React Native、Flutter、Android 官方/高信誉文档，确认静态检测所使用的入口和项目配置文件信号。
+
+P4 模型供应商配置第一版:
+
+- 新增 `codex-hcode-provider` crate，承载 HCode 的 provider profile、任务策略和配置校验。
+- `HcodeProviderProfile` 支持 `openAiCompatible`、`deepSeek`、`qwen`、`local`、`enterpriseGateway` 五类 provider。
+- provider 配置只允许 `env_key` 或 `secret_ref` 作为密钥引用，不允许 `api_key`、`bearer_token`、`experimental_bearer_token` 明文入库。
+- `HcodeProviderProfile::to_codex_model_provider_info()` 可将 HCode provider 转换为 Codex `ModelProviderInfo`，并强制 `requires_openai_auth = false`，确保不走 Codex/OpenAI 登录路径。
+- `HcodeProviderRecommender` 根据源码分析、ArkTS 修复、文档整理、迁移复刻、日志诊断、UI 设计等任务类型，为 provider 按 capability 或显式 `task_strategy` 顺序推荐。
+- `hcode providers list-defaults` 输出内置 provider 模板。
+- `hcode providers validate-config <FILE>` 校验 provider TOML 配置并防止明文 key 泄漏到输出。
+- `hcode providers recommend --task <...> [--config <FILE>]` 给出 provider 推荐顺序。
+- provider 模块仍不读取真实环境变量值，不写 `.codex` 配置，不接入 Codex 登录。
+
+P4 app-server v2 provider API:
+
+- `hcodeProvider/defaults/list` 分页返回内置 provider 模板，不包含 `apiKey` / bearer token 明文字段。
+- `hcodeProvider/config/validate` 接收 `configToml` 文本并返回 provider 数量、valid 状态和 issues；解析错误和明文 key 均不回显 secret value。
+- `hcodeProvider/recommend` 根据 HCode 任务类型和可选 `configToml` 返回推荐顺序；省略配置时使用内置模板。
+- app-server 当前只读，不读取任意配置文件路径，不解析真实环境变量，不写 `.codex` auth/config，不触发 Codex/OpenAI 登录。
+
+P6 OpenHarmony 官方文档源策略:
+
+- 不把约 1GB 的 OpenHarmony docs 和图片直接搬入 HCode 主仓库。
+- 后续以 `https://gitee.com/openharmony/docs` 作为外部 clone/submodule 文档源。
+- HCode 主仓库只提交轻量索引，记录来源 URL、commit、标题、路径和摘要。
+
+## 测试覆盖
+
+fixtures 覆盖 10 类场景:
+
+1. `non_harmony`
+2. `standard_entry`
+3. `app_scope`
+4. `oh_package`
+5. `multi_module`
+6. `suspicious_missing_key`
+7. `openharmony`
+8. `har_library`
+9. `hsp_module`
+10. `windows_path_compat`
+11. `analyzer_rich`
+
+测试文件覆盖:
+
+- `tests/detector.rs`: 10 个 detector 场景。
+- `tests/analyzer.rs`: rich project 分析、稀疏 Harmony 项目风险、非 Harmony 项目风险、rich/sparse/non-Harmony 中文摘要稳定输出。
+- `hcode-tools/tests/tooling.rs`: 工具目录、结构化可用性检测、中文检测摘要、命令请求模型、stdout/stderr/exit code 结果模型、执行适配边界、ArkTS/hvigor/ohpm/hdc/hilog/general failure 诊断。
+- `hcode-cli/src/lib.rs` 内置单元测试: project detect、diagnostics summarize、tools detect 显式候选路径、skills route-diagnostics、stdout/stdout-file 互斥参数、migration detect、migration plan、skills route-migration。
+- `hcode-provider/src/provider_tests.rs`: TOML 解析、明文 key 拒绝、任务推荐、task_strategy 排序、默认模板安全性、中文摘要。
+- `hcode-cli/src/lib.rs` 新增 provider 命令测试: `providers list-defaults`、`providers validate-config`、`providers recommend`。
+- `app-server/tests/suite/v2/hcode_provider.rs`: app-server JSON-RPC defaults 分页、明文 key 校验不回显、task_strategy 推荐顺序。
+- `hcode-skills/src/lib.rs` 内置单元测试: ArkTS diagnostic 路由、WebView hilog 路由、中文路由摘要、迁移风险路由。
+- `hcode-migration/src/lib.rs` 内置单元测试: React Native 迁移计划、Flutter 页面/状态识别、小程序中文迁移摘要、源项目识别摘要。
+- `hcode-cli/src/lib.rs` 新增迁移入口测试: `migration detect`、`migration plan`、`skills route-migration`。
+- `hcode-skills/src/lib.rs` 新增迁移风险路由测试。
+- P3/P5 skills 已通过 `quick_validate.py` 结构验证，后续仍需要用真实 ArkTS 错误样本和迁移样本做前向验证。
+
+## 执行命令与结果
+
+- `git status --short --branch`: 初始为 `## main...origin/main`，开始时未发现已有未提交改动。
+- `just test -p codex-hcode-harmony`: 首次失败，Windows 缺少 `pwsh`。
+- `just install`: 成功安装/启用 PowerShell 7.6.3，并执行 `cargo fetch`。
+- `just test -p codex-hcode-harmony`: 第二次失败，缺少 `cargo nextest`。
+- `cargo install --locked cargo-nextest`: 成功安装 `cargo-nextest v0.9.140`。
+- `just test -p codex-hcode-harmony`: 红灯阶段失败于缺失 `DetectedFeature`、`ProjectDetector`、`ProjectInfo` 等 API，符合 TDD 预期。
+- `just test -p codex-hcode-harmony`: 实现后曾失败于 OpenHarmony fixture 中残留空 `entry` 目录；删除该空目录后通过。
+- `cargo fmt -p codex-hcode-harmony`: 通过，rustfmt 提示 stable 工具链忽略 nightly-only `imports_granularity=Item`。
+- `just fix -p codex-hcode-harmony`: 通过。
+- `cargo check -p codex-hcode-harmony`: 通过。
+- `just test -p codex-hcode-harmony`: 通过，10/10 tests passed。
+- `just fmt`: 初次失败，缺少 `dotslash` 导致 Bazel/Starlark formatter 无法运行。
+- `cargo install --locked dotslash`: 成功安装 `dotslash v0.5.7`。
+- `just fmt`: 再次运行通过。
+- `just test -p codex-hcode-harmony`: P1 第二轮红灯失败于缺少 `ProjectAnalyzer`、`ProjectReport`、`ProjectRisk` 等 API，符合 TDD 预期。
+- `just test -p codex-hcode-harmony`: 实现 `ProjectAnalyzer` 后通过，13/13 tests passed。
+- `just fmt`: 通过。
+- `just fix -p codex-hcode-harmony`: 通过，自动修复 `analyzer.rs` 和 `tests/analyzer.rs` 各 1 处 clippy 建议。
+- `cargo check -p codex-hcode-harmony`: 通过。
+- `just test -p codex-hcode-harmony`: 通过，13/13 tests passed。
+- `just test -p codex-hcode-harmony`: P1 第三轮红灯失败于缺少 `ProjectReport::to_chinese_summary`，符合 TDD 预期。
+- `just test -p codex-hcode-harmony`: 实现中文摘要渲染器后通过，16/16 tests passed。
+- `just fmt`: 通过。
+- `cargo check -p codex-hcode-harmony`: 通过。
+- `just test -p codex-hcode-harmony`: 通过，16/16 tests passed。
+- `just fix -p codex-hcode-harmony`: 通过。
+- `just bazel-lock-update`: 失败，当前环境缺少 `bazel` 命令。
+- `just test -p codex-hcode-tools`: P2 红灯失败于缺少 `DetectedTool`、`DetectionStatus`、`HarmonyToolKind`、`HarmonyToolRegistry`、`ToolDetectionReport`、`ToolDetectionSummary`，符合 TDD 预期。
+- `just test -p codex-hcode-tools`: 实现工具链检测模型后通过，3/3 tests passed。
+- `just fmt`: 通过。
+- `cargo check -p codex-hcode-tools`: 通过。
+- `just fix -p codex-hcode-tools`: 通过。
+
+- `just test -p codex-hcode-tools`: P2 第二轮红灯失败于缺少 `HarmonyToolAction`、`ToolCommandRequest`、`ToolCommandResult`、`ToolCommandStatus`、`ToolExecutionPolicy`，符合 TDD 预期。
+- `just test -p codex-hcode-tools`: 实现命令请求/结果模型后通过，5/5 tests passed。
+- `just fmt`: 通过。
+- `cargo check -p codex-hcode-tools`: 通过。
+- `just fix -p codex-hcode-tools`: 通过。
+- `just bazel-lock-update`: 再次失败，当前环境仍缺少 `bazel` 命令。
+- `just test -p codex-hcode-tools`: P2 第三轮红灯失败于缺少 `ToolDiagnostic`、`ToolDiagnosticSeverity`、`ToolExecutionAdapter`、`ToolExecutionOutcome`，符合 TDD 预期。
+- `just test -p codex-hcode-tools`: 实现执行适配接口和 ArkTS 诊断解析后通过，7/7 tests passed。
+- `just test -p codex-hcode-tools`: 为 `ToolCommandResult` 增加来源 `tool` 字段前红灯失败，符合 TDD 预期。
+- `just test -p codex-hcode-tools`: 修正结果归因后通过，8/8 tests passed。
+- `just test -p codex-hcode-tools`: 为非 ArkTS 失败补充通用诊断前红灯失败，符合 TDD 预期。
+- `just test -p codex-hcode-tools`: 实现通用失败诊断后通过，9/9 tests passed。
+- `just fmt`: 通过。
+- `cargo check -p codex-hcode-tools`: 通过。
+- `just fix -p codex-hcode-tools`: 通过。
+- `just bazel-lock-update`: 再次失败，当前环境仍缺少 `bazel` 命令。
+- `just test -p codex-hcode-tools`: P2 诊断摘要红灯失败于缺少 `ToolCommandResult::to_chinese_summary`，符合 TDD 预期。
+- `just test -p codex-hcode-tools`: 实现命令诊断摘要后通过，10/10 tests passed。
+- `just fmt`: 通过。
+- `cargo check -p codex-hcode-tools`: 通过。
+- `just fix -p codex-hcode-tools`: 通过。
+- `just test -p codex-hcode-tools`: P2 第四轮红灯失败于缺少 `ToolDiagnosticKind` 与 `ToolDiagnostic.kind` 字段，符合 TDD 预期。
+- `just test -p codex-hcode-tools`: 增加工具专项 diagnostics 后首次失败于 hilog message 丢失 tag，符合 TDD 反馈。
+- `just test -p codex-hcode-tools`: 修正 hilog message 保留 tag 后通过，14/14 tests passed。
+- `cargo check -p codex-hcode-tools`: 通过。
+- `just fmt`: 通过。
+- `just fix -p codex-hcode-tools`: 通过，未发现需要自动修复的问题。
+- 按用户要求，`hcode-cli` 完整模块实现期间暂不逐步运行测试；待模块阶段完成后统一运行验证。
+- 按用户要求，P3 skills/knowledge 创建期间暂不逐步运行 validator；待阶段完成后统一验证。
+- 按用户要求，P5 migration crate、CLI 接口、skill/knowledge 创建期间暂不逐步运行测试；待阶段完成后统一验证。
+- `just test -p codex-hcode-migration`: 通过，4/4 tests passed。
+- `just test -p codex-hcode-skills`: 通过，4/4 tests passed。
+- `just test -p codex-hcode-cli`: 通过，8/8 tests passed。
+- `just test -p codex-hcode-harmony`: 通过，16/16 tests passed。
+- `just test -p codex-hcode-tools`: 通过，14/14 tests passed。
+- `cargo check -p codex-hcode-migration -p codex-hcode-skills -p codex-hcode-cli`: 通过。
+- `just fix -p codex-hcode-migration`: 通过。
+- `just fix -p codex-hcode-skills`: 通过。
+- `just fix -p codex-hcode-cli`: 首次通过但提示 `SkillsSubcommand` 变体前缀 warning；改为内部 `Diagnostics` / `Project` / `Migration` 变体并保留外部 `route-*` 命令名后再次运行通过。
+- `just fmt`: 用户中断一次后重新运行通过。
+- `py -3.14 -m pip install PyYAML`: 成功安装 `PyYAML-6.0.3`，用于运行 skill validator。
+- `quick_validate.py` 对 `skills/hcode/hcode-arkts-fix`、`hcode-arkui-state`、`hcode-webview-debug`、`hcode-video-performance`、`hcode-migration`: 全部输出 `Skill is valid!`。
+- `just bazel-lock-update`: 失败，当前环境缺少 `bazel` 命令。
+- 按用户要求，P4 provider crate、CLI 和文档实现期间暂不逐步运行测试；模块闭环后统一运行验证。
+- `just fmt`: 通过。
+- `just test -p codex-hcode-provider`: 通过，7/7 tests passed。
+- `just test -p codex-hcode-cli`: 通过，11/11 tests passed。
+- `cargo check -p codex-hcode-provider -p codex-hcode-cli`: 通过。
+- `just fix -p codex-hcode-provider`: 首次通过但提示默认模板 helper 参数过多；改为 `ProviderTemplate` 后再次运行通过。
+- `just fix -p codex-hcode-cli`: 通过。
+- `just bazel-lock-update`: 仍失败，当前环境缺少 `bazel` 命令，`MODULE.bazel.lock` 未更新。
+- 按用户要求，app-server provider API 实现期间暂不逐步运行测试；模块闭环后已统一运行格式化、schema 生成、测试和 fix。
+- `just fmt`: app-server provider API 模块完成后通过；修复 `turn_start` 测试断言后再次通过。
+- `just write-app-server-schema`: 通过，生成 HCode provider v2 JSON schema 和 TypeScript schema fixtures。
+- `cargo check -p codex-app-server-protocol -p codex-app-server`: 通过。
+- `just test -p codex-app-server-protocol`: 通过，251/251 tests passed。
+- `just test -p codex-app-server`: 首次运行 881/882 passed，失败于既有 `turn_start_emits_thread_scoped_warning_notification_for_trimmed_skills` 对裁剪 skill 数量写死为 7；当前 HCode skills 增加后实际为 22。
+- `just test -p codex-app-server turn_start_emits_thread_scoped_warning_notification_for_trimmed_skills`: 修复脆弱断言后通过，1/1 passed。
+- `just test -p codex-app-server`: 重新完整运行通过，882/882 tests passed，6 skipped，9 leaky。
+- `just fix -p codex-app-server-protocol`: 通过。
+- `just fix -p codex-app-server`: 通过。
+- `just bazel-lock-update`: 仍失败，当前环境缺少 `bazel` 命令，`MODULE.bazel.lock` 未更新。
+## cargo check 结果
+
+`cargo check -p codex-hcode-harmony` 通过。
+
+
+`cargo check -p codex-hcode-tools` 通过。
+
+
+`cargo check -p codex-hcode-migration -p codex-hcode-skills -p codex-hcode-cli` 通过。
+
+
+`cargo check -p codex-hcode-provider -p codex-hcode-cli` 通过。
+
+
+`cargo check -p codex-app-server-protocol -p codex-app-server` 通过。
+## cargo test / just test 结果
+
+未直接运行 `cargo test`，遵守仓库要求使用 `just test`。
+
+`just test -p codex-hcode-harmony` 通过，16 个测试全部通过。
+
+
+`just test -p codex-hcode-tools` 通过，14 个测试全部通过。
+
+
+`just test -p codex-hcode-migration` 通过，4 个测试全部通过。
+
+
+`just test -p codex-hcode-skills` 通过，4 个测试全部通过。
+
+
+`just test -p codex-hcode-cli` 通过，8 个测试全部通过。
+
+
+`just test -p codex-hcode-provider` 通过，7 个测试全部通过。
+
+
+`just test -p codex-hcode-cli` 在 P4 provider 命令加入后通过，11 个测试全部通过。
+
+
+`just test -p codex-app-server-protocol` 在 P4 app-server provider API 加入后通过，251 个测试全部通过。
+
+
+`just test -p codex-app-server` 在 P4 app-server provider API 加入后完整重跑通过，882 个测试全部通过，6 个 skipped，9 个 leaky。
+## Reasonix 源码位置
+
+- `D:\Hcode\DeepSeek-Reasonix-main-v2`
+- `D:\Hcode\.reasonix`
+
+Reasonix LICENSE 为 MIT。本轮未复制 Reasonix 源码。
+
+## 使用过的插件 / Skills / MCP
+
+- Skills: `superpowers:test-driven-development`、`superpowers:verification-before-completion`、`superpowers:writing-plans`、`superpowers:executing-plans`、`skill-creator`、`harmonyos-development`、`path-types`。
+- MCP resources: `windows-cli`、`xcodebuildmcp` 资源快照。
+- Context7: 查询 HarmonyOS 文档候选，选择 `/actonzhuang/harmonyos_docs` 作为当前可用资料背景；本轮还查询 React Native `/react/react-native-website`、Flutter `/flutter/website`、Android `/websites/developer_android`，用于确认迁移静态识别信号。
+- 未使用 GitHub push/PR、Browser、Computer、Figma、Netlify。
+
+## 当前风险
+
+- 当前 detector/analyzer/summary 仍是第一版结构识别与报告模型，已实现本地 CLI 入口，尚未实现 app-server/Desktop 接入。
+- JSON5 内容识别为轻量文本 sniffing，足够覆盖第一阶段类型判断，但后续复杂配置分析需要结构化解析或更明确的 parser 策略。
+- 本轮已接入本地 `hcode` CLI；provider 已开始接入 app-server v2，只读 API 待统一验证，其他 detector/analyzer/migration 能力尚未接入 app-server/Desktop。
+- P4 provider 已提供本地 CLI、数据模型和 app-server 只读 API，但尚未接入 Desktop 配置界面，也尚未串到真实请求链路。
+- 安装了本地开发工具 `pwsh`、`cargo-nextest`、`dotslash`，属于仓库工作流依赖，不改变项目源码逻辑。
+
+- P2 当前实现了工具可用性检测模型、命令请求模型、命令结果结构和第一批 hvigor/ohpm/hdc/hilog diagnostics 解析，尚未接入真实命令执行器与 app-server/CLI 调用入口。
+- P2.5 本地 `hcode` CLI 入口已通过本轮统一测试/check/fix，但尚未接入 app-server/Desktop。
+- P3 skills/knowledge 基础入口与 `hcode-skills` 路由模型已通过 Rust 测试和 skill validator；仍缺真实 ArkTS 错误样本前向验证。
+- P5 迁移复刻 IR、CLI 规划入口、skill/knowledge 和路由模型已通过 Rust 测试和 skill validator；仍缺真实迁移样本前向验证，尚未生成/写入目标工程 skeleton。
+- `just bazel-lock-update` 因本机缺少 `bazel` 失败，新增 workspace crate 后仍需要在 Bazel 可用环境同步 `MODULE.bazel.lock`。
+## 下一轮建议自动执行
+
+1. 完成 app-server provider API 的统一验证和 schema 生成，但仍不深改 core/patch/exec/model-provider。
+2. 为 P2 `hcode-tools` 增加真实命令执行器，并通过 Codex execpolicy / approval 接入。
+3. 用真实 hvigor/ohpm/hdc/hilog 日志样本继续扩展 diagnostics 规则库。
+4. 将 HCode provider 配置接入 Desktop 模型配置页，同时继续保持非 Codex 登录主流程。
+5. 安装或配置 Bazel 后重新运行 `just bazel-lock-update`，同步 `MODULE.bazel.lock`。

@@ -1,0 +1,4 @@
+interface:
+  display_name: "HCode ArkTS Fix"
+  short_description: "Diagnose and repair ArkTS and ArkUI build errors."
+  default_prompt: "Use $hcode-arkts-fix to diagnose this ArkTS build error and propose a safe patch."

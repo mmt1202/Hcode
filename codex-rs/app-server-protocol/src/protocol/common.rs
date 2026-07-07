@@ -865,6 +865,21 @@ client_request_definitions! {
         serialization: None,
         response: v2::ModelProviderCapabilitiesReadResponse,
     },
+    HcodeProviderDefaultsList => "hcodeProvider/defaults/list" {
+        params: v2::HcodeProviderDefaultsListParams,
+        serialization: None,
+        response: v2::HcodeProviderDefaultsListResponse,
+    },
+    HcodeProviderConfigValidate => "hcodeProvider/config/validate" {
+        params: v2::HcodeProviderConfigValidateParams,
+        serialization: None,
+        response: v2::HcodeProviderConfigValidateResponse,
+    },
+    HcodeProviderRecommend => "hcodeProvider/recommend" {
+        params: v2::HcodeProviderRecommendParams,
+        serialization: None,
+        response: v2::HcodeProviderRecommendResponse,
+    },
     ExperimentalFeatureList => "experimentalFeature/list" {
         params: v2::ExperimentalFeatureListParams,
         serialization: global("config"),

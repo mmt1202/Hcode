@@ -1,0 +1,961 @@
+[
+  {
+    "id": "HCODE-P0-001",
+    "title": "创建 hcode-main 分支",
+    "description": "从当前可运行源码创建二开分支",
+    "depends_on": "无",
+    "acceptance": "git branch 存在"
+  },
+  {
+    "id": "HCODE-P0-002",
+    "title": "打 upstream baseline tag",
+    "description": "标记原始 Codex 可运行状态",
+    "depends_on": "P0-001",
+    "acceptance": "tag `codex-upstream-baseline` 存在"
+  },
+  {
+    "id": "HCODE-P0-003",
+    "title": "隔离源码版 CODEX_HOME",
+    "description": "避免污染线上 Codex 目录",
+    "depends_on": "P0-001",
+    "acceptance": "源码版使用独立状态目录"
+  },
+  {
+    "id": "HCODE-P0-004",
+    "title": "登录并验证模型调用",
+    "description": "用 ChatGPT 或 API Key 登录源码版 Codex",
+    "depends_on": "P0-003",
+    "acceptance": "能完成一次问答/代码任务"
+  },
+  {
+    "id": "HCODE-P0-005",
+    "title": "验证文件读写",
+    "description": "在测试目录创建 hello.md",
+    "depends_on": "P0-004",
+    "acceptance": "文件成功创建并有 diff/approval"
+  },
+  {
+    "id": "HCODE-P0-006",
+    "title": "验证 shell 执行",
+    "description": "执行 dir/git status 等命令",
+    "depends_on": "P0-004",
+    "acceptance": "命令输出正常"
+  },
+  {
+    "id": "HCODE-P0-007",
+    "title": "验证 patch/apply-patch",
+    "description": "修改测试文件并应用",
+    "depends_on": "P0-005",
+    "acceptance": "patch 正常应用"
+  },
+  {
+    "id": "HCODE-P0-008",
+    "title": "生成 Codex 源码分析报告",
+    "description": "让 Codex 阅读关键模块，只分析不改代码",
+    "depends_on": "P0-004",
+    "acceptance": "输出报告到 docs/hcode/reports"
+  },
+  {
+    "id": "HCODE-P0-009",
+    "title": "梳理 CLI 启动链路",
+    "description": "定位 cli main 和命令入口",
+    "depends_on": "P0-008",
+    "acceptance": "报告包含文件/函数/调用链"
+  },
+  {
+    "id": "HCODE-P0-010",
+    "title": "梳理 core 主链路",
+    "description": "定位输入进入 core 的路径",
+    "depends_on": "P0-008",
+    "acceptance": "报告包含主链路图"
+  },
+  {
+    "id": "HCODE-P0-011",
+    "title": "梳理 app-server 协议",
+    "description": "定位 app-server 和协议事件",
+    "depends_on": "P0-008",
+    "acceptance": "报告包含桌面端接入建议"
+  },
+  {
+    "id": "HCODE-P0-012",
+    "title": "梳理 skills 加载机制",
+    "description": "定位 Skill 文件发现和加载逻辑",
+    "depends_on": "P0-008",
+    "acceptance": "报告包含新增 HCode Skill 方式"
+  },
+  {
+    "id": "HCODE-P0-013",
+    "title": "梳理 exec/approval/patch",
+    "description": "定位命令执行、审批、patch 流程",
+    "depends_on": "P0-008",
+    "acceptance": "报告包含禁止绕过点"
+  },
+  {
+    "id": "HCODE-P0-014",
+    "title": "新增 docs/hcode 目录",
+    "description": "建立 HCode 文档目录",
+    "depends_on": "P0-001",
+    "acceptance": "目录和 README 存在"
+  },
+  {
+    "id": "HCODE-P0-015",
+    "title": "新增 HCode 决策记录",
+    "description": "记录 v9 路线变更",
+    "depends_on": "P0-014",
+    "acceptance": "ADR 文件存在"
+  },
+  {
+    "id": "HCODE-P0-016",
+    "title": "设计 HCode crate 命名",
+    "description": "确定 hcode-core/hcode-harmony 等命名",
+    "depends_on": "P0-008",
+    "acceptance": "命名方案通过"
+  },
+  {
+    "id": "HCODE-P0-017",
+    "title": "新增空 crate spike",
+    "description": "创建 hcode-core 空模块，不接入主链路",
+    "depends_on": "P0-016",
+    "acceptance": "cargo check 通过"
+  },
+  {
+    "id": "HCODE-P0-018",
+    "title": "建立测试样例项目目录",
+    "description": "准备 HarmonyOS/RN/普通项目样例位置",
+    "depends_on": "P0-014",
+    "acceptance": "fixtures 结构存在"
+  },
+  {
+    "id": "HCODE-P0-019",
+    "title": "定义阶段验收脚本",
+    "description": "脚本检查构建、格式、测试、报告",
+    "depends_on": "P0-017",
+    "acceptance": "脚本可运行"
+  },
+  {
+    "id": "HCODE-P0-020",
+    "title": "P0 回归验收",
+    "description": "确认 Codex 原能力未破坏",
+    "depends_on": "P0-001~019",
+    "acceptance": "回归报告通过"
+  },
+  {
+    "id": "HCODE-P1-001",
+    "title": "创建 hcode-harmony crate",
+    "description": "建立 Harmony 垂直模块",
+    "depends_on": "P0",
+    "acceptance": "cargo check 通过"
+  },
+  {
+    "id": "HCODE-P1-002",
+    "title": "定义 HarmonyProjectInfo",
+    "description": "项目识别输出结构",
+    "depends_on": "P1-001",
+    "acceptance": "结构体和序列化测试通过"
+  },
+  {
+    "id": "HCODE-P1-003",
+    "title": "实现 JSON5 文件探测",
+    "description": "扫描 oh-package/build-profile/module/app.json5",
+    "depends_on": "P1-002",
+    "acceptance": "fixtures 测试通过"
+  },
+  {
+    "id": "HCODE-P1-004",
+    "title": "实现 hvigorfile 探测",
+    "description": "识别 hvigorfile.ts/js",
+    "depends_on": "P1-003",
+    "acceptance": "测试通过"
+  },
+  {
+    "id": "HCODE-P1-005",
+    "title": "实现 ArkTS 根目录探测",
+    "description": "识别 src/main/ets",
+    "depends_on": "P1-003",
+    "acceptance": "测试通过"
+  },
+  {
+    "id": "HCODE-P1-006",
+    "title": "实现模块扫描",
+    "description": "entry/feature/har/hsp 模块识别",
+    "depends_on": "P1-005",
+    "acceptance": "输出模块列表"
+  },
+  {
+    "id": "HCODE-P1-007",
+    "title": "实现页面扫描",
+    "description": "扫描 pages/views",
+    "depends_on": "P1-006",
+    "acceptance": "输出页面树"
+  },
+  {
+    "id": "HCODE-P1-008",
+    "title": "实现组件扫描",
+    "description": "扫描 components/common/widgets",
+    "depends_on": "P1-006",
+    "acceptance": "输出组件树"
+  },
+  {
+    "id": "HCODE-P1-009",
+    "title": "实现 service/api 扫描",
+    "description": "扫描网络层和服务层",
+    "depends_on": "P1-006",
+    "acceptance": "输出服务概览"
+  },
+  {
+    "id": "HCODE-P1-010",
+    "title": "实现状态管理扫描",
+    "description": "识别装饰器使用",
+    "depends_on": "P1-007",
+    "acceptance": "输出状态报告"
+  },
+  {
+    "id": "HCODE-P1-011",
+    "title": "实现 HarmonyProjectReport",
+    "description": "生成 Markdown/JSON 报告",
+    "depends_on": "P1-002~010",
+    "acceptance": "报告文件生成"
+  },
+  {
+    "id": "HCODE-P1-012",
+    "title": "实现 project doctor 基础项",
+    "description": "检查缺失配置和目录异常",
+    "depends_on": "P1-011",
+    "acceptance": "输出风险提示"
+  },
+  {
+    "id": "HCODE-P1-013",
+    "title": "加入 fixtures 样例",
+    "description": "准备至少 3 个样例结构",
+    "depends_on": "P1-001",
+    "acceptance": "测试覆盖"
+  },
+  {
+    "id": "HCODE-P1-014",
+    "title": "接入 CLI spike",
+    "description": "通过隐藏命令或测试命令运行 detector",
+    "depends_on": "P1-011",
+    "acceptance": "能从命令行输出报告"
+  },
+  {
+    "id": "HCODE-P1-015",
+    "title": "设计 context injector",
+    "description": "设计如何把 HarmonyContext 注入 Codex",
+    "depends_on": "P1-011",
+    "acceptance": "设计文档通过"
+  },
+  {
+    "id": "HCODE-P1-016",
+    "title": "最小接入 context",
+    "description": "在不破坏主链路前提下注入只读上下文",
+    "depends_on": "P1-015",
+    "acceptance": "Codex 能感知项目类型"
+  },
+  {
+    "id": "HCODE-P1-017",
+    "title": "项目分析任务模板",
+    "description": "生成项目分析 prompt 模板",
+    "depends_on": "P1-016",
+    "acceptance": "输出稳定报告"
+  },
+  {
+    "id": "HCODE-P1-018",
+    "title": "桌面端数据结构预留",
+    "description": "为 P4 定义 project summary schema",
+    "depends_on": "P1-011",
+    "acceptance": "schema 文档存在"
+  },
+  {
+    "id": "HCODE-P1-019",
+    "title": "P1 回归测试",
+    "description": "确认 Codex 原能力未破坏",
+    "depends_on": "P1-001~018",
+    "acceptance": "回归通过"
+  },
+  {
+    "id": "HCODE-P1-020",
+    "title": "P1 验收报告",
+    "description": "总结识别准确率和问题",
+    "depends_on": "P1-019",
+    "acceptance": "报告通过"
+  },
+  {
+    "id": "HCODE-P2-001",
+    "title": "创建 hcode-harmony-tools crate",
+    "description": "工具链模块",
+    "depends_on": "P1",
+    "acceptance": "cargo check 通过"
+  },
+  {
+    "id": "HCODE-P2-002",
+    "title": "定义 ToolResult",
+    "description": "统一 stdout/stderr/exitCode/diagnostics",
+    "depends_on": "P2-001",
+    "acceptance": "单元测试通过"
+  },
+  {
+    "id": "HCODE-P2-003",
+    "title": "实现 hcode doctor",
+    "description": "检查 hvigor/ohpm/hdc/hilog 环境",
+    "depends_on": "P2-002",
+    "acceptance": "输出环境报告"
+  },
+  {
+    "id": "HCODE-P2-004",
+    "title": "封装 hvigor build",
+    "description": "执行构建并捕获日志",
+    "depends_on": "P2-002",
+    "acceptance": "能返回构建结果"
+  },
+  {
+    "id": "HCODE-P2-005",
+    "title": "封装 hvigor clean",
+    "description": "执行 clean",
+    "depends_on": "P2-004",
+    "acceptance": "可执行"
+  },
+  {
+    "id": "HCODE-P2-006",
+    "title": "封装 ohpm install",
+    "description": "安装依赖",
+    "depends_on": "P2-002",
+    "acceptance": "可执行并捕获日志"
+  },
+  {
+    "id": "HCODE-P2-007",
+    "title": "封装 ohpm list",
+    "description": "分析依赖",
+    "depends_on": "P2-006",
+    "acceptance": "输出依赖列表"
+  },
+  {
+    "id": "HCODE-P2-008",
+    "title": "封装 hdc target list",
+    "description": "读取设备",
+    "depends_on": "P2-002",
+    "acceptance": "输出设备清单"
+  },
+  {
+    "id": "HCODE-P2-009",
+    "title": "封装 hdc install",
+    "description": "安装 hap，标记高风险",
+    "depends_on": "P2-008",
+    "acceptance": "必须走审批"
+  },
+  {
+    "id": "HCODE-P2-010",
+    "title": "封装 hdc launch",
+    "description": "启动应用，标记中/高风险",
+    "depends_on": "P2-008",
+    "acceptance": "返回状态"
+  },
+  {
+    "id": "HCODE-P2-011",
+    "title": "封装 hilog read",
+    "description": "读取日志并支持过滤",
+    "depends_on": "P2-008",
+    "acceptance": "输出日志片段"
+  },
+  {
+    "id": "HCODE-P2-012",
+    "title": "实现 hvigor 日志解析",
+    "description": "解析错误文件/行/错误码",
+    "depends_on": "P2-004",
+    "acceptance": "diagnostics 正确"
+  },
+  {
+    "id": "HCODE-P2-013",
+    "title": "实现 ArkTS 错误分类",
+    "description": "第一批错误码分类",
+    "depends_on": "P2-012",
+    "acceptance": "样例测试通过"
+  },
+  {
+    "id": "HCODE-P2-014",
+    "title": "实现诊断报告生成",
+    "description": "从 ToolResult 生成报告",
+    "depends_on": "P2-012",
+    "acceptance": "报告可读"
+  },
+  {
+    "id": "HCODE-P2-015",
+    "title": "接入 Codex exec/approval",
+    "description": "工具命令走原有安全链路",
+    "depends_on": "P2-004~011",
+    "acceptance": "不绕过 approval"
+  },
+  {
+    "id": "HCODE-P2-016",
+    "title": "构建失败修复闭环 spike",
+    "description": "build→diagnose→plan→patch→build",
+    "depends_on": "P2-015",
+    "acceptance": "完成一次样例闭环"
+  },
+  {
+    "id": "HCODE-P2-017",
+    "title": "Windows 路径兼容测试",
+    "description": "中文/空格/盘符路径",
+    "depends_on": "P2-004",
+    "acceptance": "测试通过"
+  },
+  {
+    "id": "HCODE-P2-018",
+    "title": "P2 回归测试",
+    "description": "原能力不破坏",
+    "depends_on": "P2-001~017",
+    "acceptance": "回归通过"
+  },
+  {
+    "id": "HCODE-P2-019",
+    "title": "P2 验收报告",
+    "description": "记录工具链能力和限制",
+    "depends_on": "P2-018",
+    "acceptance": "报告完成"
+  },
+  {
+    "id": "HCODE-P3-001",
+    "title": "创建 knowledge/hcode/harmony",
+    "description": "知识库目录",
+    "depends_on": "P1",
+    "acceptance": "目录存在"
+  },
+  {
+    "id": "HCODE-P3-002",
+    "title": "编写 ArkTS 对象字面量知识",
+    "description": "no-untyped-obj-literals",
+    "depends_on": "P3-001",
+    "acceptance": "知识文档通过评审"
+  },
+  {
+    "id": "HCODE-P3-003",
+    "title": "编写 ArkTS 状态装饰器知识",
+    "description": "@State/@Prop/@Link 等",
+    "depends_on": "P3-001",
+    "acceptance": "文档通过"
+  },
+  {
+    "id": "HCODE-P3-004",
+    "title": "编写 ArkUI 页面结构规范",
+    "description": "Page/View/ViewModel/Model",
+    "depends_on": "P3-001",
+    "acceptance": "文档通过"
+  },
+  {
+    "id": "HCODE-P3-005",
+    "title": "编写 WebView Debug 知识",
+    "description": "runJavaScript/注入/高度",
+    "depends_on": "P3-001",
+    "acceptance": "文档通过"
+  },
+  {
+    "id": "HCODE-P3-006",
+    "title": "编写 Video Performance 知识",
+    "description": "Swiper/Video/预热/播放池",
+    "depends_on": "P3-001",
+    "acceptance": "文档通过"
+  },
+  {
+    "id": "HCODE-P3-007",
+    "title": "编写 hvigor 错误知识",
+    "description": "构建错误分类",
+    "depends_on": "P3-001",
+    "acceptance": "文档通过"
+  },
+  {
+    "id": "HCODE-P3-008",
+    "title": "创建 ArkTS Fix Skill",
+    "description": "SKILL.md + examples",
+    "depends_on": "P3-002",
+    "acceptance": "样例任务有效"
+  },
+  {
+    "id": "HCODE-P3-009",
+    "title": "创建 ArkUI Page Skill",
+    "description": "页面生成规范",
+    "depends_on": "P3-004",
+    "acceptance": "样例任务有效"
+  },
+  {
+    "id": "HCODE-P3-010",
+    "title": "创建 WebView Debug Skill",
+    "description": "双端调试",
+    "depends_on": "P3-005",
+    "acceptance": "样例任务有效"
+  },
+  {
+    "id": "HCODE-P3-011",
+    "title": "创建 Video Performance Skill",
+    "description": "短视频性能",
+    "depends_on": "P3-006",
+    "acceptance": "样例任务有效"
+  },
+  {
+    "id": "HCODE-P3-012",
+    "title": "创建 Launch Skill",
+    "description": "上架检查",
+    "depends_on": "P3-001",
+    "acceptance": "清单有效"
+  },
+  {
+    "id": "HCODE-P3-013",
+    "title": "Skill 加载接入 spike",
+    "description": "让 Codex 能发现 HCode Skill",
+    "depends_on": "P3-008~012",
+    "acceptance": "skills/list 可见"
+  },
+  {
+    "id": "HCODE-P3-014",
+    "title": "任务模式映射",
+    "description": "bugfix/build/webview/video/migration",
+    "depends_on": "P3-013",
+    "acceptance": "自动推荐 Skill"
+  },
+  {
+    "id": "HCODE-P3-015",
+    "title": "错误到知识映射",
+    "description": "diagnostic→knowledge refs",
+    "depends_on": "P3-002~007",
+    "acceptance": "报告引用知识"
+  },
+  {
+    "id": "HCODE-P3-016",
+    "title": "ArkTS 修复样例集",
+    "description": "至少 10 个错误样例",
+    "depends_on": "P3-008",
+    "acceptance": "修复成功率记录"
+  },
+  {
+    "id": "HCODE-P3-017",
+    "title": "WebView 样例集",
+    "description": "至少 3 个双端问题",
+    "depends_on": "P3-010",
+    "acceptance": "输出修复报告"
+  },
+  {
+    "id": "HCODE-P3-018",
+    "title": "Video 样例集",
+    "description": "至少 3 个播放问题",
+    "depends_on": "P3-011",
+    "acceptance": "输出优化报告"
+  },
+  {
+    "id": "HCODE-P3-019",
+    "title": "P3 回归测试",
+    "description": "原能力不破坏",
+    "depends_on": "P3-001~018",
+    "acceptance": "回归通过"
+  },
+  {
+    "id": "HCODE-P3-020",
+    "title": "P3 验收报告",
+    "description": "记录 Skill 效果和不足",
+    "depends_on": "P3-019",
+    "acceptance": "报告完成"
+  },
+  {
+    "id": "HCODE-P4-001",
+    "title": "确定桌面端技术栈",
+    "description": "Electron/Tauri/其他方案评估",
+    "depends_on": "P0-P3",
+    "acceptance": "决策文档通过"
+  },
+  {
+    "id": "HCODE-P4-002",
+    "title": "创建 apps/hcode-studio",
+    "description": "桌面端工程骨架",
+    "depends_on": "P4-001",
+    "acceptance": "工程可启动"
+  },
+  {
+    "id": "HCODE-P4-003",
+    "title": "app-server 连接 spike",
+    "description": "连接 Codex app-server",
+    "depends_on": "P4-002",
+    "acceptance": "能获取基础状态"
+  },
+  {
+    "id": "HCODE-P4-004",
+    "title": "项目工作区页面",
+    "description": "最近项目/打开项目",
+    "depends_on": "P4-002",
+    "acceptance": "可添加项目"
+  },
+  {
+    "id": "HCODE-P4-005",
+    "title": "任务会话页面",
+    "description": "展示会话和消息",
+    "depends_on": "P4-003",
+    "acceptance": "可发送任务"
+  },
+  {
+    "id": "HCODE-P4-006",
+    "title": "执行时间线",
+    "description": "展示 plan/tool/patch/result",
+    "depends_on": "P4-003",
+    "acceptance": "事件顺序正确"
+  },
+  {
+    "id": "HCODE-P4-007",
+    "title": "Diff 面板",
+    "description": "展示文件变更",
+    "depends_on": "P4-006",
+    "acceptance": "diff 可读"
+  },
+  {
+    "id": "HCODE-P4-008",
+    "title": "Approval 面板",
+    "description": "接受/拒绝变更",
+    "depends_on": "P4-007",
+    "acceptance": "不绕过 Codex approval"
+  },
+  {
+    "id": "HCODE-P4-009",
+    "title": "Harmony 项目面板",
+    "description": "展示 P1 报告",
+    "depends_on": "P4-004",
+    "acceptance": "结构树显示"
+  },
+  {
+    "id": "HCODE-P4-010",
+    "title": "Build 诊断面板",
+    "description": "展示 P2 diagnostics",
+    "depends_on": "P4-009",
+    "acceptance": "错误列表显示"
+  },
+  {
+    "id": "HCODE-P4-011",
+    "title": "Log 面板",
+    "description": "展示 hilog / build log",
+    "depends_on": "P4-010",
+    "acceptance": "支持筛选"
+  },
+  {
+    "id": "HCODE-P4-012",
+    "title": "Skill 管理页面",
+    "description": "展示 HCode Skills",
+    "depends_on": "P4-005",
+    "acceptance": "可启用禁用"
+  },
+  {
+    "id": "HCODE-P4-013",
+    "title": "Knowledge 浏览器",
+    "description": "查看知识库",
+    "depends_on": "P4-012",
+    "acceptance": "可检索"
+  },
+  {
+    "id": "HCODE-P4-014",
+    "title": "模型配置页面",
+    "description": "provider/model/key 设置",
+    "depends_on": "P4-005",
+    "acceptance": "配置保存"
+  },
+  {
+    "id": "HCODE-P4-015",
+    "title": "任务历史页面",
+    "description": "参考 Reasonix 优秀体验",
+    "depends_on": "P4-005",
+    "acceptance": "可搜索/恢复"
+  },
+  {
+    "id": "HCODE-P4-016",
+    "title": "报告导出",
+    "description": "导出 md/json/html",
+    "depends_on": "P4-010",
+    "acceptance": "导出成功"
+  },
+  {
+    "id": "HCODE-P4-017",
+    "title": "HCode 品牌接入",
+    "description": "图标/机器人/命名",
+    "depends_on": "P4-002",
+    "acceptance": "界面统一"
+  },
+  {
+    "id": "HCODE-P4-018",
+    "title": "Windows 打包 spike",
+    "description": "生成可安装包",
+    "depends_on": "P4-002",
+    "acceptance": "可安装运行"
+  },
+  {
+    "id": "HCODE-P4-019",
+    "title": "P4 可用性测试",
+    "description": "小尺寸、长任务、失败恢复",
+    "depends_on": "P4-001~018",
+    "acceptance": "报告完成"
+  },
+  {
+    "id": "HCODE-P4-020",
+    "title": "P4 验收报告",
+    "description": "桌面端闭环验收",
+    "depends_on": "P4-019",
+    "acceptance": "报告通过"
+  },
+  {
+    "id": "HCODE-P5-001",
+    "title": "定义 MigrationIR schema",
+    "description": "页面/组件/状态/路由/API/资源",
+    "depends_on": "P3",
+    "acceptance": "schema 通过"
+  },
+  {
+    "id": "HCODE-P5-002",
+    "title": "创建 hcode-migration crate",
+    "description": "迁移模块",
+    "depends_on": "P5-001",
+    "acceptance": "cargo check 通过"
+  },
+  {
+    "id": "HCODE-P5-003",
+    "title": "RN 项目扫描",
+    "description": "识别 package/routes/screens/components",
+    "depends_on": "P5-002",
+    "acceptance": "样例报告"
+  },
+  {
+    "id": "HCODE-P5-004",
+    "title": "Android 项目扫描",
+    "description": "识别 Gradle/Activity/XML",
+    "depends_on": "P5-002",
+    "acceptance": "样例报告"
+  },
+  {
+    "id": "HCODE-P5-005",
+    "title": "Flutter 项目扫描",
+    "description": "识别 pubspec/lib/widgets/routes",
+    "depends_on": "P5-002",
+    "acceptance": "样例报告"
+  },
+  {
+    "id": "HCODE-P5-006",
+    "title": "小程序扫描",
+    "description": "识别 app.json/pages/components",
+    "depends_on": "P5-002",
+    "acceptance": "样例报告"
+  },
+  {
+    "id": "HCODE-P5-007",
+    "title": "页面 IR 生成",
+    "description": "源页面转 PageIR",
+    "depends_on": "P5-003~006",
+    "acceptance": "IR 正确"
+  },
+  {
+    "id": "HCODE-P5-008",
+    "title": "组件 IR 生成",
+    "description": "源组件转 ComponentIR",
+    "depends_on": "P5-003~006",
+    "acceptance": "IR 正确"
+  },
+  {
+    "id": "HCODE-P5-009",
+    "title": "状态 IR 生成",
+    "description": "Redux/MobX/ViewModel 等映射",
+    "depends_on": "P5-003~006",
+    "acceptance": "IR 正确"
+  },
+  {
+    "id": "HCODE-P5-010",
+    "title": "API IR 生成",
+    "description": "网络请求与数据模型",
+    "depends_on": "P5-003~006",
+    "acceptance": "IR 正确"
+  },
+  {
+    "id": "HCODE-P5-011",
+    "title": "资源 IR 生成",
+    "description": "图片/字体/颜色/主题",
+    "depends_on": "P5-003~006",
+    "acceptance": "IR 正确"
+  },
+  {
+    "id": "HCODE-P5-012",
+    "title": "迁移可行性报告",
+    "description": "自动/半自动/人工项分类",
+    "depends_on": "P5-007~011",
+    "acceptance": "报告可读"
+  },
+  {
+    "id": "HCODE-P5-013",
+    "title": "ArkTS 页面生成 spike",
+    "description": "从 PageIR 生成页面骨架",
+    "depends_on": "P5-007",
+    "acceptance": "可构建"
+  },
+  {
+    "id": "HCODE-P5-014",
+    "title": "ArkUI 组件生成 spike",
+    "description": "从 ComponentIR 生成组件",
+    "depends_on": "P5-008",
+    "acceptance": "可构建"
+  },
+  {
+    "id": "HCODE-P5-015",
+    "title": "API 层生成 spike",
+    "description": "从 APIIR 生成 service/model",
+    "depends_on": "P5-010",
+    "acceptance": "可构建"
+  },
+  {
+    "id": "HCODE-P5-016",
+    "title": "迁移任务模式",
+    "description": "Desktop/CLI 入口",
+    "depends_on": "P5-012",
+    "acceptance": "可运行"
+  },
+  {
+    "id": "HCODE-P5-017",
+    "title": "迁移验收报告",
+    "description": "生成迁移前后对照",
+    "depends_on": "P5-013~015",
+    "acceptance": "报告通过"
+  },
+  {
+    "id": "HCODE-P5-018",
+    "title": "迁移样例库",
+    "description": "至少 RN/Android 各 1 个",
+    "depends_on": "P5-003~017",
+    "acceptance": "样例完成"
+  },
+  {
+    "id": "HCODE-P5-019",
+    "title": "P5 回归测试",
+    "description": "不破坏前期能力",
+    "depends_on": "P5-001~018",
+    "acceptance": "回归通过"
+  },
+  {
+    "id": "HCODE-P5-020",
+    "title": "P5 验收报告",
+    "description": "记录迁移范围和限制",
+    "depends_on": "P5-019",
+    "acceptance": "报告完成"
+  },
+  {
+    "id": "HCODE-P6-001",
+    "title": "团队空间设计",
+    "description": "项目/成员/权限模型",
+    "depends_on": "P4",
+    "acceptance": "设计通过"
+  },
+  {
+    "id": "HCODE-P6-002",
+    "title": "任务审计设计",
+    "description": "命令/patch/approval 审计",
+    "depends_on": "P6-001",
+    "acceptance": "设计通过"
+  },
+  {
+    "id": "HCODE-P6-003",
+    "title": "远程任务架构",
+    "description": "本地 Agent 远程控制安全模型",
+    "depends_on": "P6-001",
+    "acceptance": "设计通过"
+  },
+  {
+    "id": "HCODE-P6-004",
+    "title": "Bot 入口评估",
+    "description": "IM/企业微信/钉钉/飞书等",
+    "depends_on": "P6-003",
+    "acceptance": "评估完成"
+  },
+  {
+    "id": "HCODE-P6-005",
+    "title": "企业模型配置",
+    "description": "私有模型/中转/本地模型",
+    "depends_on": "P6-001",
+    "acceptance": "配置方案"
+  },
+  {
+    "id": "HCODE-P6-006",
+    "title": "授权体系设计",
+    "description": "免费/专业/企业版",
+    "depends_on": "P6-001",
+    "acceptance": "能力矩阵"
+  },
+  {
+    "id": "HCODE-P6-007",
+    "title": "账号与设备管理",
+    "description": "登录/设备绑定/撤销",
+    "depends_on": "P6-006",
+    "acceptance": "设计通过"
+  },
+  {
+    "id": "HCODE-P6-008",
+    "title": "审计日志实现 spike",
+    "description": "记录关键操作",
+    "depends_on": "P6-002",
+    "acceptance": "日志可导出"
+  },
+  {
+    "id": "HCODE-P6-009",
+    "title": "远程任务 spike",
+    "description": "安全提交本地任务",
+    "depends_on": "P6-003",
+    "acceptance": "闭环跑通"
+  },
+  {
+    "id": "HCODE-P6-010",
+    "title": "Bot 任务 spike",
+    "description": "通过 Bot 创建任务",
+    "depends_on": "P6-004",
+    "acceptance": "闭环跑通"
+  },
+  {
+    "id": "HCODE-P6-011",
+    "title": "企业私有化文档",
+    "description": "部署/模型/知识库/安全",
+    "depends_on": "P6-005",
+    "acceptance": "文档完成"
+  },
+  {
+    "id": "HCODE-P6-012",
+    "title": "计费与授权实现 spike",
+    "description": "授权文件/服务校验",
+    "depends_on": "P6-006",
+    "acceptance": "可限制能力"
+  },
+  {
+    "id": "HCODE-P6-013",
+    "title": "团队任务历史",
+    "description": "成员任务共享与权限",
+    "depends_on": "P6-001",
+    "acceptance": "可查看"
+  },
+  {
+    "id": "HCODE-P6-014",
+    "title": "管理员面板",
+    "description": "成员、项目、模型、审计",
+    "depends_on": "P6-001",
+    "acceptance": "可用"
+  },
+  {
+    "id": "HCODE-P6-015",
+    "title": "商业官网文案",
+    "description": "定位、卖点、演示",
+    "depends_on": "P6-006",
+    "acceptance": "初稿完成"
+  },
+  {
+    "id": "HCODE-P6-016",
+    "title": "隐私与安全白皮书",
+    "description": "企业采购材料",
+    "depends_on": "P6-002",
+    "acceptance": "初稿完成"
+  },
+  {
+    "id": "HCODE-P6-017",
+    "title": "P6 安全测试",
+    "description": "权限、审计、远程命令",
+    "depends_on": "P6-001~016",
+    "acceptance": "通过"
+  },
+  {
+    "id": "HCODE-P6-018",
+    "title": "P6 验收报告",
+    "description": "商业化阶段总结",
+    "depends_on": "P6-017",
+    "acceptance": "报告完成"
+  }
+]

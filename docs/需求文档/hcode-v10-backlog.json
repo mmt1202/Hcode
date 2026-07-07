@@ -1,0 +1,82 @@
+{
+  "version": "v10",
+  "product": "HCode",
+  "principles": [
+    "full_codex_source",
+    "no_external_shell",
+    "no_go_core",
+    "no_workspace_pruning",
+    "minimal_invasive_extension"
+  ],
+  "phases": [
+    {
+      "id": "P0",
+      "name": "项目基线与自动执行框架",
+      "tasks": [
+        "读取需求文档",
+        "扫描Reasonix",
+        "分析Codex主链路",
+        "建立docs/hcode-dev"
+      ]
+    },
+    {
+      "id": "P1",
+      "name": "Harmony项目识别与报告",
+      "tasks": [
+        "新增hcode-harmony crate",
+        "ProjectDetector",
+        "fixtures",
+        "cargo check/test"
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "Harmony工具链",
+      "tasks": [
+        "hvigor",
+        "ohpm",
+        "hdc",
+        "hilog",
+        "diagnostics"
+      ]
+    },
+    {
+      "id": "P3",
+      "name": "Skill知识库与ArkTS修复",
+      "tasks": [
+        "ArkTS Knowledge",
+        "ArkTS Fix Skill",
+        "WebView Debug",
+        "Video Performance"
+      ]
+    },
+    {
+      "id": "P4",
+      "name": "HCode桌面端",
+      "tasks": [
+        "app-server接入",
+        "任务线程",
+        "diff approval",
+        "Harmony面板"
+      ]
+    },
+    {
+      "id": "P5",
+      "name": "迁移复刻引擎",
+      "tasks": [
+        "Migration IR",
+        "Android/RN/Flutter/小程序迁移"
+      ]
+    },
+    {
+      "id": "P6",
+      "name": "协作远程与商业化",
+      "tasks": [
+        "团队空间",
+        "远程任务",
+        "审计",
+        "企业配置"
+      ]
+    }
+  ]
+}

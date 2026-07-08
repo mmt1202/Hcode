@@ -2802,6 +2802,30 @@
             },
             "method": {
               "enum": [
+                "hcodeMigration/generate"
+              ],
+              "title": "HcodeMigration/generateRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/HcodeMigrationGenerateParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeMigration/generateRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/RequestId"
+            },
+            "method": {
+              "enum": [
                 "hcodeTools/detect"
               ],
               "title": "HcodeTools/detectRequestMethod",
@@ -7797,6 +7821,45 @@
       ],
       "type": "object"
     },
+    "HcodeMigrationGenerateParams": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "properties": {
+        "sourceRoot": {
+          "type": "string"
+        },
+        "targetProject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceRoot",
+        "targetProject"
+      ],
+      "title": "HcodeMigrationGenerateParams",
+      "type": "object"
+    },
+    "HcodeMigrationGenerateResponse": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "properties": {
+        "fileCount": {
+          "format": "uint",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/definitions/HcodeMigrationSkeletonFile"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "fileCount",
+        "files"
+      ],
+      "title": "HcodeMigrationGenerateResponse",
+      "type": "object"
+    },
     "HcodeMigrationPlanParams": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "properties": {
@@ -7890,6 +7953,21 @@
         "taskCount"
       ],
       "title": "HcodeMigrationPlanResponse",
+      "type": "object"
+    },
+    "HcodeMigrationSkeletonFile": {
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "targetPath": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "content",
+        "targetPath"
+      ],
       "type": "object"
     },
     "HcodeModelCapability": {

@@ -1311,6 +1311,21 @@
       ],
       "type": "object"
     },
+    "HcodeMigrationGenerateParams": {
+      "properties": {
+        "sourceRoot": {
+          "type": "string"
+        },
+        "targetProject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceRoot",
+        "targetProject"
+      ],
+      "type": "object"
+    },
     "HcodeMigrationPlanParams": {
       "properties": {
         "sourceRoot": {
@@ -6756,6 +6771,30 @@
         "params"
       ],
       "title": "HcodeMigration/planRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeMigration/generate"
+          ],
+          "title": "HcodeMigration/generateRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeMigrationGenerateParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeMigration/generateRequest",
       "type": "object"
     },
     {

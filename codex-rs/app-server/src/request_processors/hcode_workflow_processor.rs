@@ -4,12 +4,9 @@ use codex_app_server_protocol::HcodeDiagnosticsSummarizeParams;
 use codex_app_server_protocol::HcodeDiagnosticsSummarizeResponse;
 use codex_app_server_protocol::HcodeMigrationGenerateParams;
 use codex_app_server_protocol::HcodeMigrationGenerateResponse;
-use codex_app_server_protocol::HcodeMigrationGeneratedFile as ApiMigrationGeneratedFile;
 use codex_app_server_protocol::HcodeMigrationPlanParams;
 use codex_app_server_protocol::HcodeMigrationPlanResponse;
-use codex_app_server_protocol::HcodeMigrationGenerateParams;
-use codex_app_server_protocol::HcodeMigrationGenerateResponse;
-use codex_app_server_protocol::HcodeMigrationGeneratedFile;
+use codex_app_server_protocol::HcodeMigrationSkeletonFile as ApiMigrationSkeletonFile;
 use codex_app_server_protocol::HcodeProjectAnalyzeParams;
 use codex_app_server_protocol::HcodeProjectAnalyzeResponse;
 use codex_app_server_protocol::HcodeToolCommandStatus as ApiToolCommandStatus;
@@ -22,8 +19,7 @@ use codex_hcode_harmony::ProjectRisk;
 use codex_hcode_harmony::ProjectType;
 use codex_hcode_migration::MigrationAnalyzer;
 use codex_hcode_migration::MigrationReport;
-use codex_hcode_migration::MigrationSkeletonGenerator;
-use codex_hcode_migration::GeneratedFile;
+use codex_hcode_migration::generate_migration_skeletons;
 use codex_hcode_migration::MigrationRisk;
 use codex_hcode_migration::MigrationRiskLevel;
 use codex_hcode_migration::SourceStack;
@@ -131,6 +127,33 @@ impl HcodeWorkflowRequestProcessor {
             .map_err(|err| invalid_request(format!("failed to plan HCode migration: {err}")))?;
 
         Ok(Some(api_migration_plan_response(report).into()))
+    }
+
+    pub(crate) async fn migration_generate(
+        &self,
+        params: HcodeMigrationGenerateParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        let report = MigrationAnalyzer::new(&params.source_root, &params.target_project)
+            .analyze()
+            .map_err(|err| {
+                invalid_request(format!("failed to analyze project for HCode migration: {err}"))
+            })?;
+
+        let skeletons = generate_migration_skeletons(&report);
+        let files: Vec<ApiMigrationSkeletonFile> = skeletons
+            .into_iter()
+            .map(|file| ApiMigrationSkeletonFile {
+                target_path: render_path(&file.target_path),
+                content: file.content,
+            })
+            .collect();
+
+        let response = HcodeMigrationGenerateResponse {
+            file_count: files.len(),
+            files,
+        };
+
+        Ok(Some(response.into()))
     }
 }
 

@@ -180,8 +180,11 @@ export type { HcodeDocsIndexSummaryResponse } from "./HcodeDocsIndexSummaryRespo
 export type { HcodeDocsSearchParams } from "./HcodeDocsSearchParams";
 export type { HcodeDocsSearchResponse } from "./HcodeDocsSearchResponse";
 export type { HcodeDocsSearchResult } from "./HcodeDocsSearchResult";
+export type { HcodeMigrationGenerateParams } from "./HcodeMigrationGenerateParams";
+export type { HcodeMigrationGenerateResponse } from "./HcodeMigrationGenerateResponse";
 export type { HcodeMigrationPlanParams } from "./HcodeMigrationPlanParams";
 export type { HcodeMigrationPlanResponse } from "./HcodeMigrationPlanResponse";
+export type { HcodeMigrationSkeletonFile } from "./HcodeMigrationSkeletonFile";
 export type { HcodeModelCapability } from "./HcodeModelCapability";
 export type { HcodeProjectAnalyzeParams } from "./HcodeProjectAnalyzeParams";
 export type { HcodeProjectAnalyzeResponse } from "./HcodeProjectAnalyzeResponse";

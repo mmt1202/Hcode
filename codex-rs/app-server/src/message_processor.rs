@@ -1154,6 +1154,11 @@ impl MessageProcessor {
             ClientRequest::HcodeMigrationPlan { params, .. } => {
                 self.hcode_workflow_processor.migration_plan(params).await
             }
+            ClientRequest::HcodeMigrationGenerate { params, .. } => {
+                self.hcode_workflow_processor
+                    .migration_generate(params)
+                    .await
+            }
             ClientRequest::HcodeToolsDetect { params, .. } => {
                 self.hcode_tools_processor.tools_detect(params).await
             }

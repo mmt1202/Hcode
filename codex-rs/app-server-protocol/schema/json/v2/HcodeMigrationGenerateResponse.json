@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "HcodeMigrationSkeletonFile": {
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "targetPath": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "content",
+        "targetPath"
+      ],
+      "type": "object"
+    }
+  },
+  "properties": {
+    "fileCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/definitions/HcodeMigrationSkeletonFile"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "fileCount",
+    "files"
+  ],
+  "title": "HcodeMigrationGenerateResponse",
+  "type": "object"
+}

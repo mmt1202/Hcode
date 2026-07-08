@@ -875,6 +875,16 @@ client_request_definitions! {
         serialization: None,
         response: v2::HcodeProviderConfigValidateResponse,
     },
+    HcodeProviderConfigRead => "hcodeProvider/config/read" {
+        params: v2::HcodeProviderConfigReadParams,
+        serialization: None,
+        response: v2::HcodeProviderConfigReadResponse,
+    },
+    HcodeProviderConfigWrite => "hcodeProvider/config/write" {
+        params: v2::HcodeProviderConfigWriteParams,
+        serialization: None,
+        response: v2::HcodeProviderConfigWriteResponse,
+    },
     HcodeProviderRecommend => "hcodeProvider/recommend" {
         params: v2::HcodeProviderRecommendParams,
         serialization: None,
@@ -904,6 +914,46 @@ client_request_definitions! {
         params: v2::HcodeMigrationPlanParams,
         serialization: None,
         response: v2::HcodeMigrationPlanResponse,
+    },
+    HcodeMigrationGenerate => "hcodeMigration/generate" {
+        params: v2::HcodeMigrationGenerateParams,
+        serialization: None,
+        response: v2::HcodeMigrationGenerateResponse,
+    },
+    HcodeToolsDetect => "hcodeTools/detect" {
+        params: v2::HcodeToolsDetectParams,
+        serialization: None,
+        response: v2::HcodeToolsDetectResponse,
+    },
+    HcodeToolsBuildCommand => "hcodeTools/buildCommand" {
+        params: v2::HcodeToolsBuildCommandParams,
+        serialization: None,
+        response: v2::HcodeToolsBuildCommandResponse,
+    },
+    HcodeSecretsRead => "hcodeSecrets/read" {
+        params: v2::HcodeSecretsReadParams,
+        serialization: None,
+        response: v2::HcodeSecretsReadResponse,
+    },
+    HcodeSecretsWrite => "hcodeSecrets/write" {
+        params: v2::HcodeSecretsWriteParams,
+        serialization: None,
+        response: v2::HcodeSecretsWriteResponse,
+    },
+    HcodeBotConfigRead => "hcodeBot/config/read" {
+        params: v2::HcodeBotConfigReadParams,
+        serialization: None,
+        response: v2::HcodeBotConfigReadResponse,
+    },
+    HcodeBotConfigWrite => "hcodeBot/config/write" {
+        params: v2::HcodeBotConfigWriteParams,
+        serialization: None,
+        response: v2::HcodeBotConfigWriteResponse,
+    },
+    HcodeSettingsRead => "hcodeSettings/read" {
+        params: v2::HcodeSettingsReadParams,
+        serialization: None,
+        response: v2::HcodeSettingsReadResponse,
     },
     ExperimentalFeatureList => "experimentalFeature/list" {
         params: v2::ExperimentalFeatureListParams,

@@ -16,6 +16,8 @@ use codex_app_server_protocol::RequestId;
 use codex_app_server_protocol::SandboxMode;
 use codex_app_server_protocol::ServerNotification;
 use codex_app_server_protocol::ThreadHistoryMode;
+use codex_app_server_protocol::ThreadResumeParams;
+use codex_app_server_protocol::ThreadResumeResponse;
 use codex_app_server_protocol::ThreadSource;
 use codex_app_server_protocol::ThreadStartParams;
 use codex_app_server_protocol::ThreadStartResponse;
@@ -73,6 +75,26 @@ async fn start_thread_with_model(
     )
     .await??;
     to_response(response)
+}
+
+fn write_hcode_provider_config(codex_home: &Path, server_uri: &str) -> Result<()> {
+    let hcode_config_dir = codex_home.join("hcode");
+    std::fs::create_dir_all(&hcode_config_dir)?;
+    std::fs::write(
+        hcode_config_dir.join("providers.toml"),
+        format!(
+            r#"[[providers]]
+id = "deepseek"
+name = "DeepSeek"
+kind = "deepSeek"
+base_url = "{server_uri}/v1"
+env_key = "HCODE_DEEPSEEK_API_KEY"
+default_model = "deepseek-chat"
+capabilities = ["code", "reasoning"]
+"#
+        ),
+    )?;
+    Ok(())
 }
 
 #[tokio::test]
@@ -311,6 +333,126 @@ async fn thread_start_creates_thread_and_emits_started() -> Result<()> {
         serde_json::from_value(notif.params.expect("params must be present"))?;
     assert_eq!(started.thread, thread);
 
+    Ok(())
+}
+
+#[tokio::test]
+async fn thread_start_accepts_hcode_provider_profile_without_codex_auth() -> Result<()> {
+    let server = create_mock_responses_server_repeating_assistant("Done").await;
+
+    let codex_home = TempDir::new()?;
+    create_config_toml_without_approval_policy(codex_home.path(), &server.uri())?;
+    write_hcode_provider_config(codex_home.path(), &server.uri())?;
+
+    let mut mcp = TestAppServer::new_with_auto_env(codex_home.path()).await?;
+    timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
+
+    let req_id = mcp
+        .send_thread_start_request_with_auto_env(ThreadStartParams {
+            model_provider: Some("hcode:deepseek".to_string()),
+            ..Default::default()
+        })
+        .await?;
+    let resp: JSONRPCResponse = timeout(
+        DEFAULT_READ_TIMEOUT,
+        mcp.read_stream_until_response_message(RequestId::Integer(req_id)),
+    )
+    .await??;
+    let response: ThreadStartResponse = to_response(resp)?;
+
+    assert_eq!(response.model_provider, "hcode:deepseek");
+    assert_eq!(response.thread.model_provider, "hcode:deepseek");
+    assert_eq!(response.model, "deepseek-chat");
+    assert!(!codex_home.path().join("auth.json").exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn hcode_provider_threads_can_resume_and_fork_after_materialization() -> Result<()> {
+    let server = create_mock_responses_server_repeating_assistant("Done").await;
+
+    let codex_home = TempDir::new()?;
+    create_config_toml_without_approval_policy(codex_home.path(), &server.uri())?;
+    write_hcode_provider_config(codex_home.path(), &server.uri())?;
+
+    let thread_id = {
+        let mut mcp = TestAppServer::new_with_auto_env(codex_home.path()).await?;
+        timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
+
+        let req_id = mcp
+            .send_thread_start_request_with_auto_env(ThreadStartParams {
+                model_provider: Some("hcode:deepseek".to_string()),
+                ..Default::default()
+            })
+            .await?;
+        let resp: JSONRPCResponse = timeout(
+            DEFAULT_READ_TIMEOUT,
+            mcp.read_stream_until_response_message(RequestId::Integer(req_id)),
+        )
+        .await??;
+        let response: ThreadStartResponse = to_response(resp)?;
+
+        let turn_request_id = mcp
+            .send_turn_start_request(TurnStartParams {
+                thread_id: response.thread.id.clone(),
+                input: vec![V2UserInput::Text {
+                    text: "materialize rollout".to_string(),
+                    text_elements: Vec::new(),
+                }],
+                ..Default::default()
+            })
+            .await?;
+        timeout(
+            DEFAULT_READ_TIMEOUT,
+            mcp.read_stream_until_response_message(RequestId::Integer(turn_request_id)),
+        )
+        .await??;
+        timeout(
+            DEFAULT_READ_TIMEOUT,
+            mcp.read_stream_until_notification_message("turn/completed"),
+        )
+        .await??;
+
+        response.thread.id
+    };
+
+    let mut mcp = TestAppServer::new_with_auto_env(codex_home.path()).await?;
+    timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
+
+    let resume_id = mcp
+        .send_thread_resume_request(ThreadResumeParams {
+            thread_id: thread_id.clone(),
+            model_provider: Some("hcode:deepseek".to_string()),
+            ..Default::default()
+        })
+        .await?;
+    let resume_resp: JSONRPCResponse = timeout(
+        DEFAULT_READ_TIMEOUT,
+        mcp.read_stream_until_response_message(RequestId::Integer(resume_id)),
+    )
+    .await??;
+    let resumed: ThreadResumeResponse = to_response(resume_resp)?;
+    assert_eq!(resumed.model_provider, "hcode:deepseek");
+    assert_eq!(resumed.thread.model_provider, "hcode:deepseek");
+    assert_eq!(resumed.model, "deepseek-chat");
+
+    let fork_id = mcp
+        .send_thread_fork_request(codex_app_server_protocol::ThreadForkParams {
+            thread_id,
+            model_provider: Some("hcode:deepseek".to_string()),
+            ..Default::default()
+        })
+        .await?;
+    let fork_resp: JSONRPCResponse = timeout(
+        DEFAULT_READ_TIMEOUT,
+        mcp.read_stream_until_response_message(RequestId::Integer(fork_id)),
+    )
+    .await??;
+    let forked: codex_app_server_protocol::ThreadForkResponse = to_response(fork_resp)?;
+    assert_eq!(forked.model_provider, "hcode:deepseek");
+    assert_eq!(forked.thread.model_provider, "hcode:deepseek");
+    assert_eq!(forked.model, "deepseek-chat");
+    assert!(!codex_home.path().join("auth.json").exists());
     Ok(())
 }
 

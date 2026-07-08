@@ -1232,6 +1232,20 @@
       },
       "type": "object"
     },
+    "HcodeBotConfigReadParams": {
+      "type": "object"
+    },
+    "HcodeBotConfigWriteParams": {
+      "properties": {
+        "configToml": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "configToml"
+      ],
+      "type": "object"
+    },
     "HcodeDiagnosticsSummarizeParams": {
       "properties": {
         "exitCode": {
@@ -1323,7 +1337,21 @@
       ],
       "type": "object"
     },
+    "HcodeProviderConfigReadParams": {
+      "type": "object"
+    },
     "HcodeProviderConfigValidateParams": {
+      "properties": {
+        "configToml": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "configToml"
+      ],
+      "type": "object"
+    },
+    "HcodeProviderConfigWriteParams": {
       "properties": {
         "configToml": {
           "type": "string"
@@ -1384,6 +1412,163 @@
       ],
       "type": "string"
     },
+    "HcodeSecretEntry": {
+      "properties": {
+        "envVar": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "envVar",
+        "key",
+        "namespace"
+      ],
+      "type": "object"
+    },
+    "HcodeSecretsReadParams": {
+      "type": "object"
+    },
+    "HcodeSecretsWriteParams": {
+      "properties": {
+        "secrets": {
+          "items": {
+            "$ref": "#/definitions/HcodeSecretEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "secrets"
+      ],
+      "type": "object"
+    },
+    "HcodeSettingsReadParams": {
+      "properties": {
+        "candidatePaths": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "workspaceRoot": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspaceRoot"
+      ],
+      "type": "object"
+    },
+    "HcodeToolAction": {
+      "oneOf": [
+        {
+          "enum": [
+            "ohpmInstall",
+            "hdcListTargets"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hvigorBuild": {
+              "properties": {
+                "task": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "task"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hvigorBuild"
+          ],
+          "title": "HvigorBuildHcodeToolAction",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hdcInstall": {
+              "properties": {
+                "package_path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "package_path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hdcInstall"
+          ],
+          "title": "HdcInstallHcodeToolAction",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hdcLaunch": {
+              "properties": {
+                "ability_name": {
+                  "type": "string"
+                },
+                "bundle_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ability_name",
+                "bundle_name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hdcLaunch"
+          ],
+          "title": "HdcLaunchHcodeToolAction",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hilogRead": {
+              "properties": {
+                "lines": {
+                  "format": "uint32",
+                  "minimum": 0.0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "hilogRead"
+          ],
+          "title": "HilogReadHcodeToolAction",
+          "type": "object"
+        }
+      ]
+    },
     "HcodeToolCommandStatus": {
       "enum": [
         "succeeded",
@@ -1399,6 +1584,42 @@
         "hilog"
       ],
       "type": "string"
+    },
+    "HcodeToolsBuildCommandParams": {
+      "properties": {
+        "action": {
+          "$ref": "#/definitions/HcodeToolAction"
+        },
+        "workspaceRoot": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "workspaceRoot"
+      ],
+      "type": "object"
+    },
+    "HcodeToolsDetectParams": {
+      "properties": {
+        "candidatePaths": {
+          "description": "Optional explicit candidate paths to check (in addition to PATH scan).",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "workspaceRoot": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspaceRoot"
+      ],
+      "type": "object"
     },
     "HookMigration": {
       "properties": {
@@ -6352,6 +6573,54 @@
         },
         "method": {
           "enum": [
+            "hcodeProvider/config/read"
+          ],
+          "title": "HcodeProvider/config/readRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeProviderConfigReadParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeProvider/config/readRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeProvider/config/write"
+          ],
+          "title": "HcodeProvider/config/writeRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeProviderConfigWriteParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeProvider/config/writeRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
             "hcodeProvider/recommend"
           ],
           "title": "HcodeProvider/recommendRequestMethod",
@@ -6487,6 +6756,174 @@
         "params"
       ],
       "title": "HcodeMigration/planRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeTools/detect"
+          ],
+          "title": "HcodeTools/detectRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeToolsDetectParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeTools/detectRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeTools/buildCommand"
+          ],
+          "title": "HcodeTools/buildCommandRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeToolsBuildCommandParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeTools/buildCommandRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeSecrets/read"
+          ],
+          "title": "HcodeSecrets/readRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeSecretsReadParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeSecrets/readRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeSecrets/write"
+          ],
+          "title": "HcodeSecrets/writeRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeSecretsWriteParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeSecrets/writeRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeBot/config/read"
+          ],
+          "title": "HcodeBot/config/readRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeBotConfigReadParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeBot/config/readRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeBot/config/write"
+          ],
+          "title": "HcodeBot/config/writeRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeBotConfigWriteParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeBot/config/writeRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeSettings/read"
+          ],
+          "title": "HcodeSettings/readRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeSettingsReadParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeSettings/readRequest",
       "type": "object"
     },
     {

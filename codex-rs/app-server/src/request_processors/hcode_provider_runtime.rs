@@ -1,0 +1,145 @@
+use std::collections::HashMap;
+use std::path::Path;
+
+use codex_core::config::ConfigOverrides;
+use codex_hcode_provider::HcodeProviderConfig;
+use codex_hcode_provider::HcodeProviderProfile;
+use codex_hcode_provider::parse_provider_config_toml;
+use codex_hcode_provider::validate_provider_config;
+use serde_json::Value as JsonValue;
+use serde_json::json;
+
+use super::JSONRPCErrorError;
+use super::invalid_request;
+
+const HCODE_PROVIDER_PREFIX: &str = "hcode:";
+
+pub(crate) async fn apply_hcode_provider_overrides(
+    codex_home: &Path,
+    request_overrides: &mut Option<HashMap<String, serde_json::Value>>,
+    typesafe_overrides: &mut ConfigOverrides,
+) -> Result<(), JSONRPCErrorError> {
+    let Some(provider_name) = requested_hcode_provider_name(typesafe_overrides) else {
+        return Ok(());
+    };
+    let Some(profile_id) = provider_name.strip_prefix(HCODE_PROVIDER_PREFIX) else {
+        return Ok(());
+    };
+    let profile = read_hcode_provider_profile(codex_home, profile_id).await?;
+    let provider_info = profile.to_codex_model_provider_info().map_err(|message| {
+        invalid_request(format!("invalid HCode provider `{profile_id}`: {message}"))
+    })?;
+    let model = profile.default_model;
+    let mut provider_json = serde_json::to_value(provider_info).map_err(|err| {
+        invalid_request(format!(
+            "failed to serialize HCode provider `{provider_name}`: {err}"
+        ))
+    })?;
+    remove_null_fields(&mut provider_json);
+    append_hcode_provider_override(request_overrides, provider_name, provider_json)?;
+    typesafe_overrides.model_provider = Some(provider_name.to_string());
+    if typesafe_overrides.model.is_none() {
+        typesafe_overrides.model = model;
+    }
+    Ok(())
+}
+
+fn requested_hcode_provider_name(overrides: &ConfigOverrides) -> Option<&str> {
+    overrides
+        .model_provider
+        .as_deref()
+        .filter(|provider| provider.starts_with(HCODE_PROVIDER_PREFIX))
+}
+
+async fn read_hcode_provider_profile(
+    codex_home: &Path,
+    profile_id: &str,
+) -> Result<HcodeProviderProfile, JSONRPCErrorError> {
+    if profile_id.trim().is_empty() {
+        return Err(invalid_request("HCode provider id must not be empty"));
+    }
+    let config_path = codex_home.join("hcode").join("providers.toml");
+    let config_toml = tokio::fs::read_to_string(&config_path)
+        .await
+        .map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
+                invalid_request(format!(
+                    "HCode provider `{profile_id}` not found because {} does not exist",
+                    config_path.display()
+                ))
+            } else {
+                invalid_request(format!(
+                    "failed to read HCode provider config {}: {err}",
+                    config_path.display()
+                ))
+            }
+        })?;
+    let config: HcodeProviderConfig = parse_provider_config_toml(&config_toml).map_err(|err| {
+        invalid_request(format!(
+            "invalid HCode provider config {}: {err}",
+            config_path.display()
+        ))
+    })?;
+    let validation = validate_provider_config(&config);
+    if !validation.is_valid() {
+        let issue = validation
+            .issues
+            .first()
+            .map(|issue| {
+                format!(
+                    "{}: {}",
+                    issue
+                        .provider_id
+                        .as_deref()
+                        .unwrap_or("HCode provider config"),
+                    issue.message
+                )
+            })
+            .unwrap_or_else(|| "HCode provider config is invalid".to_string());
+        return Err(invalid_request(issue));
+    }
+    config
+        .providers
+        .into_iter()
+        .find(|provider| provider.id == profile_id)
+        .ok_or_else(|| invalid_request(format!("HCode provider `{profile_id}` not found")))
+}
+
+fn append_hcode_provider_override(
+    request_overrides: &mut Option<HashMap<String, serde_json::Value>>,
+    provider_name: &str,
+    provider_json: JsonValue,
+) -> Result<(), JSONRPCErrorError> {
+    let overrides = request_overrides.get_or_insert_with(HashMap::new);
+    let model_providers = overrides
+        .entry("model_providers".to_string())
+        .or_insert_with(|| json!({}));
+    let Some(model_providers) = model_providers.as_object_mut() else {
+        return Err(invalid_request(
+            "config.model_providers must be an object when using HCode providers",
+        ));
+    };
+    model_providers.insert(provider_name.to_string(), provider_json);
+    Ok(())
+}
+
+fn remove_null_fields(value: &mut JsonValue) {
+    match value {
+        JsonValue::Object(map) => {
+            map.retain(|_, value| !value.is_null());
+            for value in map.values_mut() {
+                remove_null_fields(value);
+            }
+        }
+        JsonValue::Array(values) => {
+            for value in values {
+                remove_null_fields(value);
+            }
+        }
+        JsonValue::Null | JsonValue::Bool(_) | JsonValue::Number(_) | JsonValue::String(_) => {}
+    }
+}
+
+#[cfg(test)]
+#[path = "hcode_provider_runtime_tests.rs"]
+mod tests;

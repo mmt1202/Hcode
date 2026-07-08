@@ -85,18 +85,22 @@ documentation = ["local", "enterprise"]
 
 ## app-server v2
 
-新增只读 API:
+新增 API:
 
 - `hcodeProvider/defaults/list`: 分页返回 HCode 内置 provider 模板。
 - `hcodeProvider/config/validate`: 接收 `configToml` 文本并返回校验结果；TOML 解析错误和明文 key 都作为 validation issue 返回，不回显真实 key。
+- `hcodeProvider/config/read`: 从 `CODEX_HOME/hcode/providers.toml` 读取 HCode provider 配置。文件缺失时返回 `exists = false`；文件存在但校验失败时返回 `exists = true`、`valid = false` 和 issues，同时把 `configToml` 置空，避免手工污染文件中的明文 secret 被回传到客户端。
+- `hcodeProvider/config/write`: 校验后写入 `CODEX_HOME/hcode/providers.toml`。如果配置无效，返回 issues 且不会落盘；不会写 `auth.json` 或 `.codex` auth/config。
 - `hcodeProvider/recommend`: 根据任务类型和可选 `configToml` 返回 provider 推荐顺序；省略配置时使用内置模板。
+- `thread/start` / `thread/resume` / `thread/fork`: 支持 `modelProvider = "hcode:<providerId>"`。app-server 会从 `CODEX_HOME/hcode/providers.toml` 读取对应 profile，临时注入 Codex `model_providers` runtime overlay，并把 `default_model` 作为未显式指定模型时的默认模型。
 
 边界:
 
 - app-server 不读取用户真实环境变量值。
-- app-server 不读取任意 provider 配置文件路径，只接收客户端传入的 TOML 文本。
-- app-server 不写 `.codex` auth/config。
+- app-server 不读取任意 provider 配置文件路径；持久化只使用 `CODEX_HOME/hcode/providers.toml`。
+- app-server 不写 `.codex` auth/config，也不写 `auth.json`。
 - app-server 不触发 Codex/OpenAI 登录流程。
+- request path 第一阶段只支持可直接转换为 Codex provider 的 profile；未解析的 `secret_ref` 会被拒绝，等 HCode secrets 层把它解析为 `env_key` 后再接入。
 
 ## 验证状态
 
@@ -105,14 +109,15 @@ documentation = ["local", "enterprise"]
 - `cargo check -p codex-hcode-provider -p codex-hcode-cli`: 通过。
 - `just fix -p codex-hcode-provider`: 通过。
 - `just fix -p codex-hcode-cli`: 通过。
-- app-server v2 provider API 已实现并验证: `just fmt`、`just write-app-server-schema`、`cargo check -p codex-app-server-protocol -p codex-app-server`、`just test -p codex-app-server-protocol`、`just test -p codex-app-server`、`just fix -p codex-app-server-protocol`、`just fix -p codex-app-server` 均通过。
+- app-server v2 provider API 第一期只读能力已验证通过。
+- app-server v2 provider 持久化 API 本轮新增，已通过针对性 JSON-RPC 测试和 schema 生成；统一 check/fix 结果见执行报告最新追加章节。
+- app-server provider request path 本轮新增，目标覆盖 `modelProvider = "hcode:<providerId>"` 的 thread start/resume/fork runtime overlay；验证结果见执行报告最新追加章节。
 - `just bazel-lock-update` 仍因本机缺少 `bazel` 失败，`MODULE.bazel.lock` 未更新。
 
 ## 后续接入
 
 后续应把该模块接入:
 
-- app-server v2: 下一步可接入 provider 持久化读取/写入，但必须先设计 secrets 层。
 - HCode Desktop: 模型配置页面、任务模板默认模型选择。
 - Secrets: 将 `secret_ref` 映射到本地或企业密钥系统。
-- Codex request path: 在不触发 Codex/OpenAI 登录的前提下，将选中的 HCode provider 转换为 Codex 既有 `ModelProviderInfo`。
+- Secrets: 将 `secret_ref` 映射到本地或企业密钥系统后，再允许这些 profile 进入 Codex request path。

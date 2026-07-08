@@ -5,6 +5,11 @@
   "scripts": {
     "format": "prettier --check *.json *.md docs/*.md .github/workflows/*.yml **/*.js",
     "format:fix": "prettier --write *.json *.md docs/*.md .github/workflows/*.yml **/*.js",
+    "hcode-desktop:build": "pnpm --filter @hcode/desktop build",
+    "hcode-desktop:dev": "pnpm --filter @hcode/desktop dev",
+    "hcode-desktop:sync-schema": "pnpm --filter @hcode/desktop sync:schema",
+    "hcode-desktop:test": "pnpm --filter @hcode/desktop test",
+    "hcode-desktop:typecheck": "pnpm --filter @hcode/desktop typecheck",
     "write-hooks-schema": "cargo run --manifest-path ./codex-rs/Cargo.toml -p codex-hooks --bin write_hooks_schema_fixtures"
   },
   "devDependencies": {

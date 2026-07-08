@@ -17,8 +17,9 @@
 - `hcode-provider-notes.md`: 模型供应商配置、安全边界与 provider CLI 说明。
 - `hcode-docs-notes.md`: OpenHarmony 官方文档同步、轻量索引、搜索命令和 app-server docs API 说明。
 - `hcode-workflow-notes.md`: Harmony 项目分析、日志诊断、迁移规划的 app-server workflow API 说明。
+- `hcode-desktop-design.md`: HCode Desktop / Studio 完整产品规格，定义 Codex-like 主体验、完整设置中心、Harmony 工作流和 app-server 对接矩阵。
 - `openharmony-docs-source.md`: OpenHarmony 官方文档外部仓库同步与轻量索引建议。
 
 ## 当前阶段结论
 
-当前已完成 P0/P1/P2/P2.5/P3/P4/P5/P6/P7，并在推进 P8 HCode workflow app-server API。新增能力保持为独立 Rust crate 与 skills/knowledge 资源，仍未接入或改写 `codex-core`、`patch`、`exec`、`model-provider` 主流程；app-server v2 已开始增加 HCode 专属只读 API，供后续 Desktop 消费。
+当前已完成 P0/P1/P2/P2.5/P3/P4/P5/P6/P7/P8，并已形成 HCode Desktop / Studio 完整产品规格。新增能力保持为独立 Rust crate、app-server v2 API、skills/knowledge 资源和 HCode 专属文档，不改写 `codex-core`、`patch`、`exec`、`model-provider` 主流程；后续 Desktop 实现必须以 Codex-like 主体验为基准，并消费已落地的 provider、docs、workflow API。

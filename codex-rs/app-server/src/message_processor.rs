@@ -29,8 +29,12 @@ use crate::request_processors::ExternalAgentConfigRequestProcessorArgs;
 use crate::request_processors::FeedbackRequestProcessor;
 use crate::request_processors::FsRequestProcessor;
 use crate::request_processors::GitRequestProcessor;
+use crate::request_processors::HcodeBotRequestProcessor;
 use crate::request_processors::HcodeDocsRequestProcessor;
 use crate::request_processors::HcodeProviderRequestProcessor;
+use crate::request_processors::HcodeSecretsRequestProcessor;
+use crate::request_processors::HcodeSettingsRequestProcessor;
+use crate::request_processors::HcodeToolsRequestProcessor;
 use crate::request_processors::HcodeWorkflowRequestProcessor;
 use crate::request_processors::InitializeRequestProcessor;
 use crate::request_processors::MarketplaceRequestProcessor;
@@ -201,8 +205,12 @@ pub(crate) struct MessageProcessor {
     feedback_processor: FeedbackRequestProcessor,
     fs_processor: FsRequestProcessor,
     git_processor: GitRequestProcessor,
+    hcode_bot_processor: HcodeBotRequestProcessor,
     hcode_docs_processor: HcodeDocsRequestProcessor,
     hcode_provider_processor: HcodeProviderRequestProcessor,
+    hcode_secrets_processor: HcodeSecretsRequestProcessor,
+    hcode_settings_processor: HcodeSettingsRequestProcessor,
+    hcode_tools_processor: HcodeToolsRequestProcessor,
     hcode_workflow_processor: HcodeWorkflowRequestProcessor,
     initialize_processor: InitializeRequestProcessor,
     marketplace_processor: MarketplaceRequestProcessor,
@@ -449,8 +457,16 @@ impl MessageProcessor {
             state_db.clone(),
         );
         let git_processor = GitRequestProcessor::new();
+        let hcode_bot_processor =
+            HcodeBotRequestProcessor::new(config.codex_home.to_path_buf());
         let hcode_docs_processor = HcodeDocsRequestProcessor::new();
-        let hcode_provider_processor = HcodeProviderRequestProcessor::new();
+        let hcode_provider_processor =
+            HcodeProviderRequestProcessor::new(config.codex_home.to_path_buf());
+        let hcode_secrets_processor =
+            HcodeSecretsRequestProcessor::new(config.codex_home.to_path_buf());
+        let hcode_settings_processor =
+            HcodeSettingsRequestProcessor::new(config.codex_home.to_path_buf());
+        let hcode_tools_processor = HcodeToolsRequestProcessor::new();
         let hcode_workflow_processor = HcodeWorkflowRequestProcessor::new();
         let initialize_processor = InitializeRequestProcessor::new(
             outgoing.clone(),
@@ -576,8 +592,12 @@ impl MessageProcessor {
             feedback_processor,
             fs_processor,
             git_processor,
+            hcode_bot_processor,
             hcode_docs_processor,
             hcode_provider_processor,
+            hcode_secrets_processor,
+            hcode_settings_processor,
+            hcode_tools_processor,
             hcode_workflow_processor,
             initialize_processor,
             marketplace_processor,
@@ -1108,6 +1128,12 @@ impl MessageProcessor {
             ClientRequest::HcodeProviderConfigValidate { params, .. } => {
                 self.hcode_provider_processor.config_validate(params).await
             }
+            ClientRequest::HcodeProviderConfigRead { params, .. } => {
+                self.hcode_provider_processor.config_read(params).await
+            }
+            ClientRequest::HcodeProviderConfigWrite { params, .. } => {
+                self.hcode_provider_processor.config_write(params).await
+            }
             ClientRequest::HcodeProviderRecommend { params, .. } => {
                 self.hcode_provider_processor.recommend(params).await
             }
@@ -1127,6 +1153,27 @@ impl MessageProcessor {
             }
             ClientRequest::HcodeMigrationPlan { params, .. } => {
                 self.hcode_workflow_processor.migration_plan(params).await
+            }
+            ClientRequest::HcodeToolsDetect { params, .. } => {
+                self.hcode_tools_processor.tools_detect(params).await
+            }
+            ClientRequest::HcodeToolsBuildCommand { params, .. } => {
+                self.hcode_tools_processor.tools_build_command(params).await
+            }
+            ClientRequest::HcodeSecretsRead { params, .. } => {
+                self.hcode_secrets_processor.secrets_read(params).await
+            }
+            ClientRequest::HcodeSecretsWrite { params, .. } => {
+                self.hcode_secrets_processor.secrets_write(params).await
+            }
+            ClientRequest::HcodeBotConfigRead { params, .. } => {
+                self.hcode_bot_processor.config_read(params).await
+            }
+            ClientRequest::HcodeBotConfigWrite { params, .. } => {
+                self.hcode_bot_processor.config_write(params).await
+            }
+            ClientRequest::HcodeSettingsRead { params, .. } => {
+                self.hcode_settings_processor.settings_read(params).await
             }
             ClientRequest::ThreadStart { params, .. } => {
                 self.thread_processor

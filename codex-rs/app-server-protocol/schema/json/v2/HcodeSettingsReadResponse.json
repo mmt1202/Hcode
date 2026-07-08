@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "HcodeDetectedTool": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "resolvedPath": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "resolvedPath"
+      ],
+      "type": "object"
+    },
+    "HcodeToolDetectionReport": {
+      "properties": {
+        "candidateCommands": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "detected": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HcodeDetectedTool"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/definitions/HcodeToolDetectionStatus"
+        },
+        "tool": {
+          "$ref": "#/definitions/HcodeToolKind"
+        }
+      },
+      "required": [
+        "candidateCommands",
+        "status",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "HcodeToolDetectionStatus": {
+      "enum": [
+        "available",
+        "missing"
+      ],
+      "type": "string"
+    },
+    "HcodeToolKind": {
+      "enum": [
+        "hvigor",
+        "ohpm",
+        "hdc",
+        "hilog"
+      ],
+      "type": "string"
+    }
+  },
+  "properties": {
+    "appServerVersion": {
+      "description": "codex-app-server crate version.",
+      "type": "string"
+    },
+    "botConfigExists": {
+      "description": "Whether bot config (bots.toml) exists.",
+      "type": "boolean"
+    },
+    "botConnectionCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "providerConfigExists": {
+      "description": "Whether provider config (providers.toml) exists.",
+      "type": "boolean"
+    },
+    "providerCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "secretCount": {
+      "description": "Whether any secret refs are configured.",
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "toolchainReports": {
+      "description": "Toolchain detection: per-tool reports.",
+      "items": {
+        "$ref": "#/definitions/HcodeToolDetectionReport"
+      },
+      "type": "array"
+    },
+    "toolchainSummary": {
+      "description": "Toolchain detection: human-readable summary.",
+      "type": "string"
+    },
+    "toolchainWorkspaceRoot": {
+      "description": "Toolchain detection: workspace root (normalized).",
+      "type": "string"
+    }
+  },
+  "required": [
+    "appServerVersion",
+    "botConfigExists",
+    "botConnectionCount",
+    "providerConfigExists",
+    "providerCount",
+    "secretCount",
+    "toolchainReports",
+    "toolchainSummary",
+    "toolchainWorkspaceRoot"
+  ],
+  "title": "HcodeSettingsReadResponse",
+  "type": "object"
+}

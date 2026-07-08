@@ -916,7 +916,7 @@ impl ThreadRequestProcessor {
             approvals_reviewer,
             sandbox,
             permissions,
-            config,
+            config: mut config_overrides,
             service_name,
             base_instructions,
             developer_instructions,
@@ -955,6 +955,12 @@ impl ThreadRequestProcessor {
             personality,
         );
         typesafe_overrides.ephemeral = ephemeral;
+        super::hcode_provider_runtime::apply_hcode_provider_overrides(
+            self.config_manager.codex_home(),
+            &mut config_overrides,
+            &mut typesafe_overrides,
+        )
+        .await?;
         let listener_task_context = ListenerTaskContext {
             thread_manager: Arc::clone(&self.thread_manager),
             thread_state_manager: self.thread_state_manager.clone(),
@@ -978,7 +984,7 @@ impl ThreadRequestProcessor {
                 app_server_client_name,
                 app_server_client_version,
                 supports_openai_form_elicitation,
-                config,
+                config_overrides,
                 typesafe_overrides,
                 dynamic_tools,
                 selected_capability_roots.unwrap_or_default(),
@@ -2739,6 +2745,19 @@ impl ThreadRequestProcessor {
             &mut typesafe_overrides,
         )
         .await;
+        match super::hcode_provider_runtime::apply_hcode_provider_overrides(
+            self.config_manager.codex_home(),
+            &mut request_overrides,
+            &mut typesafe_overrides,
+        )
+        .await
+        {
+            Ok(()) => {}
+            Err(error) => {
+                self.outgoing.send_error(request_id, error).await;
+                return Ok(());
+            }
+        }
 
         // Derive a Config using the same logic as new conversation, honoring overrides if provided.
         let config = match self
@@ -3455,7 +3474,7 @@ impl ThreadRequestProcessor {
                 WindowsSandboxLevel::Disabled => {}
             }
         }
-        let request_overrides = if cli_overrides.is_empty() {
+        let mut request_overrides = if cli_overrides.is_empty() {
             None
         } else {
             Some(cli_overrides)
@@ -3476,6 +3495,12 @@ impl ThreadRequestProcessor {
             /*personality*/ None,
         );
         typesafe_overrides.ephemeral = ephemeral.then_some(true);
+        super::hcode_provider_runtime::apply_hcode_provider_overrides(
+            self.config_manager.codex_home(),
+            &mut request_overrides,
+            &mut typesafe_overrides,
+        )
+        .await?;
         // Derive a Config using the same logic as new conversation, honoring overrides if provided.
         let config = self
             .config_manager

@@ -26,6 +26,7 @@ mod external_agent_config;
 mod fs;
 mod hcode_docs;
 mod hcode_provider;
+mod hcode_secrets;
 mod hcode_workflow;
 mod hooks_list;
 mod imagegen_extension;

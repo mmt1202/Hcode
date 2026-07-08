@@ -1,8 +1,16 @@
+use std::path::Path;
+use std::path::PathBuf;
+
+use crate::error_code::internal_error;
 use crate::error_code::invalid_request;
 use codex_app_server_protocol::ClientResponsePayload;
 use codex_app_server_protocol::HcodeModelCapability as ApiModelCapability;
+use codex_app_server_protocol::HcodeProviderConfigReadParams;
+use codex_app_server_protocol::HcodeProviderConfigReadResponse;
 use codex_app_server_protocol::HcodeProviderConfigValidateParams;
 use codex_app_server_protocol::HcodeProviderConfigValidateResponse;
+use codex_app_server_protocol::HcodeProviderConfigWriteParams;
+use codex_app_server_protocol::HcodeProviderConfigWriteResponse;
 use codex_app_server_protocol::HcodeProviderDefaultsListParams;
 use codex_app_server_protocol::HcodeProviderDefaultsListResponse;
 use codex_app_server_protocol::HcodeProviderKind as ApiProviderKind;
@@ -26,12 +34,20 @@ use codex_hcode_provider::built_in_provider_templates;
 use codex_hcode_provider::parse_provider_config_toml;
 use codex_hcode_provider::validate_provider_config;
 
-#[derive(Clone, Default)]
-pub(crate) struct HcodeProviderRequestProcessor;
+const HCODE_PROVIDER_CONFIG_RELATIVE_PATH: &[&str] = &["hcode", "providers.toml"];
+
+#[derive(Clone)]
+pub(crate) struct HcodeProviderRequestProcessor {
+    config_path: PathBuf,
+}
 
 impl HcodeProviderRequestProcessor {
-    pub(crate) fn new() -> Self {
-        Self
+    pub(crate) fn new(codex_home: PathBuf) -> Self {
+        let mut config_path = codex_home;
+        for segment in HCODE_PROVIDER_CONFIG_RELATIVE_PATH {
+            config_path.push(segment);
+        }
+        Self { config_path }
     }
 
     pub(crate) async fn defaults_list(
@@ -47,6 +63,22 @@ impl HcodeProviderRequestProcessor {
         params: HcodeProviderConfigValidateParams,
     ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
         let response = hcode_provider_config_validate(params);
+        Ok(Some(response.into()))
+    }
+
+    pub(crate) async fn config_read(
+        &self,
+        _params: HcodeProviderConfigReadParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        let response = hcode_provider_config_read(&self.config_path).await?;
+        Ok(Some(response.into()))
+    }
+
+    pub(crate) async fn config_write(
+        &self,
+        params: HcodeProviderConfigWriteParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        let response = hcode_provider_config_write(&self.config_path, params).await?;
         Ok(Some(response.into()))
     }
 
@@ -112,10 +144,95 @@ fn hcode_provider_defaults_list(
 fn hcode_provider_config_validate(
     params: HcodeProviderConfigValidateParams,
 ) -> HcodeProviderConfigValidateResponse {
-    match parse_provider_config_toml(&params.config_toml) {
+    validate_hcode_provider_config_toml(&params.config_toml).into_validate_response()
+}
+
+async fn hcode_provider_config_read(
+    config_path: &Path,
+) -> Result<HcodeProviderConfigReadResponse, JSONRPCErrorError> {
+    let config_toml = match tokio::fs::read_to_string(config_path).await {
+        Ok(config_toml) => config_toml,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(HcodeProviderConfigReadResponse {
+                exists: false,
+                config_toml: String::new(),
+                provider_count: 0,
+                valid: true,
+                issues: Vec::new(),
+            });
+        }
+        Err(err) => {
+            return Err(internal_error(format!(
+                "failed to read HCode provider config: {err}"
+            )));
+        }
+    };
+
+    let validation = validate_hcode_provider_config_toml(&config_toml);
+    let valid = validation.valid;
+    Ok(HcodeProviderConfigReadResponse {
+        exists: true,
+        config_toml: if valid { config_toml } else { String::new() },
+        provider_count: validation.provider_count,
+        valid,
+        issues: validation.issues,
+    })
+}
+
+async fn hcode_provider_config_write(
+    config_path: &Path,
+    params: HcodeProviderConfigWriteParams,
+) -> Result<HcodeProviderConfigWriteResponse, JSONRPCErrorError> {
+    let validation = validate_hcode_provider_config_toml(&params.config_toml);
+    let response = validation.into_write_response();
+    if !response.valid {
+        return Ok(response);
+    }
+
+    let parent = config_path
+        .parent()
+        .ok_or_else(|| internal_error("HCode provider config path has no parent directory"))?;
+    tokio::fs::create_dir_all(parent).await.map_err(|err| {
+        internal_error(format!(
+            "failed to create HCode provider config directory: {err}"
+        ))
+    })?;
+    tokio::fs::write(config_path, params.config_toml)
+        .await
+        .map_err(|err| internal_error(format!("failed to write HCode provider config: {err}")))?;
+
+    Ok(response)
+}
+
+struct HcodeProviderConfigValidation {
+    provider_count: usize,
+    valid: bool,
+    issues: Vec<ApiProviderValidationIssue>,
+}
+
+impl HcodeProviderConfigValidation {
+    fn into_validate_response(self) -> HcodeProviderConfigValidateResponse {
+        HcodeProviderConfigValidateResponse {
+            provider_count: self.provider_count,
+            valid: self.valid,
+            issues: self.issues,
+        }
+    }
+
+    fn into_write_response(self) -> HcodeProviderConfigWriteResponse {
+        HcodeProviderConfigWriteResponse {
+            provider_count: self.provider_count,
+            valid: self.valid,
+            issues: self.issues,
+        }
+    }
+}
+
+fn validate_hcode_provider_config_toml(config_toml: &str) -> HcodeProviderConfigValidation {
+    match parse_provider_config_toml(config_toml) {
         Ok(config) => {
             let report = validate_provider_config(&config);
-            HcodeProviderConfigValidateResponse {
+            HcodeProviderConfigValidation {
                 provider_count: report.provider_count,
                 valid: report.is_valid(),
                 issues: report
@@ -125,7 +242,7 @@ fn hcode_provider_config_validate(
                     .collect(),
             }
         }
-        Err(err) => HcodeProviderConfigValidateResponse {
+        Err(err) => HcodeProviderConfigValidation {
             provider_count: 0,
             valid: false,
             issues: vec![ApiProviderValidationIssue {

@@ -45,9 +45,13 @@ use codex_app_server_protocol::HcodeDocsIndexSummaryParams;
 use codex_app_server_protocol::HcodeDocsSearchParams;
 use codex_app_server_protocol::HcodeMigrationPlanParams;
 use codex_app_server_protocol::HcodeProjectAnalyzeParams;
+use codex_app_server_protocol::HcodeProviderConfigReadParams;
 use codex_app_server_protocol::HcodeProviderConfigValidateParams;
+use codex_app_server_protocol::HcodeProviderConfigWriteParams;
 use codex_app_server_protocol::HcodeProviderDefaultsListParams;
 use codex_app_server_protocol::HcodeProviderRecommendParams;
+use codex_app_server_protocol::HcodeSecretsReadParams;
+use codex_app_server_protocol::HcodeSecretsWriteParams;
 use codex_app_server_protocol::HooksListParams;
 use codex_app_server_protocol::InitializeCapabilities;
 use codex_app_server_protocol::InitializeParams;
@@ -792,6 +796,25 @@ impl TestAppServer {
             .await
     }
 
+    /// Send a `hcodeProvider/config/read` JSON-RPC request.
+    pub async fn send_hcode_provider_config_read_request(
+        &mut self,
+        params: HcodeProviderConfigReadParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeProvider/config/read", params).await
+    }
+
+    /// Send a `hcodeProvider/config/write` JSON-RPC request.
+    pub async fn send_hcode_provider_config_write_request(
+        &mut self,
+        params: HcodeProviderConfigWriteParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeProvider/config/write", params)
+            .await
+    }
+
     /// Send a `hcodeProvider/recommend` JSON-RPC request.
     pub async fn send_hcode_provider_recommend_request(
         &mut self,
@@ -800,6 +823,25 @@ impl TestAppServer {
         let params = Some(serde_json::to_value(params)?);
         self.send_request("hcodeProvider/recommend", params).await
     }
+
+    /// Send a `hcodeSecrets/read` JSON-RPC request.
+    pub async fn send_hcode_secrets_read_request(
+        &mut self,
+        params: HcodeSecretsReadParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeSecrets/read", params).await
+    }
+
+    /// Send a `hcodeSecrets/write` JSON-RPC request.
+    pub async fn send_hcode_secrets_write_request(
+        &mut self,
+        params: HcodeSecretsWriteParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeSecrets/write", params).await
+    }
+
 
     /// Send a `hcodeDocs/index/summary` JSON-RPC request.
     pub async fn send_hcode_docs_index_summary_request(

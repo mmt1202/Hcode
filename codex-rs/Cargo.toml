@@ -41,11 +41,13 @@ members = [
     "core-plugins",
     "core-skills",
     "hooks",
+    "hcode-bot",
     "hcode-cli",
     "hcode-docs",
     "hcode-harmony",
     "hcode-migration",
     "hcode-provider",
+    "hcode-secrets",
     "hcode-skills",
     "hcode-tools",
     "secrets",
@@ -129,7 +131,7 @@ members = [
     "uds",
     "codex-experimental-api-macros",
     "plugin",
-    "model-provider",
+    "model-provider", "hcode-secrets", "hcode-bot",
 ]
 resolver = "2"
 
@@ -198,11 +200,13 @@ codex-file-search = { path = "file-search" }
 codex-file-watcher = { path = "file-watcher" }
 codex-git-utils = { path = "git-utils" }
 codex-hooks = { path = "hooks" }
+codex-hcode-bot = { path = "hcode-bot" }
 codex-hcode-cli = { path = "hcode-cli" }
 codex-hcode-docs = { path = "hcode-docs" }
 codex-hcode-harmony = { path = "hcode-harmony" }
 codex-hcode-migration = { path = "hcode-migration" }
 codex-hcode-provider = { path = "hcode-provider" }
+codex-hcode-secrets = { path = "hcode-secrets" }
 codex-hcode-skills = { path = "hcode-skills" }
 codex-hcode-tools = { path = "hcode-tools" }
 codex-keyring-store = { path = "keyring-store" }

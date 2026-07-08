@@ -1,0 +1,89 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "HcodeDetectedTool": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "resolvedPath": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "resolvedPath"
+      ],
+      "type": "object"
+    },
+    "HcodeToolDetectionReport": {
+      "properties": {
+        "candidateCommands": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "detected": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HcodeDetectedTool"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/definitions/HcodeToolDetectionStatus"
+        },
+        "tool": {
+          "$ref": "#/definitions/HcodeToolKind"
+        }
+      },
+      "required": [
+        "candidateCommands",
+        "status",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "HcodeToolDetectionStatus": {
+      "enum": [
+        "available",
+        "missing"
+      ],
+      "type": "string"
+    },
+    "HcodeToolKind": {
+      "enum": [
+        "hvigor",
+        "ohpm",
+        "hdc",
+        "hilog"
+      ],
+      "type": "string"
+    }
+  },
+  "properties": {
+    "reports": {
+      "items": {
+        "$ref": "#/definitions/HcodeToolDetectionReport"
+      },
+      "type": "array"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "workspaceRoot": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "reports",
+    "summary",
+    "workspaceRoot"
+  ],
+  "title": "HcodeToolsDetectResponse",
+  "type": "object"
+}

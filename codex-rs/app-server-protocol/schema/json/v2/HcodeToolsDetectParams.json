@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "properties": {
+    "candidatePaths": {
+      "description": "Optional explicit candidate paths to check (in addition to PATH scan).",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "workspaceRoot": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "workspaceRoot"
+  ],
+  "title": "HcodeToolsDetectParams",
+  "type": "object"
+}

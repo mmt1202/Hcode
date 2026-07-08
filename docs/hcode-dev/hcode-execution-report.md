@@ -226,6 +226,13 @@ P4 app-server v2 provider API:
 - `hcodeProvider/recommend` 根据 HCode 任务类型和可选 `configToml` 返回推荐顺序；省略配置时使用内置模板。
 - app-server 当前只读，不读取任意配置文件路径，不解析真实环境变量，不写 `.codex` auth/config，不触发 Codex/OpenAI 登录。
 
+P4 app-server v2 provider 持久化 API:
+
+- `hcodeProvider/config/read` 从 `CODEX_HOME/hcode/providers.toml` 读取 HCode provider 配置，缺失文件返回 `exists = false`。
+- `hcodeProvider/config/write` 校验并写入 `CODEX_HOME/hcode/providers.toml`，无效配置不会落盘。
+- 读写 API 仍禁止明文 `api_key`、`bearer_token`、`experimental_bearer_token`；磁盘文件被手工污染时，read 返回 issues 但不回传 `configToml` 内容。
+- 持久化路径不使用 Codex `auth.json`，不写 `.codex` auth/config，不触发 Codex/OpenAI 登录。
+
 P6 OpenHarmony 官方文档源策略:
 
 - 不把约 1GB 的 OpenHarmony docs 和图片直接搬入 HCode 主仓库。
@@ -459,6 +466,41 @@ fixtures 覆盖 10 类场景:
 - `just fix -p codex-app-server`: 通过。
 - `git diff --check`: 退出码 0，仅 Windows LF/CRLF 提示。
 - `just bazel-lock-update`: 失败，当前环境缺少 `bazel` 命令，`MODULE.bazel.lock` 尚未更新。
+
+### P4 provider request path 第一版
+
+- `codex-rs/app-server/src/request_processors/hcode_provider_runtime.rs`: 新增 HCode provider runtime overlay，识别 `modelProvider = "hcode:<providerId>"`，读取 `CODEX_HOME/hcode/providers.toml`，校验后将 profile 转成 Codex `ModelProviderInfo` 并临时注入 `model_providers` 配置层。
+- `codex-rs/app-server/src/request_processors/thread_processor.rs`: 在 `thread/start`、cold `thread/resume`、`thread/fork` 加入 HCode provider overlay，未显式指定 `model` 时使用 profile 的 `default_model`。
+- `codex-rs/app-server/src/request_processors/hcode_provider_runtime_tests.rs`: 覆盖 runtime overlay 中 null 字段清理，避免可选字段被 JSON->TOML 转成空字符串。
+- `codex-rs/app-server/tests/suite/v2/thread_start.rs`: 新增 `thread_start_accepts_hcode_provider_profile_without_codex_auth` 和 `hcode_provider_threads_can_resume_and_fork_after_materialization`，验证 HCode provider 启动、物化后恢复、fork，以及不创建 `auth.json`。
+- 当前 request path 第一版只支持可直接转换的 profile，即 `env_key` 远程供应商和 local provider；未解析的 `secret_ref` 仍会被拒绝，等待 HCode secrets 层实现。
+
+### P4 provider request path 验证
+
+- `just fmt`: 通过。
+- `cargo check -p codex-app-server-protocol -p codex-app-server -p codex-hcode-provider`: 通过。
+- `just test -p codex-app-server hcode_provider thread_start_accepts_hcode_provider_profile_without_codex_auth hcode_provider_threads_can_resume_and_fork_after_materialization`: 通过，10/10 tests passed。
+- `just test -p codex-app-server-protocol`: 通过，251/251 tests passed。
+- `just fix -p codex-app-server`: 通过。
+- `just fmt`: fix 后再次通过。
+
+### P9 HCode Desktop client implementation
+
+- 新增 `apps/hcode-desktop` React/Vite/TypeScript workspace package，并注册 root scripts：`hcode-desktop:dev/build/test/typecheck/sync-schema`。
+- 新增 `scripts/sync-app-server-schema.mjs`，从 `codex-rs/app-server-protocol/schema/typescript` 同步完整 TypeScript schema 到前端，保留 `v2` 文件对上层公共类型的相对引用。
+- 新增 app-server JSON-RPC client、mock transport、HCode workflow client，覆盖 `hcodeProvider/config/read`、`hcodeProvider/config/write`、`hcodeDocs/search`、`hcodeProject/analyze`、`hcodeDiagnostics/summarize`、`hcodeMigration/plan`。
+- 新增 thread reducer、usage selectors、composer trigger parser；`/`、`@`、`$` 触发按光标位置解析，不要求输入框为空或触发符在开头。
+- 新增 Codex-like 主壳：左侧轻导航、中间任务 transcript、底部浮动 composer、右侧 context/HCode inspector、底部 token/cache/cost/status bar。
+- 新增完整设置中心：个人、集成、编码、HCode、归档、关于；覆盖模型与供应商、密钥与安全、知识与记忆、MCP、Plugins、Skills、Bot、权限、沙箱/网络相关入口、Git、环境、工作树、Harmony 工具链、OpenHarmony 文档、迁移复刻、AppGallery、数据、更新、许可证、版本、遥测。
+- `pnpm install` 首次因 pnpm strict build policy 要求显式处理 `esbuild` 构建脚本而失败；已将 `pnpm-workspace.yaml` 的 `allowBuilds.esbuild` 设置为 `true`，第二次安装通过，保持 strict 策略不关闭。
+
+### P9 HCode Desktop 验证
+
+- `pnpm install`: 通过。
+- `pnpm --filter @hcode/desktop sync:schema`: 初次因脚本使用 package cwd 推导仓库根失败；改为基于脚本路径解析仓库根后通过。
+- `pnpm --filter @hcode/desktop typecheck`: 初次发现 schema 同步只拷贝 `v2` 子树导致公共类型缺失；改为同步整棵 `schema/typescript` 后通过。
+- `pnpm --filter @hcode/desktop test`: 初次发现 Vitest globals 未显式导入和 composer 测试光标位置错误；修正后通过，8 个 test files、14 个 tests 全部通过。
+- `pnpm --filter @hcode/desktop build`: 通过，Vite production build 输出 `dist/` assets。
 ## Reasonix 源码位置
 
 - `D:\Hcode\DeepSeek-Reasonix-main-v2`
@@ -478,7 +520,7 @@ Reasonix LICENSE 为 MIT。本轮未复制 Reasonix 源码。
 - 当前 detector/analyzer/summary 仍是第一版结构识别与报告模型，已实现本地 CLI 入口，尚未实现 app-server/Desktop 接入。
 - JSON5 内容识别为轻量文本 sniffing，足够覆盖第一阶段类型判断，但后续复杂配置分析需要结构化解析或更明确的 parser 策略。
 - 本轮已接入本地 `hcode` CLI；provider 与 OpenHarmony docs 已接入 app-server v2 只读 API，其他 detector/analyzer/migration 能力尚未接入 app-server/Desktop。
-- P4 provider 已提供本地 CLI、数据模型和 app-server 只读 API，但尚未接入 Desktop 配置界面，也尚未串到真实请求链路。P7 docs API 已提供 indexJson 只读摘要与搜索，但尚未接入 Desktop 文档检索界面。
+- P4 provider 已提供本地 CLI、数据模型、app-server 读写 API，并已接入 thread start/resume/fork request path；尚未接入 Desktop 配置界面，`secret_ref` 仍缺 HCode secrets 层解析。P7 docs API 已提供 indexJson 只读摘要与搜索，但尚未接入 Desktop 文档检索界面。
 - P8 workflow API 已提供项目分析、日志诊断、迁移规划只读入口，但尚未接入 Desktop 工作台，也尚未把真实 Harmony 工具执行接到 approval/execpolicy 链路。
 - 安装了本地开发工具 `pwsh`、`cargo-nextest`、`dotslash`，属于仓库工作流依赖，不改变项目源码逻辑。
 
@@ -492,5 +534,5 @@ Reasonix LICENSE 为 MIT。本轮未复制 Reasonix 源码。
 1. 接入 Desktop 第一版 HCode 工作台，消费 provider/docs/workflow 只读 API。
 2. 为 P2 `hcode-tools` 增加真实命令执行器，并通过 Codex execpolicy / approval 接入。
 3. 用真实 hvigor/ohpm/hdc/hilog 日志样本继续扩展 diagnostics 规则库与 Skill 路由。
-4. 设计 secrets 层和真实 provider 持久化，再把 HCode provider 接入 Codex request path。
+4. 设计 HCode secrets 层，让 `secret_ref` 能安全解析为运行时凭据引用。
 5. 安装或配置 Bazel 后重新运行 `just bazel-lock-update`，同步 `MODULE.bazel.lock`。

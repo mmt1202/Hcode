@@ -1580,6 +1580,54 @@
             },
             "method": {
               "enum": [
+                "hcodeProvider/config/read"
+              ],
+              "title": "HcodeProvider/config/readRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeProviderConfigReadParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeProvider/config/readRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeProvider/config/write"
+              ],
+              "title": "HcodeProvider/config/writeRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeProviderConfigWriteParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeProvider/config/writeRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
                 "hcodeProvider/recommend"
               ],
               "title": "HcodeProvider/recommendRequestMethod",
@@ -1715,6 +1763,174 @@
             "params"
           ],
           "title": "HcodeMigration/planRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeTools/detect"
+              ],
+              "title": "HcodeTools/detectRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeToolsDetectParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeTools/detectRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeTools/buildCommand"
+              ],
+              "title": "HcodeTools/buildCommandRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeToolsBuildCommandParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeTools/buildCommandRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeSecrets/read"
+              ],
+              "title": "HcodeSecrets/readRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeSecretsReadParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeSecrets/readRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeSecrets/write"
+              ],
+              "title": "HcodeSecrets/writeRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeSecretsWriteParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeSecrets/writeRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeBot/config/read"
+              ],
+              "title": "HcodeBot/config/readRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeBotConfigReadParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeBot/config/readRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeBot/config/write"
+              ],
+              "title": "HcodeBot/config/writeRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeBotConfigWriteParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeBot/config/writeRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeSettings/read"
+              ],
+              "title": "HcodeSettings/readRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeSettingsReadParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeSettings/readRequest",
           "type": "object"
         },
         {
@@ -10937,6 +11153,120 @@
         "title": "GuardianWarningNotification",
         "type": "object"
       },
+      "HcodeBotConfigReadParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "HcodeBotConfigReadParams",
+        "type": "object"
+      },
+      "HcodeBotConfigReadResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "configToml": {
+            "type": "string"
+          },
+          "connectionCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "exists": {
+            "type": "boolean"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeBotValidationIssue"
+            },
+            "type": "array"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "configToml",
+          "connectionCount",
+          "exists",
+          "issues",
+          "valid"
+        ],
+        "title": "HcodeBotConfigReadResponse",
+        "type": "object"
+      },
+      "HcodeBotConfigWriteParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "configToml": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "configToml"
+        ],
+        "title": "HcodeBotConfigWriteParams",
+        "type": "object"
+      },
+      "HcodeBotConfigWriteResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "connectionCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeBotValidationIssue"
+            },
+            "type": "array"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connectionCount",
+          "issues",
+          "valid"
+        ],
+        "title": "HcodeBotConfigWriteResponse",
+        "type": "object"
+      },
+      "HcodeBotValidationIssue": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "type": "object"
+      },
+      "HcodeDetectedTool": {
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "resolvedPath": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command",
+          "resolvedPath"
+        ],
+        "type": "object"
+      },
       "HcodeDiagnosticsSummarizeParams": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "properties": {
@@ -11319,6 +11649,45 @@
         "title": "HcodeProjectAnalyzeResponse",
         "type": "object"
       },
+      "HcodeProviderConfigReadParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "HcodeProviderConfigReadParams",
+        "type": "object"
+      },
+      "HcodeProviderConfigReadResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "configToml": {
+            "type": "string"
+          },
+          "exists": {
+            "type": "boolean"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeProviderValidationIssue"
+            },
+            "type": "array"
+          },
+          "providerCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "configToml",
+          "exists",
+          "issues",
+          "providerCount",
+          "valid"
+        ],
+        "title": "HcodeProviderConfigReadResponse",
+        "type": "object"
+      },
       "HcodeProviderConfigValidateParams": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "properties": {
@@ -11356,6 +11725,45 @@
           "valid"
         ],
         "title": "HcodeProviderConfigValidateResponse",
+        "type": "object"
+      },
+      "HcodeProviderConfigWriteParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "configToml": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "configToml"
+        ],
+        "title": "HcodeProviderConfigWriteParams",
+        "type": "object"
+      },
+      "HcodeProviderConfigWriteResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeProviderValidationIssue"
+            },
+            "type": "array"
+          },
+          "providerCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "issues",
+          "providerCount",
+          "valid"
+        ],
+        "title": "HcodeProviderConfigWriteResponse",
         "type": "object"
       },
       "HcodeProviderDefaultsListParams": {
@@ -11589,10 +11997,304 @@
         ],
         "type": "object"
       },
+      "HcodeSecretEntry": {
+        "properties": {
+          "envVar": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "envVar",
+          "key",
+          "namespace"
+        ],
+        "type": "object"
+      },
+      "HcodeSecretsReadParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "HcodeSecretsReadParams",
+        "type": "object"
+      },
+      "HcodeSecretsReadResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "secrets": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeSecretEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "secrets"
+        ],
+        "title": "HcodeSecretsReadResponse",
+        "type": "object"
+      },
+      "HcodeSecretsWriteParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "secrets": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeSecretEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "secrets"
+        ],
+        "title": "HcodeSecretsWriteParams",
+        "type": "object"
+      },
+      "HcodeSecretsWriteResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "writtenCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "writtenCount"
+        ],
+        "title": "HcodeSecretsWriteResponse",
+        "type": "object"
+      },
+      "HcodeSettingsReadParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "candidatePaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceRoot": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceRoot"
+        ],
+        "title": "HcodeSettingsReadParams",
+        "type": "object"
+      },
+      "HcodeSettingsReadResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "appServerVersion": {
+            "description": "codex-app-server crate version.",
+            "type": "string"
+          },
+          "botConfigExists": {
+            "description": "Whether bot config (bots.toml) exists.",
+            "type": "boolean"
+          },
+          "botConnectionCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "providerConfigExists": {
+            "description": "Whether provider config (providers.toml) exists.",
+            "type": "boolean"
+          },
+          "providerCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "secretCount": {
+            "description": "Whether any secret refs are configured.",
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "toolchainReports": {
+            "description": "Toolchain detection: per-tool reports.",
+            "items": {
+              "$ref": "#/definitions/v2/HcodeToolDetectionReport"
+            },
+            "type": "array"
+          },
+          "toolchainSummary": {
+            "description": "Toolchain detection: human-readable summary.",
+            "type": "string"
+          },
+          "toolchainWorkspaceRoot": {
+            "description": "Toolchain detection: workspace root (normalized).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "appServerVersion",
+          "botConfigExists",
+          "botConnectionCount",
+          "providerConfigExists",
+          "providerCount",
+          "secretCount",
+          "toolchainReports",
+          "toolchainSummary",
+          "toolchainWorkspaceRoot"
+        ],
+        "title": "HcodeSettingsReadResponse",
+        "type": "object"
+      },
+      "HcodeToolAction": {
+        "oneOf": [
+          {
+            "enum": [
+              "ohpmInstall",
+              "hdcListTargets"
+            ],
+            "type": "string"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "hvigorBuild": {
+                "properties": {
+                  "task": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "task"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "hvigorBuild"
+            ],
+            "title": "HvigorBuildHcodeToolAction",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "hdcInstall": {
+                "properties": {
+                  "package_path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "package_path"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "hdcInstall"
+            ],
+            "title": "HdcInstallHcodeToolAction",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "hdcLaunch": {
+                "properties": {
+                  "ability_name": {
+                    "type": "string"
+                  },
+                  "bundle_name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ability_name",
+                  "bundle_name"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "hdcLaunch"
+            ],
+            "title": "HdcLaunchHcodeToolAction",
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "hilogRead": {
+                "properties": {
+                  "lines": {
+                    "format": "uint32",
+                    "minimum": 0.0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "hilogRead"
+            ],
+            "title": "HilogReadHcodeToolAction",
+            "type": "object"
+          }
+        ]
+      },
       "HcodeToolCommandStatus": {
         "enum": [
           "succeeded",
           "failed"
+        ],
+        "type": "string"
+      },
+      "HcodeToolDetectionReport": {
+        "properties": {
+          "candidateCommands": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "detected": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/v2/HcodeDetectedTool"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/definitions/v2/HcodeToolDetectionStatus"
+          },
+          "tool": {
+            "$ref": "#/definitions/v2/HcodeToolKind"
+          }
+        },
+        "required": [
+          "candidateCommands",
+          "status",
+          "tool"
+        ],
+        "type": "object"
+      },
+      "HcodeToolDetectionStatus": {
+        "enum": [
+          "available",
+          "missing"
         ],
         "type": "string"
       },
@@ -11633,6 +12335,103 @@
           "hilog"
         ],
         "type": "string"
+      },
+      "HcodeToolsBuildCommandParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "action": {
+            "$ref": "#/definitions/v2/HcodeToolAction"
+          },
+          "workspaceRoot": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "workspaceRoot"
+        ],
+        "title": "HcodeToolsBuildCommandParams",
+        "type": "object"
+      },
+      "HcodeToolsBuildCommandResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "actionDescription": {
+            "description": "Human-readable action description for approval UI.",
+            "type": "string"
+          },
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "program": {
+            "type": "string"
+          },
+          "tool": {
+            "$ref": "#/definitions/v2/HcodeToolKind"
+          },
+          "workingDir": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actionDescription",
+          "args",
+          "program",
+          "tool",
+          "workingDir"
+        ],
+        "title": "HcodeToolsBuildCommandResponse",
+        "type": "object"
+      },
+      "HcodeToolsDetectParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "candidatePaths": {
+            "description": "Optional explicit candidate paths to check (in addition to PATH scan).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceRoot": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceRoot"
+        ],
+        "title": "HcodeToolsDetectParams",
+        "type": "object"
+      },
+      "HcodeToolsDetectResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "reports": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeToolDetectionReport"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "workspaceRoot": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reports",
+          "summary",
+          "workspaceRoot"
+        ],
+        "title": "HcodeToolsDetectResponse",
+        "type": "object"
       },
       "HookCompletedNotification": {
         "$schema": "http://json-schema.org/draft-07/schema#",

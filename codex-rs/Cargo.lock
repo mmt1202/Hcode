@@ -1990,10 +1990,12 @@ dependencies = [
  "codex-git-utils",
  "codex-goal-extension",
  "codex-guardian",
+ "codex-hcode-bot",
  "codex-hcode-docs",
  "codex-hcode-harmony",
  "codex-hcode-migration",
  "codex-hcode-provider",
+ "codex-hcode-secrets",
  "codex-hcode-tools",
  "codex-home",
  "codex-hooks",
@@ -3185,6 +3187,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "codex-hcode-bot"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "toml 0.9.11+spec-1.1.0",
+]
+
+[[package]]
 name = "codex-hcode-cli"
 version = "0.0.0"
 dependencies = [
@@ -3234,6 +3244,14 @@ version = "0.0.0"
 dependencies = [
  "codex-model-provider-info",
  "pretty_assertions",
+ "serde",
+ "toml 0.9.11+spec-1.1.0",
+]
+
+[[package]]
+name = "codex-hcode-secrets"
+version = "0.0.0"
+dependencies = [
  "serde",
  "toml 0.9.11+spec-1.1.0",
 ]

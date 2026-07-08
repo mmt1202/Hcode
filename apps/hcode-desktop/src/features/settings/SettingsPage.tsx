@@ -1,0 +1,75 @@
+import { settingsDefaultFields } from "./settingsDefaultContent";
+import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+import type { SettingsPageDefinition } from "./settingsTypes";
+import { BotSettings } from "./pages/BotSettings";
+import { McpSettings } from "./pages/McpSettings";
+import { MemoryKnowledgeSettings } from "./pages/MemoryKnowledgeSettings";
+import { ModelProviderSettings } from "./pages/ModelProviderSettings";
+import { PluginsSettings } from "./pages/PluginsSettings";
+import { SecretsSettings } from "./pages/SecretsSettings";
+import { SettingsFieldGroup } from "./pages/SettingsFieldGroup";
+import { SkillsSettings } from "./pages/SkillsSettings";
+
+export function SettingsPage({
+  page,
+  runtime,
+}: {
+  page: SettingsPageDefinition;
+  runtime: AppServerRuntimeController;
+}) {
+  const layerNames = runtime.config?.layers?.map((layer) => layer.name).join(", ") ?? "未从 app-server 返回";
+  const providerLabel = runtime.config?.config.model_provider ?? runtime.selectedThread?.modelProvider ?? "未配置";
+  const content = (() => {
+    if (page.id === "models") return <ModelProviderSettings runtime={runtime} />;
+    if (page.id === "secrets") return <SecretsSettings runtime={runtime} />;
+    if (page.id === "memory") return <MemoryKnowledgeSettings runtime={runtime} />;
+    if (page.id === "mcp") return <McpSettings runtime={runtime} />;
+    if (page.id === "plugins") return <PluginsSettings runtime={runtime} />;
+    if (page.id === "skills") return <SkillsSettings runtime={runtime} />;
+    if (page.id === "bots") return <BotSettings runtime={runtime} />;
+    return (
+      <div className="settings-form-surface">
+        <SettingsFieldGroup
+          title={page.label}
+          fields={settingsDefaultFields[page.id]}
+          values={{
+            "App-server 版本": runtime.connection.userAgent ?? "未连接",
+            "当前 branch": runtime.selectedThread?.threadId ?? "未选择线程",
+            "客户端版本": "0.0.0",
+            "Code 审查视图": runtime.selectedThread?.status ?? "idle",
+            "Codex core 版本": runtime.connection.userAgent ?? "未连接",
+            "Default Shell": runtime.connection.platformOs ?? "未返回",
+            "HCode 组件版本": providerLabel,
+            "PATH 检测": runtime.connection.status,
+            "Permission profiles": String(runtime.config?.config.approval_policy ?? "未配置"),
+            "Source commit": runtime.docsSummary?.sourceCommit ?? runtime.errors["hcodeDocs/index/summary"] ?? "未返回",
+            "工具版本": runtime.connection.userAgent ?? "未连接",
+            "用户配置": runtime.connection.codexHome ?? "未连接",
+            "工作模式": runtime.config?.config.model ?? providerLabel,
+            "默认权限": String(runtime.config?.config.approval_policy ?? "未配置"),
+            "当前版本": "0.0.0",
+            "本地 clone 路径": runtime.connection.codexHome ?? "未连接",
+            "本地环境": runtime.connection.platformOs ?? "未连接",
+            "模型与供应商": providerLabel,
+            "生效来源": layerNames,
+            "索引路径": "knowledge/openharmony-docs-index.json",
+            "系统环境": runtime.connection.status,
+            "配置冲突": Object.keys(runtime.errors).length > 0 ? Object.keys(runtime.errors).join(", ") : "无",
+            "重新同步": runtime.docsSummary ? "可用" : "索引未就绪",
+            "远程环境": runtime.selectedThread?.cwd ?? "未选择线程",
+          }}
+        />
+      </div>
+    );
+  })();
+
+  return (
+    <article className="settings-page">
+      <header>
+        <h1>{page.label}</h1>
+        <p>{page.description}</p>
+      </header>
+      {content}
+    </article>
+  );
+}

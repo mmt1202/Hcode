@@ -3,8 +3,12 @@ use std::time::Duration;
 use anyhow::Result;
 use app_test_support::TestAppServer;
 use app_test_support::to_response;
+use codex_app_server_protocol::HcodeProviderConfigReadParams;
+use codex_app_server_protocol::HcodeProviderConfigReadResponse;
 use codex_app_server_protocol::HcodeProviderConfigValidateParams;
 use codex_app_server_protocol::HcodeProviderConfigValidateResponse;
+use codex_app_server_protocol::HcodeProviderConfigWriteParams;
+use codex_app_server_protocol::HcodeProviderConfigWriteResponse;
 use codex_app_server_protocol::HcodeProviderDefaultsListParams;
 use codex_app_server_protocol::HcodeProviderDefaultsListResponse;
 use codex_app_server_protocol::HcodeProviderRecommendParams;
@@ -17,6 +21,198 @@ use tempfile::TempDir;
 use tokio::time::timeout;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+
+#[tokio::test]
+async fn read_hcode_provider_config_returns_empty_when_missing() -> Result<()> {
+    let codex_home = TempDir::new()?;
+    let mut mcp = TestAppServer::new(codex_home.path()).await?;
+    timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
+
+    let request_id = mcp
+        .send_hcode_provider_config_read_request(HcodeProviderConfigReadParams {})
+        .await?;
+    let response: JSONRPCResponse = timeout(
+        DEFAULT_TIMEOUT,
+        mcp.read_stream_until_response_message(RequestId::Integer(request_id)),
+    )
+    .await??;
+    let received: HcodeProviderConfigReadResponse = to_response(response)?;
+
+    assert_eq!(
+        received,
+        HcodeProviderConfigReadResponse {
+            exists: false,
+            config_toml: String::new(),
+            provider_count: 0,
+            valid: true,
+            issues: Vec::new(),
+        }
+    );
+    assert!(
+        !codex_home
+            .path()
+            .join("hcode")
+            .join("providers.toml")
+            .exists()
+    );
+    assert!(!codex_home.path().join("auth.json").exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn write_hcode_provider_config_rejects_inline_secret_without_writing() -> Result<()> {
+    let codex_home = TempDir::new()?;
+    let mut mcp = TestAppServer::new(codex_home.path()).await?;
+    timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
+
+    let request_id = mcp
+        .send_hcode_provider_config_write_request(HcodeProviderConfigWriteParams {
+            config_toml: r#"[[providers]]
+id = "deepseek"
+name = "DeepSeek"
+kind = "deepSeek"
+base_url = "https://api.deepseek.com/v1"
+api_key = "sk-should-not-be-written"
+"#
+            .to_owned(),
+        })
+        .await?;
+    let response: JSONRPCResponse = timeout(
+        DEFAULT_TIMEOUT,
+        mcp.read_stream_until_response_message(RequestId::Integer(request_id)),
+    )
+    .await??;
+    let received: HcodeProviderConfigWriteResponse = to_response(response)?;
+
+    assert!(!received.valid);
+    assert_eq!(received.provider_count, 1);
+    assert!(received.issues.iter().any(|issue| issue.field == "api_key"));
+    assert!(!serde_json::to_string(&received)?.contains("sk-should-not-be-written"));
+    assert!(
+        !codex_home
+            .path()
+            .join("hcode")
+            .join("providers.toml")
+            .exists()
+    );
+    assert!(!codex_home.path().join("auth.json").exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn write_hcode_provider_config_persists_safe_refs_and_read_returns_it() -> Result<()> {
+    let codex_home = TempDir::new()?;
+    let mut mcp = TestAppServer::new(codex_home.path()).await?;
+    timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
+
+    let config_toml = r#"[[providers]]
+id = "deepseek"
+name = "DeepSeek"
+kind = "deepSeek"
+base_url = "https://api.deepseek.com/v1"
+env_key = "HCODE_DEEPSEEK_API_KEY"
+default_model = "deepseek-chat"
+capabilities = ["code", "reasoning"]
+
+[[providers]]
+id = "enterprise"
+name = "Enterprise Gateway"
+kind = "enterpriseGateway"
+base_url = "https://models.example.com/v1"
+secret_ref = "hcode/enterprise/model-key"
+default_model = "hcode-enterprise"
+capabilities = ["code", "longContext", "enterprisePolicy"]
+
+[task_strategy]
+arkts_fix = ["deepseek", "enterprise"]
+"#
+    .to_owned();
+
+    let request_id = mcp
+        .send_hcode_provider_config_write_request(HcodeProviderConfigWriteParams {
+            config_toml: config_toml.clone(),
+        })
+        .await?;
+    let response: JSONRPCResponse = timeout(
+        DEFAULT_TIMEOUT,
+        mcp.read_stream_until_response_message(RequestId::Integer(request_id)),
+    )
+    .await??;
+    let write_response: HcodeProviderConfigWriteResponse = to_response(response)?;
+
+    assert_eq!(
+        write_response,
+        HcodeProviderConfigWriteResponse {
+            provider_count: 2,
+            valid: true,
+            issues: Vec::new(),
+        }
+    );
+    let config_path = codex_home.path().join("hcode").join("providers.toml");
+    assert_eq!(std::fs::read_to_string(&config_path)?, config_toml);
+    assert!(!codex_home.path().join("auth.json").exists());
+
+    let request_id = mcp
+        .send_hcode_provider_config_read_request(HcodeProviderConfigReadParams {})
+        .await?;
+    let response: JSONRPCResponse = timeout(
+        DEFAULT_TIMEOUT,
+        mcp.read_stream_until_response_message(RequestId::Integer(request_id)),
+    )
+    .await??;
+    let read_response: HcodeProviderConfigReadResponse = to_response(response)?;
+
+    assert_eq!(
+        read_response,
+        HcodeProviderConfigReadResponse {
+            exists: true,
+            config_toml,
+            provider_count: 2,
+            valid: true,
+            issues: Vec::new(),
+        }
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn read_hcode_provider_config_redacts_invalid_persisted_toml() -> Result<()> {
+    let codex_home = TempDir::new()?;
+    let config_path = codex_home.path().join("hcode").join("providers.toml");
+    std::fs::create_dir_all(config_path.parent().expect("config path has parent"))?;
+    std::fs::write(
+        &config_path,
+        r#"[[providers]]
+id = "deepseek"
+name = "DeepSeek"
+kind = "deepSeek"
+base_url = "https://api.deepseek.com/v1"
+api_key = "sk-manual-disk-secret"
+"#,
+    )?;
+
+    let mut mcp = TestAppServer::new(codex_home.path()).await?;
+    timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
+
+    let request_id = mcp
+        .send_hcode_provider_config_read_request(HcodeProviderConfigReadParams {})
+        .await?;
+    let response: JSONRPCResponse = timeout(
+        DEFAULT_TIMEOUT,
+        mcp.read_stream_until_response_message(RequestId::Integer(request_id)),
+    )
+    .await??;
+    let received: HcodeProviderConfigReadResponse = to_response(response)?;
+
+    assert!(received.exists);
+    assert!(!received.valid);
+    assert_eq!(received.config_toml, "");
+    assert_eq!(received.provider_count, 1);
+    assert!(received.issues.iter().any(|issue| issue.field == "api_key"));
+    assert!(!serde_json::to_string(&received)?.contains("sk-manual-disk-secret"));
+    assert!(!codex_home.path().join("auth.json").exists());
+    Ok(())
+}
 
 #[tokio::test]
 async fn list_hcode_provider_defaults_is_paginated_and_omits_inline_secret_fields() -> Result<()> {

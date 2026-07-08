@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "HcodeToolKind": {
+      "enum": [
+        "hvigor",
+        "ohpm",
+        "hdc",
+        "hilog"
+      ],
+      "type": "string"
+    }
+  },
+  "properties": {
+    "actionDescription": {
+      "description": "Human-readable action description for approval UI.",
+      "type": "string"
+    },
+    "args": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "program": {
+      "type": "string"
+    },
+    "tool": {
+      "$ref": "#/definitions/HcodeToolKind"
+    },
+    "workingDir": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "actionDescription",
+    "args",
+    "program",
+    "tool",
+    "workingDir"
+  ],
+  "title": "HcodeToolsBuildCommandResponse",
+  "type": "object"
+}

@@ -1,0 +1,120 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "HcodeToolAction": {
+      "oneOf": [
+        {
+          "enum": [
+            "ohpmInstall",
+            "hdcListTargets"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hvigorBuild": {
+              "properties": {
+                "task": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "task"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hvigorBuild"
+          ],
+          "title": "HvigorBuildHcodeToolAction",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hdcInstall": {
+              "properties": {
+                "package_path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "package_path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hdcInstall"
+          ],
+          "title": "HdcInstallHcodeToolAction",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hdcLaunch": {
+              "properties": {
+                "ability_name": {
+                  "type": "string"
+                },
+                "bundle_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ability_name",
+                "bundle_name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hdcLaunch"
+          ],
+          "title": "HdcLaunchHcodeToolAction",
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hilogRead": {
+              "properties": {
+                "lines": {
+                  "format": "uint32",
+                  "minimum": 0.0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "hilogRead"
+          ],
+          "title": "HilogReadHcodeToolAction",
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "properties": {
+    "action": {
+      "$ref": "#/definitions/HcodeToolAction"
+    },
+    "workspaceRoot": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "action",
+    "workspaceRoot"
+  ],
+  "title": "HcodeToolsBuildCommandParams",
+  "type": "object"
+}

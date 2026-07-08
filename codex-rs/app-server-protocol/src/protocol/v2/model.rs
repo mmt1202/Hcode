@@ -9,6 +9,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Value as JsonValue;
+use std::path::PathBuf;
 use ts_rs::TS;
 
 v2_enum_from_core!(
@@ -166,6 +167,156 @@ pub struct HcodeProviderRecommendation {
 pub struct HcodeProviderRecommendResponse {
     pub task: HcodeProviderTask,
     pub recommendations: Vec<HcodeProviderRecommendation>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsIndexSummaryParams {
+    pub index_json: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsIndexSummaryResponse {
+    pub source_repository: String,
+    pub source_commit: Option<String>,
+    pub document_count: usize,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsSearchParams {
+    pub index_json: String,
+    pub query: String,
+    /// Optional result cap; defaults to a reasonable server-side value.
+    #[ts(optional = nullable)]
+    pub limit: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsSearchResult {
+    pub relative_path: String,
+    pub title: String,
+    pub headings: Vec<String>,
+    pub snippet: String,
+    pub source_url: String,
+    pub score: usize,
+    pub matched_terms: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsSearchResponse {
+    pub query: String,
+    pub results: Vec<HcodeDocsSearchResult>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeProjectAnalyzeParams {
+    pub project_root: PathBuf,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeProjectAnalyzeResponse {
+    pub project_root: String,
+    pub is_harmony_project: bool,
+    pub project_type: String,
+    pub module_count: usize,
+    pub page_count: usize,
+    pub component_count: usize,
+    pub api_file_count: usize,
+    pub state_file_count: usize,
+    pub route_file_count: usize,
+    pub resource_dir_count: usize,
+    pub risks: Vec<String>,
+    pub recommendations: Vec<String>,
+    pub summary: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeToolKind {
+    Hvigor,
+    Ohpm,
+    Hdc,
+    Hilog,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeToolCommandStatus {
+    Succeeded,
+    Failed,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDiagnosticsSummarizeParams {
+    pub tool: HcodeToolKind,
+    pub status: HcodeToolCommandStatus,
+    #[ts(optional = nullable)]
+    pub exit_code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeToolDiagnostic {
+    pub tool: HcodeToolKind,
+    pub kind: String,
+    pub severity: String,
+    pub location: Option<String>,
+    pub message: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDiagnosticsSummarizeResponse {
+    pub diagnostics: Vec<HcodeToolDiagnostic>,
+    pub summary: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeMigrationPlanParams {
+    pub source_root: PathBuf,
+    pub target_project: PathBuf,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeMigrationPlanResponse {
+    pub source_root: String,
+    pub target_project: String,
+    pub source_stack: String,
+    pub risk_level: String,
+    pub page_mapping_count: usize,
+    pub component_mapping_count: usize,
+    pub route_mapping_count: usize,
+    pub api_mapping_count: usize,
+    pub state_mapping_count: usize,
+    pub resource_mapping_count: usize,
+    pub task_count: usize,
+    pub risks: Vec<String>,
+    pub summary: String,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, JsonSchema, TS)]

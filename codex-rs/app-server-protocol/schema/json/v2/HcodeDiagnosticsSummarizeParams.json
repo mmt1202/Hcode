@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "HcodeToolCommandStatus": {
+      "enum": [
+        "succeeded",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "HcodeToolKind": {
+      "enum": [
+        "hvigor",
+        "ohpm",
+        "hdc",
+        "hilog"
+      ],
+      "type": "string"
+    }
+  },
+  "properties": {
+    "exitCode": {
+      "format": "int32",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "status": {
+      "$ref": "#/definitions/HcodeToolCommandStatus"
+    },
+    "stderr": {
+      "type": "string"
+    },
+    "stdout": {
+      "type": "string"
+    },
+    "tool": {
+      "$ref": "#/definitions/HcodeToolKind"
+    }
+  },
+  "required": [
+    "status",
+    "stderr",
+    "stdout",
+    "tool"
+  ],
+  "title": "HcodeDiagnosticsSummarizeParams",
+  "type": "object"
+}

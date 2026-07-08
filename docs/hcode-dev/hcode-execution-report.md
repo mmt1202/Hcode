@@ -35,6 +35,10 @@
 - `D:\Hcode\codex-rs\hcode-provider\src\defaults.rs`
 - `D:\Hcode\codex-rs\hcode-provider\src\strategy.rs`
 - `D:\Hcode\codex-rs\hcode-provider\src\render.rs`
+- `D:\Hcode\codex-rs\hcode-docs\Cargo.toml`
+- `D:\Hcode\codex-rs\hcode-docs\BUILD.bazel`
+- `D:\Hcode\codex-rs\hcode-docs\src\lib.rs`
+- `D:\Hcode\codex-rs\hcode-docs\tests\openharmony_docs.rs`
 - `D:\Hcode\codex-rs\app-server\src\request_processors\hcode_provider_processor.rs`
 - `D:\Hcode\codex-rs\app-server\tests\suite\v2\hcode_provider.rs`
 - `D:\Hcode\skills\hcode\hcode-arkts-fix\...`
@@ -46,10 +50,10 @@
 
 ## 修改代码
 
-- `D:\Hcode\codex-rs\Cargo.toml`: workspace 增加 `hcode-harmony`、`hcode-tools`、`hcode-cli`、`hcode-skills`、`hcode-migration`、`hcode-provider`。
-- `D:\Hcode\codex-rs\Cargo.lock`: 增加并串接 `codex-hcode-harmony`、`codex-hcode-tools`、`codex-hcode-cli`、`codex-hcode-skills`、`codex-hcode-migration`、`codex-hcode-provider` package 条目。
-- `D:\Hcode\codex-rs\hcode-cli\Cargo.toml`: 增加 `codex-hcode-provider` 依赖。
-- `D:\Hcode\codex-rs\hcode-cli\src\lib.rs`: 增加 `hcode providers` 命令组。
+- `D:\Hcode\codex-rs\Cargo.toml`: workspace 增加 `hcode-harmony`、`hcode-tools`、`hcode-cli`、`hcode-skills`、`hcode-migration`、`hcode-provider`、`hcode-docs`。
+- `D:\Hcode\codex-rs\Cargo.lock`: 增加并串接 `codex-hcode-harmony`、`codex-hcode-tools`、`codex-hcode-cli`、`codex-hcode-skills`、`codex-hcode-migration`、`codex-hcode-provider`、`codex-hcode-docs` package 条目。
+- `D:\Hcode\codex-rs\hcode-cli\Cargo.toml`: 增加 `codex-hcode-provider`、`codex-hcode-docs` 依赖。
+- `D:\Hcode\codex-rs\hcode-cli\src\lib.rs`: 增加 `hcode providers`、`hcode docs` 命令组。
 - `D:\Hcode\codex-rs\app-server-protocol\src\protocol\v2\model.rs`: 增加 HCode provider v2 payload 类型。
 - `D:\Hcode\codex-rs\app-server-protocol\src\protocol\common.rs`: 增加 `hcodeProvider/*` JSON-RPC 方法声明。
 - `D:\Hcode\codex-rs\app-server\Cargo.toml`: 增加 `codex-hcode-provider` 依赖。
@@ -57,7 +61,8 @@
 - `D:\Hcode\codex-rs\app-server\README.md`: 增加 HCode provider app-server API 说明。
 - `D:\Hcode\docs\hcode-dev\README.md`: 补充 provider 阶段文档索引。
 - `D:\Hcode\docs\hcode-dev\hcode-auto-task-board.md`: 增加 P4 provider 任务板。
-- `D:\Hcode\docs\hcode-dev\openharmony-docs-source.md`: 记录 OpenHarmony 官方 docs 外部仓库同步与轻量索引策略。
+- `D:\Hcode\docs\hcode-dev\hcode-docs-notes.md`: 增加 OpenHarmony docs 同步、索引和搜索命令说明。
+- `D:\Hcode\docs\hcode-dev\openharmony-docs-source.md`: 记录 OpenHarmony 官方 docs 外部仓库同步与轻量索引策略和当前落地状态。
 
 ## 新增 crate
 
@@ -80,6 +85,9 @@
 - Cargo package: `codex-hcode-provider`
 - Rust library crate: `codex_hcode_provider`
 - Workspace path: `D:\Hcode\codex-rs\hcode-provider`
+- Cargo package: `codex-hcode-docs`
+- Rust library crate: `codex_hcode_docs`
+- Workspace path: `D:\Hcode\codex-rs\hcode-docs`
 
 ## 实现能力
 
@@ -221,8 +229,14 @@ P4 app-server v2 provider API:
 P6 OpenHarmony 官方文档源策略:
 
 - 不把约 1GB 的 OpenHarmony docs 和图片直接搬入 HCode 主仓库。
-- 后续以 `https://gitee.com/openharmony/docs` 作为外部 clone/submodule 文档源。
+- 以 `https://gitee.com/openharmony/docs` 作为外部 clone/submodule 文档源。
 - HCode 主仓库只提交轻量索引，记录来源 URL、commit、标题、路径和摘要。
+- 新增 `codex-hcode-docs` crate，承载外部同步计划、Markdown 索引和本地搜索。
+- `plan_openharmony_docs_sync` 根据目标目录是否已有 `.git`，生成 `git clone --depth 1` 或 `git pull --ff-only` 计划。
+- `hcode docs sync-openharmony` 默认目标为 `external/openharmony-docs`，支持 `--dry-run` 预览命令。
+- `index_openharmony_docs` 扫描 `.md` / `.markdown`，生成 `openharmony-docs-index.json`，并过滤 Markdown 图片节点。
+- `hcode docs index-openharmony` 默认读取 `external/openharmony-docs`，默认输出 `knowledge/hcode/openharmony-index`。
+- `search_openharmony_docs` / `hcode docs search-openharmony` 基于轻量索引返回路径、来源 URL、命中词和分数。
 
 ## 测试覆盖
 
@@ -248,6 +262,8 @@ fixtures 覆盖 10 类场景:
 - `hcode-cli/src/lib.rs` 内置单元测试: project detect、diagnostics summarize、tools detect 显式候选路径、skills route-diagnostics、stdout/stdout-file 互斥参数、migration detect、migration plan、skills route-migration。
 - `hcode-provider/src/provider_tests.rs`: TOML 解析、明文 key 拒绝、任务推荐、task_strategy 排序、默认模板安全性、中文摘要。
 - `hcode-cli/src/lib.rs` 新增 provider 命令测试: `providers list-defaults`、`providers validate-config`、`providers recommend`。
+- `hcode-docs/tests/openharmony_docs.rs`: Markdown 图片过滤索引、source URL/commit/路径/标题/关键词/摘要、索引搜索排序、sync clone/pull 计划。
+- `hcode-cli/src/lib.rs` 新增 docs 命令测试: `docs index-openharmony` + `docs search-openharmony` 回环、`docs sync-openharmony --dry-run` 命令预览。
 - `app-server/tests/suite/v2/hcode_provider.rs`: app-server JSON-RPC defaults 分页、明文 key 校验不回显、task_strategy 推荐顺序。
 - `hcode-skills/src/lib.rs` 内置单元测试: ArkTS diagnostic 路由、WebView hilog 路由、中文路由摘要、迁移风险路由。
 - `hcode-migration/src/lib.rs` 内置单元测试: React Native 迁移计划、Flutter 页面/状态识别、小程序中文迁移摘要、源项目识别摘要。
@@ -396,6 +412,53 @@ fixtures 覆盖 10 类场景:
 
 
 `just test -p codex-app-server` 在 P4 app-server provider API 加入后完整重跑通过，882 个测试全部通过，6 个 skipped，9 个 leaky。
+
+### P6 OpenHarmony docs 验证
+
+- `just fmt`: 通过。
+- `just test -p codex-hcode-docs`: 通过，3/3 tests passed。
+- `just test -p codex-hcode-cli`: 通过，13/13 tests passed。
+- `cargo check -p codex-hcode-docs -p codex-hcode-cli`: 通过。
+- `just fix -p codex-hcode-docs`: 通过。
+- `just fix -p codex-hcode-cli`: 通过。
+- `git diff --check`: 通过，仅 Windows LF/CRLF 提示。
+- `just bazel-lock-update`: 未通过，本机缺少 `bazel` 命令，`MODULE.bazel.lock` 尚未更新。
+### P7 OpenHarmony docs app-server API 验证
+
+- `just write-app-server-schema`: 首次因 Windows 文件锁 `os error 1224` 失败，重试后通过，已生成 HCode docs v2 JSON schema 和 TypeScript schema fixtures。
+- `just fmt`: 通过。
+- `cargo check -p codex-app-server-protocol -p codex-app-server -p codex-hcode-docs`: 通过。
+- `just test -p codex-app-server-protocol`: 通过，251/251 tests passed。
+- `just test -p codex-app-server hcode_docs`: 通过，2/2 tests passed。
+- `just test -p codex-app-server`: 通过，884/884 tests passed，6 skipped，1 flaky，10 leaky。
+- `just fix -p codex-app-server-protocol`: 通过。
+- `just fix -p codex-app-server`: 通过。
+
+### P8 HCode workflow app-server API
+
+- `codex-rs/app-server-protocol/src/protocol/v2/model.rs`: 增加 `HcodeProjectAnalyze*`、`HcodeDiagnosticsSummarize*`、`HcodeMigrationPlan*`、`HcodeTool*` v2 payload 类型。
+- `codex-rs/app-server-protocol/src/protocol/common.rs`: 增加 `hcodeProject/analyze`、`hcodeDiagnostics/summarize`、`hcodeMigration/plan` JSON-RPC 方法声明。
+- `codex-rs/app-server/Cargo.toml`: 增加 `codex-hcode-harmony`、`codex-hcode-tools`、`codex-hcode-migration` 依赖。
+- `codex-rs/app-server/src/request_processors/hcode_workflow_processor.rs`: 新增 workflow processor，把 HCode Harmony 分析、诊断摘要、迁移规划转换成 app-server 响应。
+- `codex-rs/app-server/src/message_processor.rs`: 分发 `hcodeProject/analyze`、`hcodeDiagnostics/summarize`、`hcodeMigration/plan`。
+- `codex-rs/app-server/tests/common/test_app_server.rs`: 增加 workflow 请求 helper。
+- `codex-rs/app-server/tests/suite/v2/hcode_workflow.rs`: 增加项目分析、诊断摘要、迁移规划 3 个 JSON-RPC 测试。
+- `codex-rs/app-server/README.md`: 补充 HCode workflow API 行为和只读边界说明。
+- `docs/hcode-dev/hcode-workflow-notes.md`: 记录 workflow API 定位、输入输出和 Desktop 接入方式。
+
+### P8 HCode workflow 验证
+
+- `just test -p codex-app-server hcode_workflow`: 初次 RED 时发现迁移测试把 `taskCount` 写死为 3；根据 `codex-hcode-migration` 现有设计，资源迁移会同时生成 `资源迁移` 和 `人工复核` 两个任务，所以应为 4。修正断言后再次运行通过，3/3 tests passed。
+- `just write-app-server-schema`: 通过，生成 HCode workflow v2 JSON schema 和 TypeScript schema fixtures。
+- `just fmt`: 通过。
+- `cargo check -p codex-app-server-protocol -p codex-app-server -p codex-hcode-harmony -p codex-hcode-tools -p codex-hcode-migration`: 通过。
+- `just test -p codex-app-server-protocol`: 通过，251/251 tests passed。
+- `just test -p codex-app-server hcode_workflow`: 通过，3/3 tests passed。
+- `just test -p codex-app-server`: 通过，887/887 tests passed，6 skipped，1 flaky（`thread_name_updated_broadcasts_for_loaded_threads` 第一次失败、nextest retry 后通过），10 leaky。
+- `just fix -p codex-app-server-protocol`: 通过。
+- `just fix -p codex-app-server`: 通过。
+- `git diff --check`: 退出码 0，仅 Windows LF/CRLF 提示。
+- `just bazel-lock-update`: 失败，当前环境缺少 `bazel` 命令，`MODULE.bazel.lock` 尚未更新。
 ## Reasonix 源码位置
 
 - `D:\Hcode\DeepSeek-Reasonix-main-v2`
@@ -414,8 +477,9 @@ Reasonix LICENSE 为 MIT。本轮未复制 Reasonix 源码。
 
 - 当前 detector/analyzer/summary 仍是第一版结构识别与报告模型，已实现本地 CLI 入口，尚未实现 app-server/Desktop 接入。
 - JSON5 内容识别为轻量文本 sniffing，足够覆盖第一阶段类型判断，但后续复杂配置分析需要结构化解析或更明确的 parser 策略。
-- 本轮已接入本地 `hcode` CLI；provider 已开始接入 app-server v2，只读 API 待统一验证，其他 detector/analyzer/migration 能力尚未接入 app-server/Desktop。
-- P4 provider 已提供本地 CLI、数据模型和 app-server 只读 API，但尚未接入 Desktop 配置界面，也尚未串到真实请求链路。
+- 本轮已接入本地 `hcode` CLI；provider 与 OpenHarmony docs 已接入 app-server v2 只读 API，其他 detector/analyzer/migration 能力尚未接入 app-server/Desktop。
+- P4 provider 已提供本地 CLI、数据模型和 app-server 只读 API，但尚未接入 Desktop 配置界面，也尚未串到真实请求链路。P7 docs API 已提供 indexJson 只读摘要与搜索，但尚未接入 Desktop 文档检索界面。
+- P8 workflow API 已提供项目分析、日志诊断、迁移规划只读入口，但尚未接入 Desktop 工作台，也尚未把真实 Harmony 工具执行接到 approval/execpolicy 链路。
 - 安装了本地开发工具 `pwsh`、`cargo-nextest`、`dotslash`，属于仓库工作流依赖，不改变项目源码逻辑。
 
 - P2 当前实现了工具可用性检测模型、命令请求模型、命令结果结构和第一批 hvigor/ohpm/hdc/hilog diagnostics 解析，尚未接入真实命令执行器与 app-server/CLI 调用入口。
@@ -425,8 +489,8 @@ Reasonix LICENSE 为 MIT。本轮未复制 Reasonix 源码。
 - `just bazel-lock-update` 因本机缺少 `bazel` 失败，新增 workspace crate 后仍需要在 Bazel 可用环境同步 `MODULE.bazel.lock`。
 ## 下一轮建议自动执行
 
-1. 完成 app-server provider API 的统一验证和 schema 生成，但仍不深改 core/patch/exec/model-provider。
+1. 接入 Desktop 第一版 HCode 工作台，消费 provider/docs/workflow 只读 API。
 2. 为 P2 `hcode-tools` 增加真实命令执行器，并通过 Codex execpolicy / approval 接入。
-3. 用真实 hvigor/ohpm/hdc/hilog 日志样本继续扩展 diagnostics 规则库。
-4. 将 HCode provider 配置接入 Desktop 模型配置页，同时继续保持非 Codex 登录主流程。
+3. 用真实 hvigor/ohpm/hdc/hilog 日志样本继续扩展 diagnostics 规则库与 Skill 路由。
+4. 设计 secrets 层和真实 provider 持久化，再把 HCode provider 接入 Codex request path。
 5. 安装或配置 Bazel 后重新运行 `just bazel-lock-update`，同步 `MODULE.bazel.lock`。

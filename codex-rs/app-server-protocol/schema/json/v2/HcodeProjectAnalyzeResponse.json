@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "properties": {
+    "apiFileCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "componentCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "isHarmonyProject": {
+      "type": "boolean"
+    },
+    "moduleCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "pageCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "projectRoot": {
+      "type": "string"
+    },
+    "projectType": {
+      "type": "string"
+    },
+    "recommendations": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "resourceDirCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "risks": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "routeFileCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "stateFileCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "summary": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "apiFileCount",
+    "componentCount",
+    "isHarmonyProject",
+    "moduleCount",
+    "pageCount",
+    "projectRoot",
+    "projectType",
+    "recommendations",
+    "resourceDirCount",
+    "risks",
+    "routeFileCount",
+    "stateFileCount",
+    "summary"
+  ],
+  "title": "HcodeProjectAnalyzeResponse",
+  "type": "object"
+}

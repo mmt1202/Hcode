@@ -1232,6 +1232,97 @@
       },
       "type": "object"
     },
+    "HcodeDiagnosticsSummarizeParams": {
+      "properties": {
+        "exitCode": {
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/definitions/HcodeToolCommandStatus"
+        },
+        "stderr": {
+          "type": "string"
+        },
+        "stdout": {
+          "type": "string"
+        },
+        "tool": {
+          "$ref": "#/definitions/HcodeToolKind"
+        }
+      },
+      "required": [
+        "status",
+        "stderr",
+        "stdout",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "HcodeDocsIndexSummaryParams": {
+      "properties": {
+        "indexJson": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "indexJson"
+      ],
+      "type": "object"
+    },
+    "HcodeDocsSearchParams": {
+      "properties": {
+        "indexJson": {
+          "type": "string"
+        },
+        "limit": {
+          "description": "Optional result cap; defaults to a reasonable server-side value.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "indexJson",
+        "query"
+      ],
+      "type": "object"
+    },
+    "HcodeMigrationPlanParams": {
+      "properties": {
+        "sourceRoot": {
+          "type": "string"
+        },
+        "targetProject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceRoot",
+        "targetProject"
+      ],
+      "type": "object"
+    },
+    "HcodeProjectAnalyzeParams": {
+      "properties": {
+        "projectRoot": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectRoot"
+      ],
+      "type": "object"
+    },
     "HcodeProviderConfigValidateParams": {
       "properties": {
         "configToml": {
@@ -1290,6 +1381,22 @@
         "migration",
         "logDiagnosis",
         "uiDesign"
+      ],
+      "type": "string"
+    },
+    "HcodeToolCommandStatus": {
+      "enum": [
+        "succeeded",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "HcodeToolKind": {
+      "enum": [
+        "hvigor",
+        "ohpm",
+        "hdc",
+        "hilog"
       ],
       "type": "string"
     },
@@ -6260,6 +6367,126 @@
         "params"
       ],
       "title": "HcodeProvider/recommendRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeDocs/index/summary"
+          ],
+          "title": "HcodeDocs/index/summaryRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeDocsIndexSummaryParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeDocs/index/summaryRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeDocs/search"
+          ],
+          "title": "HcodeDocs/searchRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeDocsSearchParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeDocs/searchRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeProject/analyze"
+          ],
+          "title": "HcodeProject/analyzeRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeProjectAnalyzeParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeProject/analyzeRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeDiagnostics/summarize"
+          ],
+          "title": "HcodeDiagnostics/summarizeRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeDiagnosticsSummarizeParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeDiagnostics/summarizeRequest",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "enum": [
+            "hcodeMigration/plan"
+          ],
+          "title": "HcodeMigration/planRequestMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/HcodeMigrationPlanParams"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "title": "HcodeMigration/planRequest",
       "type": "object"
     },
     {

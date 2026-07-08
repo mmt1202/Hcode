@@ -29,7 +29,9 @@ use crate::request_processors::ExternalAgentConfigRequestProcessorArgs;
 use crate::request_processors::FeedbackRequestProcessor;
 use crate::request_processors::FsRequestProcessor;
 use crate::request_processors::GitRequestProcessor;
+use crate::request_processors::HcodeDocsRequestProcessor;
 use crate::request_processors::HcodeProviderRequestProcessor;
+use crate::request_processors::HcodeWorkflowRequestProcessor;
 use crate::request_processors::InitializeRequestProcessor;
 use crate::request_processors::MarketplaceRequestProcessor;
 use crate::request_processors::McpRequestProcessor;
@@ -199,7 +201,9 @@ pub(crate) struct MessageProcessor {
     feedback_processor: FeedbackRequestProcessor,
     fs_processor: FsRequestProcessor,
     git_processor: GitRequestProcessor,
+    hcode_docs_processor: HcodeDocsRequestProcessor,
     hcode_provider_processor: HcodeProviderRequestProcessor,
+    hcode_workflow_processor: HcodeWorkflowRequestProcessor,
     initialize_processor: InitializeRequestProcessor,
     marketplace_processor: MarketplaceRequestProcessor,
     mcp_processor: McpRequestProcessor,
@@ -445,7 +449,9 @@ impl MessageProcessor {
             state_db.clone(),
         );
         let git_processor = GitRequestProcessor::new();
+        let hcode_docs_processor = HcodeDocsRequestProcessor::new();
         let hcode_provider_processor = HcodeProviderRequestProcessor::new();
+        let hcode_workflow_processor = HcodeWorkflowRequestProcessor::new();
         let initialize_processor = InitializeRequestProcessor::new(
             outgoing.clone(),
             analytics_events_client.clone(),
@@ -570,7 +576,9 @@ impl MessageProcessor {
             feedback_processor,
             fs_processor,
             git_processor,
+            hcode_docs_processor,
             hcode_provider_processor,
+            hcode_workflow_processor,
             initialize_processor,
             marketplace_processor,
             mcp_processor,
@@ -1102,6 +1110,23 @@ impl MessageProcessor {
             }
             ClientRequest::HcodeProviderRecommend { params, .. } => {
                 self.hcode_provider_processor.recommend(params).await
+            }
+            ClientRequest::HcodeDocsIndexSummary { params, .. } => {
+                self.hcode_docs_processor.index_summary(params).await
+            }
+            ClientRequest::HcodeDocsSearch { params, .. } => {
+                self.hcode_docs_processor.search(params).await
+            }
+            ClientRequest::HcodeProjectAnalyze { params, .. } => {
+                self.hcode_workflow_processor.project_analyze(params).await
+            }
+            ClientRequest::HcodeDiagnosticsSummarize { params, .. } => {
+                self.hcode_workflow_processor
+                    .diagnostics_summarize(params)
+                    .await
+            }
+            ClientRequest::HcodeMigrationPlan { params, .. } => {
+                self.hcode_workflow_processor.migration_plan(params).await
             }
             ClientRequest::ThreadStart { params, .. } => {
                 self.thread_processor

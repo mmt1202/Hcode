@@ -1,0 +1,78 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "properties": {
+    "apiMappingCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "componentMappingCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "pageMappingCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "resourceMappingCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "riskLevel": {
+      "type": "string"
+    },
+    "risks": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "routeMappingCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "sourceRoot": {
+      "type": "string"
+    },
+    "sourceStack": {
+      "type": "string"
+    },
+    "stateMappingCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "targetProject": {
+      "type": "string"
+    },
+    "taskCount": {
+      "format": "uint",
+      "minimum": 0.0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "apiMappingCount",
+    "componentMappingCount",
+    "pageMappingCount",
+    "resourceMappingCount",
+    "riskLevel",
+    "risks",
+    "routeMappingCount",
+    "sourceRoot",
+    "sourceStack",
+    "stateMappingCount",
+    "summary",
+    "targetProject",
+    "taskCount"
+  ],
+  "title": "HcodeMigrationPlanResponse",
+  "type": "object"
+}

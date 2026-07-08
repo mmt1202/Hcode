@@ -86,27 +86,56 @@
 - `log-diagnosis`
 - `ui-design`
 
+### `hcode docs sync-openharmony [--target <DIR>] [--repo-url <URL>] [--branch <BRANCH>] [--dry-run]`
+
+为 OpenHarmony 官方文档准备外部 checkout。
+
+- 默认仓库: `https://gitee.com/openharmony/docs`
+- 默认目标目录: `external/openharmony-docs`
+- 目标目录不存在时规划 `git clone --depth 1`。
+- 目标目录已有 `.git` 时规划 `git pull --ff-only`。
+- `--dry-run` 只输出同步计划，不执行 git。
+
+### `hcode docs index-openharmony [--source <DIR>] [--output <DIR>] [--source-url <URL>] [--commit <REV>]`
+
+扫描 OpenHarmony docs markdown 并生成轻量索引。
+
+- 默认 source: `external/openharmony-docs`
+- 默认 output: `knowledge/hcode/openharmony-index`
+- 输出文件: `openharmony-docs-index.json`
+- 过滤 markdown 图片节点，不把图片链接、图片 alt 文本或完整图片资源写入索引。
+- 索引记录 relative path、title、headings、keywords、snippet、source URL 和 commit。
+
+### `hcode docs search-openharmony --query <TEXT> [--index <DIR>] [--limit <N>]`
+
+读取轻量索引并返回匹配的官方文档路径、来源 URL、命中词和分数。
+
 ## 当前边界
 
 - 不登录 Codex。
 - 不读写任何模型 key。
 - Provider 命令只校验密钥引用，不读取真实环境变量值。
 - 不直接执行 `hvigor` / `ohpm` / `hdc` / `hilog`。
+- docs 同步命令只执行用户显式调用的 git clone/pull；可用 `--dry-run` 预览命令。
+- docs 索引命令不把完整 OpenHarmony docs 或图片复制进主仓库。
 - 不直接执行迁移生成器或写入目标 Harmony 工程。
 - 不绕过 Codex execpolicy / approval。
-- 暂不改 app-server v2 协议。
+- app-server v2 当前只接入 provider 只读 API，docs API 尚未接入。
 
 ## 验证状态
 
-- `just test -p codex-hcode-cli`: P4 provider 命令加入后 11/11 通过。
+- `just test -p codex-hcode-cli`: P6 docs 命令加入后 13/13 通过。
 - `just test -p codex-hcode-provider`: 7/7 通过。
-- `cargo check -p codex-hcode-provider -p codex-hcode-cli`: 通过。
+- `just test -p codex-hcode-docs`: 3/3 通过。
+- `cargo check -p codex-hcode-docs -p codex-hcode-cli`: 通过。
 - `just fix -p codex-hcode-provider`: 通过。
+- `just fix -p codex-hcode-docs`: 通过。
 - `just fix -p codex-hcode-cli`: 通过。
+- `just bazel-lock-update`: 未通过，本机缺少 `bazel` 命令。
 
 ## 下一步
 
-1. 把 provider 配置能力接入 app-server v2 和 Desktop 模型配置页。
-2. 增加迁移 skeleton 生成边界，但写入目标工程仍经 Codex approval/execpolicy。
-3. 评估把 `hcode-cli` 能力平移到 app-server 的最小 API 面。
-4. 接入真实命令执行适配时，仍必须经过 Codex approval/execpolicy。
+1. 把 docs 索引搜索能力接入 app-server v2 和 Desktop 文档检索界面。
+2. 把 provider 配置能力接入 Desktop 模型配置页和 secrets 层。
+3. 增加迁移 skeleton 生成边界，但写入目标工程仍经 Codex approval/execpolicy。
+4. 接入真实 Harmony 工具命令执行适配时，仍必须经过 Codex approval/execpolicy。

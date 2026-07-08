@@ -40,6 +40,11 @@ use codex_app_server_protocol::FsWriteFileParams;
 use codex_app_server_protocol::GetAccountParams;
 use codex_app_server_protocol::GetAuthStatusParams;
 use codex_app_server_protocol::GetConversationSummaryParams;
+use codex_app_server_protocol::HcodeDiagnosticsSummarizeParams;
+use codex_app_server_protocol::HcodeDocsIndexSummaryParams;
+use codex_app_server_protocol::HcodeDocsSearchParams;
+use codex_app_server_protocol::HcodeMigrationPlanParams;
+use codex_app_server_protocol::HcodeProjectAnalyzeParams;
 use codex_app_server_protocol::HcodeProviderConfigValidateParams;
 use codex_app_server_protocol::HcodeProviderDefaultsListParams;
 use codex_app_server_protocol::HcodeProviderRecommendParams;
@@ -794,6 +799,52 @@ impl TestAppServer {
     ) -> anyhow::Result<i64> {
         let params = Some(serde_json::to_value(params)?);
         self.send_request("hcodeProvider/recommend", params).await
+    }
+
+    /// Send a `hcodeDocs/index/summary` JSON-RPC request.
+    pub async fn send_hcode_docs_index_summary_request(
+        &mut self,
+        params: HcodeDocsIndexSummaryParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeDocs/index/summary", params).await
+    }
+
+    /// Send a `hcodeDocs/search` JSON-RPC request.
+    pub async fn send_hcode_docs_search_request(
+        &mut self,
+        params: HcodeDocsSearchParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeDocs/search", params).await
+    }
+
+    /// Send a `hcodeProject/analyze` JSON-RPC request.
+    pub async fn send_hcode_project_analyze_request(
+        &mut self,
+        params: HcodeProjectAnalyzeParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeProject/analyze", params).await
+    }
+
+    /// Send a `hcodeDiagnostics/summarize` JSON-RPC request.
+    pub async fn send_hcode_diagnostics_summarize_request(
+        &mut self,
+        params: HcodeDiagnosticsSummarizeParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeDiagnostics/summarize", params)
+            .await
+    }
+
+    /// Send a `hcodeMigration/plan` JSON-RPC request.
+    pub async fn send_hcode_migration_plan_request(
+        &mut self,
+        params: HcodeMigrationPlanParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeMigration/plan", params).await
     }
 
     /// Send an `experimentalFeature/list` JSON-RPC request.

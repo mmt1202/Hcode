@@ -880,6 +880,31 @@ client_request_definitions! {
         serialization: None,
         response: v2::HcodeProviderRecommendResponse,
     },
+    HcodeDocsIndexSummary => "hcodeDocs/index/summary" {
+        params: v2::HcodeDocsIndexSummaryParams,
+        serialization: None,
+        response: v2::HcodeDocsIndexSummaryResponse,
+    },
+    HcodeDocsSearch => "hcodeDocs/search" {
+        params: v2::HcodeDocsSearchParams,
+        serialization: None,
+        response: v2::HcodeDocsSearchResponse,
+    },
+    HcodeProjectAnalyze => "hcodeProject/analyze" {
+        params: v2::HcodeProjectAnalyzeParams,
+        serialization: None,
+        response: v2::HcodeProjectAnalyzeResponse,
+    },
+    HcodeDiagnosticsSummarize => "hcodeDiagnostics/summarize" {
+        params: v2::HcodeDiagnosticsSummarizeParams,
+        serialization: None,
+        response: v2::HcodeDiagnosticsSummarizeResponse,
+    },
+    HcodeMigrationPlan => "hcodeMigration/plan" {
+        params: v2::HcodeMigrationPlanParams,
+        serialization: None,
+        response: v2::HcodeMigrationPlanResponse,
+    },
     ExperimentalFeatureList => "experimentalFeature/list" {
         params: v2::ExperimentalFeatureListParams,
         serialization: global("config"),

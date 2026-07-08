@@ -1990,7 +1990,11 @@ dependencies = [
  "codex-git-utils",
  "codex-goal-extension",
  "codex-guardian",
+ "codex-hcode-docs",
+ "codex-hcode-harmony",
+ "codex-hcode-migration",
  "codex-hcode-provider",
+ "codex-hcode-tools",
  "codex-home",
  "codex-hooks",
  "codex-image-generation-extension",
@@ -3186,6 +3190,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "clap",
+ "codex-hcode-docs",
  "codex-hcode-harmony",
  "codex-hcode-migration",
  "codex-hcode-provider",
@@ -3193,6 +3198,18 @@ dependencies = [
  "codex-hcode-tools",
  "pretty_assertions",
  "tempfile",
+]
+
+[[package]]
+name = "codex-hcode-docs"
+version = "0.0.0"
+dependencies = [
+ "pretty_assertions",
+ "pulldown-cmark",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "walkdir",
 ]
 
 [[package]]

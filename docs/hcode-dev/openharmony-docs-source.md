@@ -25,3 +25,12 @@
 - `hcode docs search-openharmony`: 基于轻量索引搜索，再返回原文路径。
 
 这些命令不应把完整 OpenHarmony docs 内容复制到主仓库。索引应记录来源 URL、commit、文件路径和摘要，便于更新和审计。
+
+## 当前落地状态
+
+已新增 `codex-rs/hcode-docs` 和 `hcode docs` CLI:
+
+- `sync-openharmony` 默认目标是 `external/openharmony-docs`，支持 `--dry-run` 先查看 git clone/pull 命令。
+- `index-openharmony` 默认读取 `external/openharmony-docs`，输出到 `knowledge/hcode/openharmony-index`。
+- `search-openharmony` 默认查询 `knowledge/hcode/openharmony-index`。
+- 索引文件为 `openharmony-docs-index.json`，只保存路径、标题、标题层级、关键词、摘要、来源仓库和 commit URL，不复制图片和完整文档正文。

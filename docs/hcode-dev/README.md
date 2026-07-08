@@ -15,8 +15,10 @@
 - `hcode-skill-routing-notes.md`: Skill/Knowledge 路由模型说明。
 - `hcode-migration-notes.md`: 迁移复刻引擎与 CLI/skill 设计说明。
 - `hcode-provider-notes.md`: 模型供应商配置、安全边界与 provider CLI 说明。
+- `hcode-docs-notes.md`: OpenHarmony 官方文档同步、轻量索引、搜索命令和 app-server docs API 说明。
+- `hcode-workflow-notes.md`: Harmony 项目分析、日志诊断、迁移规划的 app-server workflow API 说明。
 - `openharmony-docs-source.md`: OpenHarmony 官方文档外部仓库同步与轻量索引建议。
 
 ## 当前阶段结论
 
-当前已完成 P0/P1/P2/P2.5/P3/P5 基础能力，并进入 P4 provider 配置阶段。新增能力保持为独立 Rust crate 与 skills/knowledge 资源，仍未接入或改写 `codex-core`、`patch`、`exec`、`model-provider` 主流程；app-server v2 已开始增加 HCode 专属只读 API。
+当前已完成 P0/P1/P2/P2.5/P3/P4/P5/P6/P7，并在推进 P8 HCode workflow app-server API。新增能力保持为独立 Rust crate 与 skills/knowledge 资源，仍未接入或改写 `codex-core`、`patch`、`exec`、`model-provider` 主流程；app-server v2 已开始增加 HCode 专属只读 API，供后续 Desktop 消费。

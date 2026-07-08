@@ -3,12 +3,22 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
+use std::process::Command;
 
 use anyhow::Context;
 use clap::Args;
 use clap::Parser;
 use clap::Subcommand;
 use clap::ValueEnum;
+use codex_hcode_docs::DEFAULT_OPENHARMONY_DOCS_BRANCH;
+use codex_hcode_docs::DEFAULT_OPENHARMONY_DOCS_REPOSITORY;
+use codex_hcode_docs::OpenHarmonyDocsIndexRequest;
+use codex_hcode_docs::OpenHarmonyDocsSearchRequest;
+use codex_hcode_docs::OpenHarmonyDocsSyncPlan;
+use codex_hcode_docs::OpenHarmonyDocsSyncRequest;
+use codex_hcode_docs::index_openharmony_docs;
+use codex_hcode_docs::plan_openharmony_docs_sync;
+use codex_hcode_docs::search_openharmony_docs;
 use codex_hcode_harmony::ProjectAnalyzer;
 use codex_hcode_harmony::ProjectDetector;
 use codex_hcode_migration::MigrationAnalyzer;
@@ -56,6 +66,8 @@ enum HcodeCommand {
     Migration(MigrationCommand),
     /// Inspect HCode model provider templates and task strategy.
     Providers(ProvidersCommand),
+    /// Sync, index, and search OpenHarmony official documentation.
+    Docs(DocsCommand),
     /// Recommend HCode Skills and Knowledge for diagnostics or project risks.
     Skills(SkillsCommand),
 }
@@ -134,6 +146,12 @@ struct ProvidersCommand {
 }
 
 #[derive(Debug, Args)]
+struct DocsCommand {
+    #[command(subcommand)]
+    command: DocsSubcommand,
+}
+
+#[derive(Debug, Args)]
 struct SkillsCommand {
     #[command(subcommand)]
     command: SkillsSubcommand,
@@ -176,6 +194,88 @@ enum ProvidersSubcommand {
     ValidateConfig(ProviderConfigFileArgs),
     /// Recommend providers for a HCode task.
     Recommend(ProviderRecommendArgs),
+}
+
+#[derive(Debug, Subcommand)]
+enum DocsSubcommand {
+    /// Clone or update the external OpenHarmony docs repository.
+    #[command(name = "sync-openharmony")]
+    Sync(DocsSyncArgs),
+    /// Build the lightweight OpenHarmony markdown index.
+    #[command(name = "index-openharmony")]
+    Index(DocsIndexArgs),
+    /// Search the lightweight OpenHarmony markdown index.
+    #[command(name = "search-openharmony")]
+    Search(DocsSearchArgs),
+}
+
+#[derive(Debug, Args)]
+struct DocsSyncArgs {
+    /// Target directory for the external OpenHarmony docs checkout.
+    #[arg(
+        long = "target",
+        value_name = "DIR",
+        default_value = "external/openharmony-docs"
+    )]
+    target_dir: PathBuf,
+
+    /// OpenHarmony docs repository URL.
+    #[arg(long = "repo-url", default_value = DEFAULT_OPENHARMONY_DOCS_REPOSITORY)]
+    repo_url: String,
+
+    /// Branch to clone or pull.
+    #[arg(long, default_value = DEFAULT_OPENHARMONY_DOCS_BRANCH)]
+    branch: String,
+
+    /// Print the git command without executing it.
+    #[arg(long = "dry-run", default_value_t = false)]
+    dry_run: bool,
+}
+
+#[derive(Debug, Args)]
+struct DocsIndexArgs {
+    /// Local OpenHarmony docs checkout to index.
+    #[arg(
+        long = "source",
+        value_name = "DIR",
+        default_value = "external/openharmony-docs"
+    )]
+    source_root: PathBuf,
+
+    /// Output directory for the lightweight HCode index.
+    #[arg(
+        long = "output",
+        value_name = "DIR",
+        default_value = "knowledge/hcode/openharmony-index"
+    )]
+    output_dir: PathBuf,
+
+    /// Source repository URL used in generated index entries.
+    #[arg(long = "source-url", default_value = DEFAULT_OPENHARMONY_DOCS_REPOSITORY)]
+    source_url: String,
+
+    /// Source commit or revision recorded in generated index entries.
+    #[arg(long)]
+    commit: Option<String>,
+}
+
+#[derive(Debug, Args)]
+struct DocsSearchArgs {
+    /// Directory containing the lightweight HCode OpenHarmony docs index.
+    #[arg(
+        long = "index",
+        value_name = "DIR",
+        default_value = "knowledge/hcode/openharmony-index"
+    )]
+    index_dir: PathBuf,
+
+    /// Search query.
+    #[arg(long)]
+    query: String,
+
+    /// Maximum result count.
+    #[arg(long, default_value_t = 10)]
+    limit: usize,
 }
 
 #[derive(Debug, Args)]
@@ -270,6 +370,7 @@ pub fn run(cli: HcodeCli) -> anyhow::Result<String> {
         HcodeCommand::Diagnostics(command) => run_diagnostics(command),
         HcodeCommand::Migration(command) => run_migration(command),
         HcodeCommand::Providers(command) => run_providers(command),
+        HcodeCommand::Docs(command) => run_docs(command),
         HcodeCommand::Skills(command) => run_skills(command),
     }
 }
@@ -393,6 +494,74 @@ fn run_providers(command: ProvidersCommand) -> anyhow::Result<String> {
             Ok(report.to_chinese_summary())
         }
     }
+}
+
+fn run_docs(command: DocsCommand) -> anyhow::Result<String> {
+    match command.command {
+        DocsSubcommand::Sync(args) => {
+            let request = OpenHarmonyDocsSyncRequest::new(args.target_dir)
+                .repository(args.repo_url)
+                .branch(args.branch);
+            let plan = plan_openharmony_docs_sync(&request);
+            if args.dry_run {
+                return Ok(plan.to_chinese_summary());
+            }
+
+            execute_sync_plan(&plan)
+        }
+        DocsSubcommand::Index(args) => {
+            let mut request = OpenHarmonyDocsIndexRequest::new(args.source_root, args.output_dir)
+                .source_repository(args.source_url);
+            if let Some(commit) = args.commit {
+                request = request.source_commit(commit);
+            }
+            Ok(index_openharmony_docs(&request)?.to_chinese_summary())
+        }
+        DocsSubcommand::Search(args) => {
+            let report = search_openharmony_docs(
+                &OpenHarmonyDocsSearchRequest::new(args.index_dir, args.query).limit(args.limit),
+            )?;
+            Ok(report.to_chinese_summary())
+        }
+    }
+}
+
+fn execute_sync_plan(plan: &OpenHarmonyDocsSyncPlan) -> anyhow::Result<String> {
+    if let Some(parent) = plan.target_dir.parent() {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("failed to create {}", parent.display()))?;
+    }
+
+    let output = Command::new(&plan.command[0])
+        .args(&plan.command[1..])
+        .output()
+        .with_context(|| format!("failed to execute {}", plan.command.join(" ")))?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if !output.status.success() {
+        anyhow::bail!(
+            "OpenHarmony docs sync failed with status {:?}\nstdout:\n{}\nstderr:\n{}",
+            output.status.code(),
+            stdout,
+            stderr
+        );
+    }
+
+    let mut summary = plan.to_chinese_summary();
+    summary.push_str("## 执行结果\n");
+    summary.push_str("- 状态: 成功\n");
+    if !stdout.trim().is_empty() {
+        summary.push_str("- stdout:\n");
+        summary.push_str(stdout.trim());
+        summary.push('\n');
+    }
+    if !stderr.trim().is_empty() {
+        summary.push_str("- stderr:\n");
+        summary.push_str(stderr.trim());
+        summary.push('\n');
+    }
+    Ok(summary)
 }
 
 fn run_skills(command: SkillsCommand) -> anyhow::Result<String> {
@@ -794,6 +963,86 @@ migration = ["local", "enterprise"]
         assert!(output.contains("- 任务: 迁移复刻"));
         assert!(output.contains("- Local Model (local)"));
         assert!(output.contains("- Enterprise Gateway (enterprise)"));
+
+        Ok(())
+    }
+
+    #[test]
+    fn docs_index_and_search_openharmony_round_trip() -> anyhow::Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let source = fixture.path().join("openharmony-docs");
+        let output = fixture.path().join("openharmony-index");
+        let doc = source.join("zh-cn/application-dev/application-models/uiability.md");
+        fs::create_dir_all(doc.parent().expect("doc has parent"))?;
+        fs::write(
+            &doc,
+            concat!(
+                "# UIAbility 生命周期\n",
+                "\n",
+                "![diagram](figures/lifecycle.png)\n",
+                "\n",
+                "Want 参数用于跨 Ability 传递页面启动信息。\n",
+            ),
+        )?;
+
+        let index_output = run(HcodeCli::try_parse_from([
+            "hcode",
+            "docs",
+            "index-openharmony",
+            "--source",
+            &source.display().to_string(),
+            "--output",
+            &output.display().to_string(),
+            "--source-url",
+            "https://gitee.com/openharmony/docs",
+            "--commit",
+            "abc123",
+        ])?)?;
+
+        assert!(index_output.contains("# HCode OpenHarmony 文档索引报告"));
+        assert!(index_output.contains("- 文档数: 1"));
+        assert!(index_output.contains("- 移除图片引用: 1"));
+
+        let search_output = run(HcodeCli::try_parse_from([
+            "hcode",
+            "docs",
+            "search-openharmony",
+            "--index",
+            &output.display().to_string(),
+            "--query",
+            "UIAbility Want",
+        ])?)?;
+
+        assert!(search_output.contains("# HCode OpenHarmony 文档搜索结果"));
+        assert!(search_output.contains("- 命中数: 1"));
+        assert!(search_output.contains("UIAbility 生命周期"));
+        assert!(search_output.contains("zh-cn/application-dev/application-models/uiability.md"));
+        assert!(search_output.contains("https://gitee.com/openharmony/docs/blob/abc123/"));
+
+        Ok(())
+    }
+
+    #[test]
+    fn docs_sync_openharmony_dry_run_renders_git_command() -> anyhow::Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let target = fixture.path().join("external").join("openharmony-docs");
+
+        let output = run(HcodeCli::try_parse_from([
+            "hcode",
+            "docs",
+            "sync-openharmony",
+            "--target",
+            &target.display().to_string(),
+            "--repo-url",
+            "https://gitee.com/openharmony/docs",
+            "--branch",
+            "master",
+            "--dry-run",
+        ])?)?;
+
+        assert!(output.contains("# HCode OpenHarmony 文档同步计划"));
+        assert!(output.contains("- 动作: clone"));
+        assert!(output.contains("git clone --depth 1 --branch master"));
 
         Ok(())
     }

@@ -42,6 +42,7 @@ members = [
     "core-skills",
     "hooks",
     "hcode-cli",
+    "hcode-docs",
     "hcode-harmony",
     "hcode-migration",
     "hcode-provider",
@@ -198,6 +199,7 @@ codex-file-watcher = { path = "file-watcher" }
 codex-git-utils = { path = "git-utils" }
 codex-hooks = { path = "hooks" }
 codex-hcode-cli = { path = "hcode-cli" }
+codex-hcode-docs = { path = "hcode-docs" }
 codex-hcode-harmony = { path = "hcode-harmony" }
 codex-hcode-migration = { path = "hcode-migration" }
 codex-hcode-provider = { path = "hcode-provider" }

@@ -100,12 +100,42 @@
 |---|---|---|---|
 | P6-001 | 确定官方文档接入策略 | 完成 | `openharmony-docs-source.md` |
 | P6-002 | 不把完整 1GB docs 提交到主仓库 | 完成 | 采用外部 `https://gitee.com/openharmony/docs` + 轻量索引策略 |
-| P6-003 | 文档同步与索引 CLI | 未开始 | 建议后续实现 `hcode docs sync-openharmony/index-openharmony/search-openharmony` |
+| P6-003 | 新增 hcode-docs crate | 完成 | `codex-rs/hcode-docs/Cargo.toml`、`src/lib.rs` |
+| P6-004 | 文档同步计划 | 完成 | `OpenHarmonyDocsSyncRequest`、`plan_openharmony_docs_sync` |
+| P6-005 | Markdown 轻量索引 | 完成 | `index_openharmony_docs`、`openharmony-docs-index.json` |
+| P6-006 | 过滤图片节点 | 完成 | `indexes_markdown_docs_without_image_content_and_links` |
+| P6-007 | 本地索引搜索 | 完成 | `search_openharmony_docs`、`search_ranks_matching_docs_from_index` |
+| P6-008 | CLI docs 命令 | 完成 | `hcode docs sync-openharmony/index-openharmony/search-openharmony` |
+| P6-009 | P6 模块统一验证 | 完成 | `just fmt`、`just test -p codex-hcode-docs` 3/3 通过、`just test -p codex-hcode-cli` 13/13 通过、`cargo check -p codex-hcode-docs -p codex-hcode-cli` 通过、`just fix -p codex-hcode-docs` 和 `just fix -p codex-hcode-cli` 通过 |
+
+## P7 OpenHarmony Docs app-server API
+
+| ID | 任务 | 状态 | 证据 |
+|---|---|---|---|
+| P7-001 | app-server docs API 测试 | 完成 | `app-server/tests/suite/v2/hcode_docs.rs` |
+| P7-002 | v2 协议类型 | 完成 | `HcodeDocsIndexSummary*`、`HcodeDocsSearch*` |
+| P7-003 | JSON-RPC 方法声明 | 完成 | `hcodeDocs/index/summary`、`hcodeDocs/search` |
+| P7-004 | app-server request processor | 完成 | `request_processors/hcode_docs_processor.rs` |
+| P7-005 | schema fixture 更新 | 完成 | `just write-app-server-schema` 重试后通过 |
+| P7-006 | P7 模块统一验证 | 完成 | `just fmt` 通过，`cargo check -p codex-app-server-protocol -p codex-app-server -p codex-hcode-docs` 通过，`just test -p codex-app-server-protocol` 251/251 通过，`just test -p codex-app-server` 884/884 通过，`just fix -p codex-app-server-protocol` 和 `just fix -p codex-app-server` 通过 |
+
+## P8 HCode Workflow app-server API
+
+| ID | 任务 | 状态 | 证据 |
+|---|---|---|---|
+| P8-001 | app-server workflow API 测试 | 完成 | `app-server/tests/suite/v2/hcode_workflow.rs` 覆盖项目分析、诊断摘要、迁移规划 |
+| P8-002 | v2 协议类型 | 完成 | `HcodeProjectAnalyze*`、`HcodeDiagnosticsSummarize*`、`HcodeMigrationPlan*`、`HcodeTool*` |
+| P8-003 | JSON-RPC 方法声明 | 完成 | `hcodeProject/analyze`、`hcodeDiagnostics/summarize`、`hcodeMigration/plan` |
+| P8-004 | app-server request processor | 完成 | `request_processors/hcode_workflow_processor.rs` |
+| P8-005 | schema fixture 更新 | 完成 | `just write-app-server-schema` 通过 |
+| P8-006 | app-server API 文档 | 完成 | `codex-rs/app-server/README.md`、`hcode-workflow-notes.md` |
+| P8-007 | P8 模块统一验证 | 完成 | `just fmt` 通过，`cargo check -p codex-app-server-protocol -p codex-app-server -p codex-hcode-harmony -p codex-hcode-tools -p codex-hcode-migration` 通过，`just test -p codex-app-server-protocol` 251/251 通过，`just test -p codex-app-server hcode_workflow` 3/3 通过，`just test -p codex-app-server` 887/887 通过（1 flaky retry、10 leaky、6 skipped），`just fix -p codex-app-server-protocol` 和 `just fix -p codex-app-server` 通过，`git diff --check` 退出码 0 |
 
 ## 下一轮建议
 
-1. P4 下一轮: 接入 Desktop 模型配置页面，并设计 secrets 层和真实 provider 持久化。
-2. P5 下一轮: 在 approval 边界内评估迁移 skeleton 生成和目标工程写入。
-3. P2 第三轮: 接入真实命令执行器，但执行必须经 Codex execpolicy / approval。
-4. P6 下一轮: 实现 OpenHarmony 官方 docs 外部同步和轻量索引，不手动复制完整文档。
-5. 安装或配置 Bazel 后重新运行 `just bazel-lock-update`，同步 `MODULE.bazel.lock`。
+1. P9 下一轮: 接入 Desktop 第一版 HCode 工作台，消费 `hcodeProvider/*`、`hcodeDocs/*`、`hcodeProject/*`、`hcodeDiagnostics/*`、`hcodeMigration/*` 只读 API。
+2. P4 下一轮: 设计 secrets 层和真实 provider 持久化，再把 HCode provider 接入 Codex request path。
+3. P2 第三轮: 接入真实 Harmony 工具执行器，但执行必须经 Codex execpolicy / approval。
+4. P5 下一轮: 在 approval 边界内评估迁移 skeleton 生成和目标工程写入。
+5. P3 下一轮: 用真实 hvigor/ohpm/hdc/hilog 日志样本扩展 diagnostics 与 Skill 路由。
+6. 安装或配置 Bazel 后重新运行 `just bazel-lock-update`，同步 `MODULE.bazel.lock`；当前本机缺少 `bazel` 命令。

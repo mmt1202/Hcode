@@ -1604,6 +1604,126 @@
             },
             "method": {
               "enum": [
+                "hcodeDocs/index/summary"
+              ],
+              "title": "HcodeDocs/index/summaryRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeDocsIndexSummaryParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeDocs/index/summaryRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeDocs/search"
+              ],
+              "title": "HcodeDocs/searchRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeDocsSearchParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeDocs/searchRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeProject/analyze"
+              ],
+              "title": "HcodeProject/analyzeRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeProjectAnalyzeParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeProject/analyzeRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeDiagnostics/summarize"
+              ],
+              "title": "HcodeDiagnostics/summarizeRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeDiagnosticsSummarizeParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeDiagnostics/summarizeRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
+                "hcodeMigration/plan"
+              ],
+              "title": "HcodeMigration/planRequestMethod",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/HcodeMigrationPlanParams"
+            }
+          },
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "title": "HcodeMigration/planRequest",
+          "type": "object"
+        },
+        {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "enum": [
                 "experimentalFeature/list"
               ],
               "title": "ExperimentalFeature/listRequestMethod",
@@ -10817,6 +10937,280 @@
         "title": "GuardianWarningNotification",
         "type": "object"
       },
+      "HcodeDiagnosticsSummarizeParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "exitCode": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/definitions/v2/HcodeToolCommandStatus"
+          },
+          "stderr": {
+            "type": "string"
+          },
+          "stdout": {
+            "type": "string"
+          },
+          "tool": {
+            "$ref": "#/definitions/v2/HcodeToolKind"
+          }
+        },
+        "required": [
+          "status",
+          "stderr",
+          "stdout",
+          "tool"
+        ],
+        "title": "HcodeDiagnosticsSummarizeParams",
+        "type": "object"
+      },
+      "HcodeDiagnosticsSummarizeResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "diagnostics": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeToolDiagnostic"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "diagnostics",
+          "summary"
+        ],
+        "title": "HcodeDiagnosticsSummarizeResponse",
+        "type": "object"
+      },
+      "HcodeDocsIndexSummaryParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "indexJson": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "indexJson"
+        ],
+        "title": "HcodeDocsIndexSummaryParams",
+        "type": "object"
+      },
+      "HcodeDocsIndexSummaryResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "documentCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "sourceCommit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceRepository": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentCount",
+          "sourceRepository"
+        ],
+        "title": "HcodeDocsIndexSummaryResponse",
+        "type": "object"
+      },
+      "HcodeDocsSearchParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "indexJson": {
+            "type": "string"
+          },
+          "limit": {
+            "description": "Optional result cap; defaults to a reasonable server-side value.",
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "indexJson",
+          "query"
+        ],
+        "title": "HcodeDocsSearchParams",
+        "type": "object"
+      },
+      "HcodeDocsSearchResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/definitions/v2/HcodeDocsSearchResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "query",
+          "results"
+        ],
+        "title": "HcodeDocsSearchResponse",
+        "type": "object"
+      },
+      "HcodeDocsSearchResult": {
+        "properties": {
+          "headings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "matchedTerms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "relativePath": {
+            "type": "string"
+          },
+          "score": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "snippet": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "headings",
+          "matchedTerms",
+          "relativePath",
+          "score",
+          "snippet",
+          "sourceUrl",
+          "title"
+        ],
+        "type": "object"
+      },
+      "HcodeMigrationPlanParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "sourceRoot": {
+            "type": "string"
+          },
+          "targetProject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceRoot",
+          "targetProject"
+        ],
+        "title": "HcodeMigrationPlanParams",
+        "type": "object"
+      },
+      "HcodeMigrationPlanResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "apiMappingCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "componentMappingCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "pageMappingCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "resourceMappingCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "riskLevel": {
+            "type": "string"
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "routeMappingCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "sourceRoot": {
+            "type": "string"
+          },
+          "sourceStack": {
+            "type": "string"
+          },
+          "stateMappingCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "targetProject": {
+            "type": "string"
+          },
+          "taskCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "apiMappingCount",
+          "componentMappingCount",
+          "pageMappingCount",
+          "resourceMappingCount",
+          "riskLevel",
+          "risks",
+          "routeMappingCount",
+          "sourceRoot",
+          "sourceStack",
+          "stateMappingCount",
+          "summary",
+          "targetProject",
+          "taskCount"
+        ],
+        "title": "HcodeMigrationPlanResponse",
+        "type": "object"
+      },
       "HcodeModelCapability": {
         "enum": [
           "reasoning",
@@ -10830,6 +11224,100 @@
           "enterprisePolicy"
         ],
         "type": "string"
+      },
+      "HcodeProjectAnalyzeParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "projectRoot": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectRoot"
+        ],
+        "title": "HcodeProjectAnalyzeParams",
+        "type": "object"
+      },
+      "HcodeProjectAnalyzeResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "apiFileCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "componentCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "isHarmonyProject": {
+            "type": "boolean"
+          },
+          "moduleCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "pageCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "projectRoot": {
+            "type": "string"
+          },
+          "projectType": {
+            "type": "string"
+          },
+          "recommendations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "resourceDirCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "routeFileCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "stateFileCount": {
+            "format": "uint",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "apiFileCount",
+          "componentCount",
+          "isHarmonyProject",
+          "moduleCount",
+          "pageCount",
+          "projectRoot",
+          "projectType",
+          "recommendations",
+          "resourceDirCount",
+          "risks",
+          "routeFileCount",
+          "stateFileCount",
+          "summary"
+        ],
+        "title": "HcodeProjectAnalyzeResponse",
+        "type": "object"
       },
       "HcodeProviderConfigValidateParams": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -11100,6 +11588,51 @@
           "message"
         ],
         "type": "object"
+      },
+      "HcodeToolCommandStatus": {
+        "enum": [
+          "succeeded",
+          "failed"
+        ],
+        "type": "string"
+      },
+      "HcodeToolDiagnostic": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "tool": {
+            "$ref": "#/definitions/v2/HcodeToolKind"
+          }
+        },
+        "required": [
+          "kind",
+          "message",
+          "severity",
+          "tool"
+        ],
+        "type": "object"
+      },
+      "HcodeToolKind": {
+        "enum": [
+          "hvigor",
+          "ohpm",
+          "hdc",
+          "hilog"
+        ],
+        "type": "string"
       },
       "HookCompletedNotification": {
         "$schema": "http://json-schema.org/draft-07/schema#",

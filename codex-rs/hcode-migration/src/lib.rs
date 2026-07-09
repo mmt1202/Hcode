@@ -836,10 +836,12 @@ pub fn generate_migration_skeletons(report: &MigrationReport) -> Vec<SkeletonFil
         }
     }
 
-    // Route / main_pages.json skeleton.
+    // Route / main_pages.json skeleton, listing the actual migrated pages
+    // (route_mapping targets are always `main_pages.json` itself, so the
+    // page list must come from page_mapping instead).
     if !report.route_mapping.is_empty() {
         let route_paths: Vec<String> = report
-            .route_mapping
+            .page_mapping
             .iter()
             .filter_map(|m| {
                 m.target.file_stem()
@@ -1061,6 +1063,44 @@ mod tests {
         assert!(summary.contains("# HCode 迁移源项目识别摘要"));
         assert!(summary.contains("- 源技术栈: Flutter"));
         assert!(summary.contains("- Flutter pubspec.yaml"));
+
+        Ok(())
+    }
+
+    #[test]
+    fn generates_page_skeleton_and_route_list_from_actual_pages() -> io::Result<()> {
+        let fixture = tempfile::tempdir()?;
+        let root = fixture.path();
+        std::fs::write(root.join("app.json"), r#"{"pages":["pages/index/index"]}"#)?;
+        std::fs::create_dir_all(root.join("pages/index"))?;
+        std::fs::create_dir_all(root.join("pages/detail"))?;
+        std::fs::write(root.join("pages/index/index.wxml"), "<view />")?;
+        std::fs::write(root.join("pages/detail/detail.wxml"), "<view />")?;
+
+        let report = MigrationAnalyzer::new(root, root.join("harmony-target")).analyze()?;
+        let skeletons = generate_migration_skeletons(&report);
+
+        let page_files: Vec<_> = skeletons
+            .iter()
+            .filter(|f| f.target_path.extension().and_then(|e| e.to_str()) == Some("ets"))
+            .collect();
+        assert_eq!(page_files.len(), 2);
+        let index_file = page_files
+            .iter()
+            .find(|f| f.target_path.ends_with("index.ets"))
+            .expect("index page skeleton should be generated");
+        assert!(index_file.content.contains("@Entry"));
+        assert!(index_file.content.contains("struct index"));
+
+        let route_file = skeletons
+            .iter()
+            .find(|f| f.target_path.ends_with("main_pages.json"))
+            .expect("route skeleton should be generated");
+        // Route list must reflect the actual migrated page stems, not the
+        // literal "main_pages" stem of the route mapping's own target.
+        assert!(route_file.content.contains("\"pages/index\""));
+        assert!(route_file.content.contains("\"pages/detail\""));
+        assert!(!route_file.content.contains("main_pages\""));
 
         Ok(())
     }

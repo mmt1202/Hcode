@@ -40,9 +40,12 @@ use codex_app_server_protocol::FsWriteFileParams;
 use codex_app_server_protocol::GetAccountParams;
 use codex_app_server_protocol::GetAuthStatusParams;
 use codex_app_server_protocol::GetConversationSummaryParams;
+use codex_app_server_protocol::HcodeBotConfigReadParams;
+use codex_app_server_protocol::HcodeBotConfigWriteParams;
 use codex_app_server_protocol::HcodeDiagnosticsSummarizeParams;
 use codex_app_server_protocol::HcodeDocsIndexSummaryParams;
 use codex_app_server_protocol::HcodeDocsSearchParams;
+use codex_app_server_protocol::HcodeMigrationGenerateParams;
 use codex_app_server_protocol::HcodeMigrationPlanParams;
 use codex_app_server_protocol::HcodeProjectAnalyzeParams;
 use codex_app_server_protocol::HcodeProviderConfigReadParams;
@@ -52,6 +55,9 @@ use codex_app_server_protocol::HcodeProviderDefaultsListParams;
 use codex_app_server_protocol::HcodeProviderRecommendParams;
 use codex_app_server_protocol::HcodeSecretsReadParams;
 use codex_app_server_protocol::HcodeSecretsWriteParams;
+use codex_app_server_protocol::HcodeSettingsReadParams;
+use codex_app_server_protocol::HcodeToolsBuildCommandParams;
+use codex_app_server_protocol::HcodeToolsDetectParams;
 use codex_app_server_protocol::HooksListParams;
 use codex_app_server_protocol::InitializeCapabilities;
 use codex_app_server_protocol::InitializeParams;
@@ -887,6 +893,60 @@ impl TestAppServer {
     ) -> anyhow::Result<i64> {
         let params = Some(serde_json::to_value(params)?);
         self.send_request("hcodeMigration/plan", params).await
+    }
+
+    /// Send a `hcodeMigration/generate` JSON-RPC request.
+    pub async fn send_hcode_migration_generate_request(
+        &mut self,
+        params: HcodeMigrationGenerateParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeMigration/generate", params).await
+    }
+
+    /// Send a `hcodeTools/detect` JSON-RPC request.
+    pub async fn send_hcode_tools_detect_request(
+        &mut self,
+        params: HcodeToolsDetectParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeTools/detect", params).await
+    }
+
+    /// Send a `hcodeTools/buildCommand` JSON-RPC request.
+    pub async fn send_hcode_tools_build_command_request(
+        &mut self,
+        params: HcodeToolsBuildCommandParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeTools/buildCommand", params).await
+    }
+
+    /// Send a `hcodeBot/config/read` JSON-RPC request.
+    pub async fn send_hcode_bot_config_read_request(
+        &mut self,
+        params: HcodeBotConfigReadParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeBot/config/read", params).await
+    }
+
+    /// Send a `hcodeBot/config/write` JSON-RPC request.
+    pub async fn send_hcode_bot_config_write_request(
+        &mut self,
+        params: HcodeBotConfigWriteParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeBot/config/write", params).await
+    }
+
+    /// Send a `hcodeSettings/read` JSON-RPC request.
+    pub async fn send_hcode_settings_read_request(
+        &mut self,
+        params: HcodeSettingsReadParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeSettings/read", params).await
     }
 
     /// Send an `experimentalFeature/list` JSON-RPC request.

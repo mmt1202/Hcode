@@ -6,6 +6,8 @@ use app_test_support::TestAppServer;
 use app_test_support::to_response;
 use codex_app_server_protocol::HcodeDiagnosticsSummarizeParams;
 use codex_app_server_protocol::HcodeDiagnosticsSummarizeResponse;
+use codex_app_server_protocol::HcodeMigrationGenerateParams;
+use codex_app_server_protocol::HcodeMigrationGenerateResponse;
 use codex_app_server_protocol::HcodeMigrationPlanParams;
 use codex_app_server_protocol::HcodeMigrationPlanResponse;
 use codex_app_server_protocol::HcodeProjectAnalyzeParams;
@@ -114,6 +116,51 @@ async fn plan_hcode_migration_returns_mapping_counts_and_risks() -> Result<()> {
     assert_eq!(received.task_count, 4);
     assert!(received.risks.contains(&"manualResourceReview".to_owned()));
     assert!(received.summary.contains("# HCode 迁移复刻报告"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn generate_hcode_migration_returns_skeleton_files_for_approval() -> Result<()> {
+    let codex_home = TempDir::new()?;
+    let mut mcp = TestAppServer::new(codex_home.path()).await?;
+    timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
+    let source = mini_program_fixture()?;
+    let target = source.path().join("harmony-target");
+
+    let request_id = mcp
+        .send_hcode_migration_generate_request(HcodeMigrationGenerateParams {
+            source_root: source.path().to_path_buf(),
+            target_project: target,
+        })
+        .await?;
+    let response: JSONRPCResponse = timeout(
+        DEFAULT_TIMEOUT,
+        mcp.read_stream_until_response_message(RequestId::Integer(request_id)),
+    )
+    .await??;
+    let received: HcodeMigrationGenerateResponse = to_response(response)?;
+
+    assert_eq!(received.file_count, received.files.len());
+    assert!(received.file_count >= 2);
+
+    let page_file = received
+        .files
+        .iter()
+        .find(|f| f.target_path.ends_with("pages/index.ets"))
+        .expect("page skeleton should be generated");
+    assert!(page_file.content.contains("@Entry"));
+    assert!(page_file.content.contains("struct index"));
+
+    let route_file = received
+        .files
+        .iter()
+        .find(|f| f.target_path.ends_with("main_pages.json"))
+        .expect("route skeleton should be generated");
+    // Regression guard: the route list must reflect the actual migrated page
+    // stems ("index"), not the route mapping's own literal "main_pages" stem.
+    assert!(route_file.content.contains("\"pages/index\""));
+    assert!(!route_file.content.contains("\"pages/main_pages\""));
+
     Ok(())
 }
 

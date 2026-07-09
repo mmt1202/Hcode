@@ -12,6 +12,7 @@
 - [API Overview](#api-overview)
 - [Events](#events)
 - [Approvals](#approvals)
+- [HCode API](#hcode-api)
 - [Skills](#skills)
 - [Apps](#apps)
 - [Auth endpoints](#auth-endpoints)
@@ -211,6 +212,14 @@ Example with notification opt-out:
 - `hcodeProject/analyze` — analyze a Harmony/OpenHarmony project rooted at `projectRoot` and return structure counts, risk labels, recommendation labels, and the existing HCode Chinese summary. The method is read-only: it does not execute Harmony tools, mutate the project, or start Codex/OpenAI login.
 - `hcodeDiagnostics/summarize` — convert captured Harmony tool stdout/stderr into structured diagnostics and a Chinese summary. The method only analyzes caller-supplied logs; it does not execute `hvigor`, `ohpm`, `hdc`, or `hilog`.
 - `hcodeMigration/plan` — generate a HCode migration plan from `sourceRoot` to `targetProject`, including mapping counts, migration risk labels, and the existing Chinese migration summary. The method is read-only and does not write files into the target project.
+- `hcodeMigration/generate` — generate ArkTS/ArkUI skeleton file contents (page/component/API/state templates plus a `main_pages.json` route skeleton) from a HCode migration plan between `sourceRoot` and `targetProject`. Returns file content for the client to route through the normal file-change approval flow; it never writes to disk itself.
+- `hcodeTools/detect` — scan `PATH` (or caller-supplied `candidatePaths`) for the Harmony toolchain (`hvigor`, `ohpm`, `hdc`, `hilog`) rooted at `workspaceRoot` and report per-tool availability plus a Chinese summary. Read-only; does not execute any detected tool.
+- `hcodeTools/buildCommand` — given a `workspaceRoot` and a `HcodeToolAction` (e.g. `hvigorBuild`, `ohpmInstall`, `hdcListTargets`, `hdcInstall`, `hdcLaunch`, `hilogRead`), return the `program`/`args`/`workingDir` argv the client should execute. The method never runs the command itself; clients pass the returned argv to the existing `command/exec` so execution stays inside the standard Codex sandbox/approval path.
+- `hcodeSecrets/read` — list HCode secret references (`namespace`, `key`, `envVar`) persisted in `CODEX_HOME/hcode/secrets.toml`. Only environment-variable names are stored and returned; plaintext secret values are never read, stored, or echoed.
+- `hcodeSecrets/write` — persist a full set of HCode secret references to `CODEX_HOME/hcode/secrets.toml`, replacing the previous contents. Like `hcodeSecrets/read`, only `envVar` names are accepted; the caller is responsible for actually setting that environment variable in its own process.
+- `hcodeBot/config/read` — read the persisted HCode bot gateway config from `CODEX_HOME/hcode/bots.toml` (QQ/WeChat/Feishu connector settings, approval mode, workspace, queue behavior, access control). Returns `exists: false` when the file is missing, and redacts `configToml` when the file fails validation so a manually corrupted file is not echoed back.
+- `hcodeBot/config/write` — validate and persist HCode bot gateway TOML to `CODEX_HOME/hcode/bots.toml`. Rejects configs with inline secrets masquerading as `env_key`, duplicate platform connections, or enabled connections missing a credential reference; invalid configs are not written. Never stores plaintext bot tokens, only `env_key`/`secret_ref`.
+- `hcodeSettings/read` — aggregate a single read across HCode provider config existence/count, bot config existence/connection count, secret reference count, and toolchain detection (same shape as `hcodeTools/detect`) for `workspaceRoot`, to save clients from making four separate round trips on settings-page load. Read-only.
 - `experimentalFeature/list` — list feature flags with stage metadata (`beta`, `underDevelopment`, `stable`, etc.), enabled/default-enabled state, and cursor pagination. Pass `threadId` when showing feature state for an existing loaded thread so `enabled` is computed from that thread's refreshed config, including project-local config for the thread's cwd; if omitted, the server uses its default config resolution context. For non-beta flags, `displayName`/`description`/`announcement` are `null`.
 - `permissionProfile/list` — beta; list available permission profile ids with optional display `description` text and an `allowed` flag reflecting effective requirements, using cursor pagination. Pass `cwd` when the caller needs project-local `[permissions.<id>]` entries to be included in the current catalog view.
 - `experimentalFeature/enablement/set` — patch the in-memory process-wide runtime feature enablement for currently supported feature keys. For each feature, precedence is: cloud requirements > --enable <feature_name> > config.toml > experimentalFeature/enablement/set (new) > code default. Invalid keys will be ignored.
@@ -1613,6 +1622,152 @@ The client must respond with content items. Use `inputText` for text and `inputI
   }
 }
 ```
+
+## HCode API
+
+HCode is a HarmonyOS/OpenHarmony vertical AI development workbench built on top of app-server. All `hcode*` methods below are additive: they never bypass or duplicate Codex's own sandbox, approval, or exec paths. In particular, `hcodeTools/buildCommand` only ever returns an argv the client must execute through the existing `command/exec`, and `hcodeMigration/generate` only ever returns file contents the client must route through the normal file-change approval flow — neither method executes anything or writes to disk itself. `hcodeSecrets/*` and `hcodeBot/config/*` never accept or return plaintext credentials; only environment-variable names (`envKey`) or opaque secret references (`secretRef`) are stored.
+
+### Example: Detect the Harmony toolchain and build a command
+
+`hcodeTools/detect` scans `PATH` (or an explicit `candidatePaths` list) for `hvigor`, `ohpm`, `hdc`, and `hilog`.
+
+```json
+{ "method": "hcodeTools/detect", "id": 70, "params": {
+    "workspaceRoot": "/Users/me/harmony-project"
+} }
+{ "id": 70, "result": {
+    "workspaceRoot": "/Users/me/harmony-project",
+    "reports": [
+        {
+            "tool": "hvigor",
+            "status": "available",
+            "detected": { "command": "hvigor", "resolvedPath": "/usr/local/bin/hvigor" },
+            "candidateCommands": ["hvigor", "hvigorw"]
+        },
+        { "tool": "ohpm", "status": "missing", "detected": null, "candidateCommands": ["ohpm"] },
+        { "tool": "hdc", "status": "missing", "detected": null, "candidateCommands": ["hdc"] },
+        { "tool": "hilog", "status": "missing", "detected": null, "candidateCommands": ["hilog"] }
+    ],
+    "summary": "# HCode Harmony 工具链检测摘要\n\n..."
+} }
+```
+
+`hcodeTools/buildCommand` turns a structured `HcodeToolAction` into the `program`/`args`/`workingDir` argv for a detected tool. It never executes the command — the client must pass this argv to `command/exec` so execution still goes through the standard Codex sandbox/approval path.
+
+```json
+{ "method": "hcodeTools/buildCommand", "id": 71, "params": {
+    "workspaceRoot": "/Users/me/harmony-project",
+    "action": { "type": "hvigorBuild", "task": "assembleHap" }
+} }
+{ "id": 71, "result": {
+    "tool": "hvigor",
+    "program": "hvigor",
+    "args": ["assembleHap"],
+    "workingDir": "/Users/me/harmony-project",
+    "actionDescription": "构建 Harmony 项目 (assembleHap)"
+} }
+```
+
+### Example: HCode migration plan and skeleton generation
+
+`hcodeMigration/plan` inspects a source project (Android/React Native/Flutter/Mini Program/Web-H5) and returns a page/component/route/API/state mapping plan into an ArkTS `targetProject`, plus risk labels and a Chinese summary. It never writes anything.
+
+```json
+{ "method": "hcodeMigration/plan", "id": 72, "params": {
+    "sourceRoot": "/Users/me/mini-program",
+    "targetProject": "/Users/me/mini-program/harmony-target"
+} }
+{ "id": 72, "result": {
+    "sourceStack": "miniProgram",
+    "riskLevel": "medium",
+    "pageMappingCount": 2,
+    "routeMappingCount": 1,
+    "taskCount": 4,
+    "risks": ["manualResourceReview"],
+    "summary": "# HCode 迁移复刻报告\n\n..."
+} }
+```
+
+`hcodeMigration/generate` expands that same plan into actual ArkTS/ArkUI skeleton file contents (`// TODO`-annotated page/component/API/state templates, plus a `main_pages.json` route skeleton listing the real migrated page paths). It returns file contents for the client to stage as a file-change approval; it does not write to disk.
+
+```json
+{ "method": "hcodeMigration/generate", "id": 73, "params": {
+    "sourceRoot": "/Users/me/mini-program",
+    "targetProject": "/Users/me/mini-program/harmony-target"
+} }
+{ "id": 73, "result": {
+    "fileCount": 3,
+    "files": [
+        {
+            "targetPath": "harmony-target/entry/src/main/ets/pages/index.ets",
+            "content": "// AUTO-GENERATED by HCode Migration — edit as needed\n..."
+        },
+        {
+            "targetPath": "harmony-target/entry/src/main/resources/base/profile/main_pages.json",
+            "content": "{\n  \"src\": [\n    \"pages/index\"\n  ]\n}\n"
+        }
+    ]
+} }
+```
+
+### Example: HCode secrets and bot gateway config
+
+`hcodeSecrets/read`/`hcodeSecrets/write` persist environment-variable *references* (never plaintext values) to `CODEX_HOME/hcode/secrets.toml`, so HCode provider/bot profiles can point at a credential without the client ever storing the credential itself.
+
+```json
+{ "method": "hcodeSecrets/write", "id": 74, "params": {
+    "secrets": [
+        { "namespace": "hcode", "key": "provider-deepseek", "envVar": "DEEPSEEK_API_KEY" }
+    ]
+} }
+{ "id": 74, "result": { "writtenCount": 1 } }
+{ "method": "hcodeSecrets/read", "id": 75, "params": {} }
+{ "id": 75, "result": {
+    "secrets": [
+        { "namespace": "hcode", "key": "provider-deepseek", "envVar": "DEEPSEEK_API_KEY" }
+    ]
+} }
+```
+
+`hcodeBot/config/write` validates and persists the bot gateway config (QQ/WeChat/Feishu) to `CODEX_HOME/hcode/bots.toml`. Connections that look like they embed a real token in `env_key` (e.g. `sk-...`), duplicate platform entries, or enabled connections with no credential reference are rejected before anything is written.
+
+```json
+{ "method": "hcodeBot/config/write", "id": 76, "params": {
+    "configToml": "enabled = true\ndefault_model = \"gpt-5-codex\"\n\n[[connections]]\nplatform = \"qq\"\nenabled = true\nenv_key = \"QQ_BOT_TOKEN\"\n"
+} }
+{ "id": 76, "result": { "connectionCount": 1, "valid": true, "issues": [] } }
+{ "method": "hcodeBot/config/read", "id": 77, "params": {} }
+{ "id": 77, "result": {
+    "exists": true,
+    "configToml": "enabled = true\n...",
+    "connectionCount": 1,
+    "valid": true,
+    "issues": []
+} }
+```
+
+### Example: Aggregated HCode settings read
+
+`hcodeSettings/read` combines provider config existence/count, bot config existence/connection count, secret reference count, and toolchain detection into a single round trip, so a settings page does not need four separate calls on load.
+
+```json
+{ "method": "hcodeSettings/read", "id": 78, "params": {
+    "workspaceRoot": "/Users/me/harmony-project"
+} }
+{ "id": 78, "result": {
+    "appServerVersion": "0.1.0",
+    "providerConfigExists": true,
+    "providerCount": 2,
+    "botConfigExists": true,
+    "botConnectionCount": 1,
+    "secretCount": 1,
+    "toolchainWorkspaceRoot": "/Users/me/harmony-project",
+    "toolchainReports": [ { "tool": "hvigor", "status": "available", "detected": { … }, "candidateCommands": [ … ] } ],
+    "toolchainSummary": "# HCode Harmony 工具链检测摘要\n\n..."
+} }
+```
+
+Additional read-only HCode methods — `hcodeProvider/*` (provider template listing/validation/config read-write/task recommendation), `hcodeDocs/*` (OpenHarmony docs index summary and search), `hcodeProject/analyze` (Harmony project structure detection), and `hcodeDiagnostics/summarize` (structured diagnostics from captured `hvigor`/`ohpm`/`hdc`/`hilog` output) — are described in [API Overview](#api-overview); see `app-server/tests/suite/v2/hcode_*.rs` for their request/response shapes.
 
 ## Skills
 

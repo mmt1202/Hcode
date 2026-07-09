@@ -1,0 +1,132 @@
+import { useEffect, useMemo, useState } from "react";
+import type { HcodeProviderProfile } from "../../generated/app-server/v2/HcodeProviderProfile";
+import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+
+function buildProviderToml(provider: HcodeProviderProfile) {
+  const envKey = provider.envKey
+    ?? `${provider.id.toUpperCase().replace(/[^A-Z0-9]/g, "_")}_API_KEY`;
+  const lines = [
+    `[providers.${provider.id}]`,
+    `base_url = "${provider.baseUrl ?? ""}"`,
+    `default_model = "${provider.defaultModel ?? ""}"`,
+    `env_key = "${envKey}"`,
+  ];
+  return lines.join("\n");
+}
+
+export function ProviderOnboarding({
+  onContinue,
+  runtime,
+}: {
+  onContinue: () => void;
+  runtime: AppServerRuntimeController;
+}) {
+  const providers = runtime.providerDefaults?.data ?? [];
+  const fallbackProvider = providers[0] ?? null;
+  const [selectedProviderId, setSelectedProviderId] = useState(fallbackProvider?.id ?? "");
+  const selectedProvider = useMemo(
+    () => providers.find((provider) => provider.id === selectedProviderId) ?? fallbackProvider,
+    [fallbackProvider, providers, selectedProviderId],
+  );
+  const [configToml, setConfigToml] = useState(selectedProvider ? buildProviderToml(selectedProvider) : "");
+  const [status, setStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (selectedProvider) {
+      setConfigToml(buildProviderToml(selectedProvider));
+    }
+  }, [selectedProvider]);
+
+  async function saveAndContinue() {
+    setStatus("正在保存 provider 配置...");
+    try {
+      const response = await runtime.saveProviderConfig(configToml);
+      if (!response.valid) {
+        setStatus(`配置未通过校验：${response.issues.length} 个问题`);
+        return;
+      }
+
+      setStatus(`已保存 ${response.providerCount} 个 provider`);
+      onContinue();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "保存失败");
+    }
+  }
+
+  return (
+    <section className="onboarding-window" aria-label="HCode 首次模型接入">
+      <header className="app-titlebar">
+        <div className="window-controls" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+        <div className="app-title">HCode Desktop - First run setup</div>
+        <div className="titlebar-status">
+          <span>no Codex login required</span>
+        </div>
+      </header>
+      <div className="onboarding-shell">
+        <aside className="onboarding-side">
+          <div className="side-rail-mark">HC</div>
+          <h1>像使用 Codex 一样使用 HCode</h1>
+          <p>
+            首次启动只需要选择模型厂商并填写自己的 API Key 引用。后续所有会话都通过 HCode
+            自己的配置和 app-server 连接真实 CodexCLI 能力。
+          </p>
+          <ol>
+            <li>选择模型 Provider</li>
+            <li>填写 API Key 与 Base URL</li>
+            <li>连接本地 app-server 与工作区</li>
+            <li>进入 HCode 桌面客户端</li>
+          </ol>
+          <p className="onboarding-footnote">
+            这里不是网页登录页。HCode 不要求用户登录 Codex 账号，核心入口是用户自己的模型 Key 和本地/远程
+            Provider 配置。
+          </p>
+        </aside>
+        <main className="onboarding-main">
+          <header className="settings-page-header-inline">
+            <div>
+              <h2>接入你的模型服务商</h2>
+              <p>内置常用厂商配置；用户只需要选厂商、填 Key、保存后开始会话。</p>
+            </div>
+            <button type="button" onClick={runtime.refresh}>刷新</button>
+          </header>
+          <div className="onboarding-provider-grid">
+            {providers.map((provider) => (
+              <button
+                key={provider.id}
+                type="button"
+                className={`onboarding-provider-card${selectedProviderId === provider.id ? " active" : ""}`}
+                onClick={() => setSelectedProviderId(provider.id)}
+              >
+                <strong>{provider.name}</strong>
+                <span>{provider.kind}</span>
+                <small>{provider.baseUrl ?? "local provider"}</small>
+              </button>
+            ))}
+          </div>
+          <section className="settings-field-group provider-config-editor">
+            <header className="settings-card-header">
+              <div>
+                <h2>Provider 配置</h2>
+                <p>保存后用户可以再到设置页继续编辑，不会被带去 Codex/OpenAI 登录。</p>
+              </div>
+              <button type="button" onClick={() => void saveAndContinue()} disabled={!configToml.trim()}>
+                保存并进入 HCode
+              </button>
+            </header>
+            <textarea
+              aria-label="首次接入 provider TOML"
+              className="settings-toml-editor"
+              value={configToml}
+              onChange={(event) => setConfigToml(event.target.value)}
+            />
+            {status ? <p className="integration-note">{status}</p> : null}
+          </section>
+        </main>
+      </div>
+    </section>
+  );
+}

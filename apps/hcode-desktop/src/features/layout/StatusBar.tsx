@@ -17,6 +17,10 @@ export function StatusBar({ runtime }: { runtime: AppServerRuntimeController }) 
   const approvalCount = runtime.pendingApprovals.filter(
     (approval) => approval.threadId === thread?.threadId,
   ).length;
+  const availableTools = runtime.hcodeSettings?.toolchainReports.filter(
+    (report) => report.status === "available",
+  ).length ?? 0;
+  const totalTools = runtime.hcodeSettings?.toolchainReports.length ?? 0;
 
   return (
     <footer className="status-bar" role="contentinfo" aria-label="HCode 状态栏">
@@ -29,6 +33,9 @@ export function StatusBar({ runtime }: { runtime: AppServerRuntimeController }) 
       <span>{runtime.mcpServers?.data.length ?? 0} MCP</span>
       <span>{skillCount} skills</span>
       <span>{pluginCount} plugins</span>
+      <span>HCode providers {runtime.hcodeSettings?.providerCount ?? runtime.providerConfig?.providerCount ?? 0}</span>
+      <span>Bot {runtime.hcodeSettings?.botConnectionCount ?? runtime.botConfig?.connectionCount ?? 0}</span>
+      <span>Tools {availableTools}/{totalTools}</span>
       <span>Context {thread ? selectContextLeftPercent(thread) : 0}%</span>
       <span>Cache {thread ? selectCacheHitPercent(thread) : 0}%</span>
     </footer>

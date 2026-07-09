@@ -11,8 +11,11 @@ export function ProjectAnalysisPanel({ runtime }: { runtime: AppServerRuntimeCon
         <div><dt>线程状态</dt><dd>{thread?.status ?? "unknown"}</dd></div>
         <div><dt>Provider</dt><dd>{thread?.modelProvider ?? runtime.config?.config.model_provider ?? "unknown"}</dd></div>
         <div><dt>配置层</dt><dd>{runtime.config?.layers?.length ?? 0}</dd></div>
+        <div><dt>HCode providers</dt><dd>{runtime.hcodeSettings?.providerCount ?? runtime.providerConfig?.providerCount ?? 0}</dd></div>
+        <div><dt>Secrets</dt><dd>{runtime.hcodeSettings?.secretCount ?? runtime.secrets?.secrets.length ?? 0}</dd></div>
+        <div><dt>Bot configs</dt><dd>{runtime.hcodeSettings?.botConnectionCount ?? runtime.botConfig?.connectionCount ?? 0}</dd></div>
       </dl>
-      <p>项目分析 API 已存在；自动分析会在真实 session/workspace 操作接入后调用。</p>
+      <p>这里显示来自真实 app-server 的线程、配置和 HCode settings 汇总；项目深度分析通过 hcodeProject/analyze 接入。</p>
     </section>
   );
 }

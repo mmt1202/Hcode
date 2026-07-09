@@ -6,6 +6,10 @@ HCode Desktop / Studio 是基于 Codex app-server 和 Codex Agent Core 的 Harmo
 
 产品目标不是做一个聊天壳，也不是复制 Reasonix。HCode 的完整客户端应继承 Codex 客户端的主界面、任务流、approval、diff、工具调用和工作区体验，并把 Reasonix 中有价值但 Codex 客户端缺失或弱化的功能吸收为 HCode 的局部能力。
 
+HCode Desktop 的产品形态必须是真正的桌面客户端。React/Vite 只能作为桌面客户端 renderer 的工程实现方式；`localhost`、Vite dev server、浏览器预览页都不能被定义为产品交付。开发调试可以临时使用 renderer dev server，但用户实际安装和启动的 HCode Desktop 必须通过桌面壳加载 renderer，并连接真实 app-server / CodexCLI 能力。
+
+HCode Desktop 运行期不得使用 seeded thread、mock transport 或假 usage/cost 数据伪装真实功能。测试代码可以使用受控 fake transport 验证 reducer 或协议映射，但产品运行入口必须只消费真实 app-server 返回的数据。后端尚未补齐的能力应在 UI 中显示为明确的集成状态或待接入能力，并在任务看板里保留对应后端任务。
+
 本文档定义完整目标形态。工程实现可以按依赖顺序推进，但每个实现步骤都必须朝本文档定义的完整产品收敛，不能把中间状态定义成缩水版产品。
 
 ## 设计基准
@@ -38,8 +42,10 @@ HCode 不采用 Reasonix 的整体视觉风格、紫色主色、顶部多标签�
 
 HCode Desktop 不做以下事情：
 
+- 不把 Web/Vite/localhost 预览页作为产品交付形态。
 - 不替换 Codex Agent Core。
 - 不引入第二套 patch、approval、exec、sandbox 或 model-provider 内核。
+- 不在产品运行期使用 mock transport、seed thread 或伪造 token/费用/连接状态。
 - 不复制 Reasonix 源码作为 HCode 主线实现。
 - 不把用户引导到 Codex/OpenAI 登录作为 HCode 的默认路径。
 - 不在客户端保存明文 API key。
@@ -664,4 +670,3 @@ docs 能力覆盖：
 - 不为追求短期可跑而引入第二套 Agent Core。
 - 不在 UI 中伪造真实运行状态、费用、token 或连接状态。
 - 所有未接真实后端的功能必须显示为明确的待接入能力，并在任务看板中对应后端任务。
-

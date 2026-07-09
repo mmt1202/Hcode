@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createMockTransport } from "../../app-server/mockTransport";
+import { createFakeTransport } from "../../test/fakeTransport";
 import { createHcodeProviderClient } from "./providerClient";
 
 describe("createHcodeProviderClient", () => {
   it("reads provider config and searches docs via the shared transport", async () => {
-    const transport = createMockTransport();
+    const transport = createFakeTransport();
     const client = createHcodeProviderClient(transport);
 
     transport.queueResponse("hcodeProvider/config/read", {

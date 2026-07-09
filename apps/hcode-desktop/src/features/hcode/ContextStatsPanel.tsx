@@ -13,12 +13,17 @@ export function ContextStatsPanel({ runtime }: { runtime: AppServerRuntimeContro
   if (!thread) {
     return (
       <section className="context-stats-panel">
-        <h2>上下文统计</h2>
+        <header className="panel-title-row">
+          <h2>上下文与成本</h2>
+          <span>Reasonix 增强</span>
+        </header>
         <p className="integration-note">等待真实线程和 token usage 事件。</p>
       </section>
     );
   }
 
+  const contextLeft = selectContextLeftPercent(thread);
+  const cacheHit = selectCacheHitPercent(thread);
   const cacheMiss = Math.max(
     0,
     thread.usage.promptTokens - thread.usage.cacheReadTokens,
@@ -26,11 +31,21 @@ export function ContextStatsPanel({ runtime }: { runtime: AppServerRuntimeContro
 
   return (
     <section className="context-stats-panel">
-      <h2>上下文统计</h2>
+      <header className="panel-title-row">
+        <h2>上下文与成本</h2>
+        <span>实时统计</span>
+      </header>
+      <div className="context-window-meter">
+        <div>
+          <span>上下文窗口</span>
+          <strong>{contextLeft}%</strong>
+        </div>
+        <meter min={0} max={100} value={contextLeft} />
+      </div>
       <dl className="metric-list">
         <div>
           <dt>Context left</dt>
-          <dd>{selectContextLeftPercent(thread)}%</dd>
+          <dd>{contextLeft}%</dd>
         </div>
         <div>
           <dt>Window</dt>
@@ -50,7 +65,7 @@ export function ContextStatsPanel({ runtime }: { runtime: AppServerRuntimeContro
         </div>
         <div>
           <dt>Cache hit</dt>
-          <dd>{selectCacheHitPercent(thread)}%</dd>
+          <dd>{cacheHit}%</dd>
         </div>
         <div>
           <dt>Cache miss</dt>

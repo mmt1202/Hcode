@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HCode Desktop Onboarding Concept</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0f1115; --panel:#151820; --panel2:#1c222d; --line:#2b3340; --text:#eef1f7; --muted:#98a2b1; --teal:#52c7b8; --green:#53d18a; --amber:#e6ba5e; --blue:#78a6ff; }
+    * { box-sizing:border-box; }
+    body { margin:0; width:1600px; height:1000px; overflow:hidden; background:#08090c; font-family:"Segoe UI","Microsoft YaHei",Arial,sans-serif; color:var(--text); }
+    .window { width:1500px; height:900px; margin:50px auto; border:1px solid #303642; background:var(--bg); box-shadow:0 24px 80px rgba(0,0,0,.48); display:grid; grid-template-rows:38px minmax(0,1fr); overflow:hidden; }
+    .titlebar { display:grid; grid-template-columns:72px 1fr 260px; align-items:center; border-bottom:1px solid var(--line); background:#11141a; color:#b9c1cf; font-size:13px; }
+    .traffic { display:flex; gap:8px; padding-left:18px; }
+    .dot { width:11px; height:11px; border-radius:50%; background:#3a414d; } .dot:nth-child(1){background:#f0646b}.dot:nth-child(2){background:#e3b854}.dot:nth-child(3){background:#55c979}
+    .title { text-align:center; }
+    .status { justify-self:end; margin-right:12px; border:1px solid #354052; border-radius:8px; padding:4px 9px; color:#cbd2dd; background:#171b23; font-size:12px; }
+    .page { display:grid; grid-template-columns:360px minmax(0,1fr); min-height:0; }
+    .intro { border-right:1px solid var(--line); background:#12161e; padding:34px 30px; display:flex; flex-direction:column; }
+    .mark { width:46px; height:46px; border:1px solid #485466; border-radius:8px; display:grid; place-items:center; font-weight:800; background:linear-gradient(145deg,#222936,#11151d); margin-bottom:22px; }
+    h1 { font-size:25px; line-height:1.25; margin:0 0 12px; letter-spacing:0; }
+    p { color:var(--muted); font-size:14px; line-height:1.65; margin:0; }
+    .steps { margin-top:30px; display:flex; flex-direction:column; gap:14px; }
+    .step { display:grid; grid-template-columns:28px 1fr; gap:10px; align-items:start; color:#cfd6e0; font-size:13px; }
+    .num { width:28px; height:28px; border-radius:8px; display:grid; place-items:center; background:#1e2530; border:1px solid #384253; color:#eaf0f8; }
+    .step.active .num { background:var(--teal); border-color:var(--teal); color:#07100f; font-weight:800; }
+    .spacer { flex:1; }
+    .note { border:1px solid #303948; border-radius:8px; background:#171c25; padding:12px; color:#aeb7c5; font-size:12px; line-height:1.55; }
+    .main { min-width:0; display:grid; grid-template-rows:auto minmax(0,1fr) 76px; }
+    .head { padding:30px 34px 18px; border-bottom:1px solid #242b36; display:flex; justify-content:space-between; align-items:flex-end; }
+    .head h2 { margin:0 0 7px; font-size:20px; }
+    .head span { color:var(--muted); font-size:13px; }
+    .skip { border:1px solid #3a4352; border-radius:8px; padding:8px 11px; color:#cbd2dc; background:#171b23; font-size:13px; }
+    .content { padding:22px 34px; overflow:hidden; }
+    .provider-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
+    .provider { min-height:104px; border:1px solid #303948; border-radius:8px; background:#151a23; padding:13px; display:flex; flex-direction:column; justify-content:space-between; }
+    .provider.active { border-color:#55c7b9; box-shadow:inset 0 0 0 1px rgba(82,199,184,.35); }
+    .provider strong { font-size:14px; }
+    .provider span { color:#8d98a8; font-size:12px; line-height:1.45; }
+    .provider .kind { color:#0b1414; background:#52c7b8; align-self:flex-start; border-radius:999px; padding:2px 7px; font-size:11px; font-weight:700; }
+    .provider .local { background:#354052; color:#cbd2dd; }
+    .form { display:grid; grid-template-columns:1.1fr .9fr; gap:16px; }
+    .card { border:1px solid #303948; border-radius:8px; background:#151a23; padding:16px; }
+    .card h3 { margin:0 0 12px; font-size:15px; }
+    .field { margin-bottom:12px; }
+    .field label { display:block; color:#a9b3c1; font-size:12px; margin-bottom:6px; }
+    .input { height:38px; border:1px solid #3a4352; border-radius:8px; background:#0f1218; color:#cbd2dc; display:flex; align-items:center; padding:0 11px; font-size:13px; }
+    .row { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid #252c38; color:#cbd2dc; font-size:13px; }
+    .row:last-child { border-bottom:0; }
+    .tag { border-radius:999px; padding:2px 8px; font-size:11px; font-weight:700; color:#081411; background:var(--green); }
+    .tag.gray { background:#354052; color:#cbd2dc; }
+    .footer { border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; padding:0 34px; background:#11141a; }
+    .footer .left { color:#8d98a8; font-size:12px; }
+    .actions { display:flex; gap:10px; }
+    .btn { height:36px; border-radius:8px; border:1px solid #3b4555; background:#171b23; color:#d8dee8; padding:0 14px; display:grid; place-items:center; font-size:13px; }
+    .btn.primary { background:#e8edf6; color:#12161e; border-color:#e8edf6; font-weight:700; }
+  </style>
+</head>
+<body>
+  <div class="window">
+    <div class="titlebar"><div class="traffic"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div><div class="title">HCode Desktop - First run setup</div><div class="status">no Codex login required</div></div>
+    <div class="page">
+      <aside class="intro">
+        <div class="mark">HC</div>
+        <h1>像使用 Codex 一样使用 HCode</h1>
+        <p>首次启动只需要选择模型厂商并填写自己的 API Key。后续所有会话都通过 HCode 自己的配置和 app-server 连接真实 CodexCLI 能力。</p>
+        <div class="steps"><div class="step active"><div class="num">1</div><div>选择模型 Provider</div></div><div class="step"><div class="num">2</div><div>填写 API Key 与 Base URL</div></div><div class="step"><div class="num">3</div><div>连接本地 app-server 与工作区</div></div><div class="step"><div class="num">4</div><div>进入 HCode 桌面客户端</div></div></div>
+        <div class="spacer"></div><div class="note">这里不是网页登录页。HCode 不要求用户登录 Codex 账号，核心入口是用户自己的模型 Key 和本地/远程 Provider 配置。</div>
+      </aside>
+      <main class="main">
+        <div class="head"><div><h2>接入你的模型服务商</h2><span>内置常用厂商配置，用户只需要选择厂商、填 Key、保存后开始会话。</span></div><div class="skip">导入已有 config.toml</div></div>
+        <div class="content">
+          <div class="provider-grid">
+            <div class="provider active"><div><strong>OpenAI</strong><br><span>GPT 系列与兼容接口</span></div><div class="kind">推荐</div></div>
+            <div class="provider"><div><strong>Anthropic</strong><br><span>Claude 系列模型</span></div><div class="kind local">官方</div></div>
+            <div class="provider"><div><strong>DeepSeek</strong><br><span>Reasoner / Chat</span></div><div class="kind local">常用</div></div>
+            <div class="provider"><div><strong>DashScope</strong><br><span>通义千问兼容配置</span></div><div class="kind local">国内</div></div>
+            <div class="provider"><div><strong>Volcengine</strong><br><span>豆包 / Ark Runtime</span></div><div class="kind local">国内</div></div>
+            <div class="provider"><div><strong>Gemini</strong><br><span>Google 模型服务</span></div><div class="kind local">官方</div></div>
+            <div class="provider"><div><strong>OpenRouter</strong><br><span>多模型路由</span></div><div class="kind local">路由</div></div>
+            <div class="provider"><div><strong>Ollama</strong><br><span>本地模型</span></div><div class="kind local">本地</div></div>
+          </div>
+          <div class="form">
+            <section class="card"><h3>Provider 配置</h3><div class="field"><label>API Key</label><div class="input">sk-••••••••••••••••••••••••••••</div></div><div class="field"><label>Base URL</label><div class="input">https://api.openai.com/v1</div></div><div class="field"><label>默认模型</label><div class="input">gpt-5-codex</div></div><div class="field"><label>用途路由</label><div class="input">代码任务 / 长上下文 / 低成本模型可分别配置</div></div></section>
+            <section class="card"><h3>启动前检查</h3><div class="row"><span>app-server</span><span class="tag">真实连接</span></div><div class="row"><span>CodexCLI runtime</span><span class="tag">可用</span></div><div class="row"><span>MCP / Skills / Plugins</span><span class="tag gray">读取配置</span></div><div class="row"><span>成本与 token 统计</span><span class="tag gray">服务端返回</span></div><div class="row"><span>机器人接入</span><span class="tag gray">稍后设置</span></div></section>
+          </div>
+        </div>
+        <div class="footer"><div class="left">保存后写入 HCode 配置，不写入 Codex 账号登录态。</div><div class="actions"><div class="btn">测试连接</div><div class="btn primary">保存并进入 HCode</div></div></div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

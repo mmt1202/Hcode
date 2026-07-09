@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentMessageDeltaNotification } from "../generated/app-server/v2/AgentMessageDeltaNotification";
 import type { CommandExecutionOutputDeltaNotification } from "../generated/app-server/v2/CommandExecutionOutputDeltaNotification";
 import type { CommandExecutionRequestApprovalParams } from "../generated/app-server/v2/CommandExecutionRequestApprovalParams";
@@ -29,7 +29,7 @@ import {
   mapThreadToThreadState,
 } from "./runtimeMapping";
 import { createRuntimeClient } from "./runtimeClient";
-import { createWebSocketTransport, defaultAppServerWebSocketUrl } from "./webSocketTransport";
+import { createWebSocketTransportWithRetry, defaultAppServerWebSocketUrl } from "./webSocketTransport";
 
 const defaultDocsIndex = "knowledge/openharmony-docs-index.json";
 
@@ -80,7 +80,6 @@ function addOrReplaceThreadListItem(
 }
 
 export function useAppServerRuntime(cwd = "D:/Hcode"): AppServerRuntimeController {
-  const url = useMemo(() => defaultAppServerWebSocketUrl(), []);
   const clientRef = useRef<ReturnType<typeof createRuntimeClient> | null>(null);
   const stateRef = useRef<AppServerRuntimeState | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -91,17 +90,20 @@ export function useAppServerRuntime(cwd = "D:/Hcode"): AppServerRuntimeControlle
       errorMessage: null,
       platformOs: null,
       status: "connecting",
-      url,
+      url: "resolving",
       userAgent: null,
     },
     docsSummary: null,
     errors: {},
+    botConfig: null,
+    hcodeSettings: null,
     lastActionError: null,
     mcpServers: null,
     pendingApprovals: [],
     plugins: null,
     providerConfig: null,
     providerDefaults: null,
+    secrets: null,
     selectedThread: null,
     selectedThreadId: null,
     skills: null,
@@ -140,6 +142,62 @@ export function useAppServerRuntime(cwd = "D:/Hcode"): AppServerRuntimeControlle
   const refresh = useCallback(() => {
     setReloadKey((value) => value + 1);
   }, []);
+
+  const saveBotConfig = useCallback(async (configToml: string) => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法保存 Bot 配置");
+    }
+
+    const response = await client.hcodeBotConfigWrite({ configToml });
+    const botConfig = await client.hcodeBotConfigRead({});
+    const settings = await optionalRequest(
+      "hcodeSettings/read",
+      client.hcodeSettingsRead({ candidatePaths: null, workspaceRoot: cwd }),
+    );
+
+    setState((previous) => ({
+      ...previous,
+      botConfig,
+      errors: settings.error
+        ? { ...previous.errors, [settings.label]: settings.error }
+        : Object.fromEntries(
+            Object.entries(previous.errors).filter(([key]) => key !== settings.label),
+          ),
+      hcodeSettings: settings.data ?? previous.hcodeSettings,
+      lastActionError: null,
+    }));
+
+    return response;
+  }, [cwd]);
+
+  const saveProviderConfig = useCallback(async (configToml: string) => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法保存 provider 配置");
+    }
+
+    const response = await client.hcodeProviderConfigWrite({ configToml });
+    const providerConfig = await client.hcodeProviderConfigRead({});
+    const settings = await optionalRequest(
+      "hcodeSettings/read",
+      client.hcodeSettingsRead({ candidatePaths: null, workspaceRoot: cwd }),
+    );
+
+    setState((previous) => ({
+      ...previous,
+      errors: settings.error
+        ? { ...previous.errors, [settings.label]: settings.error }
+        : Object.fromEntries(
+            Object.entries(previous.errors).filter(([key]) => key !== settings.label),
+          ),
+      hcodeSettings: settings.data ?? previous.hcodeSettings,
+      lastActionError: null,
+      providerConfig,
+    }));
+
+    return response;
+  }, [cwd]);
 
   const startThread = useCallback(async () => {
     const client = clientRef.current;
@@ -264,7 +322,17 @@ export function useAppServerRuntime(cwd = "D:/Hcode"): AppServerRuntimeControlle
 
     async function connect() {
       try {
-        const transport = await createWebSocketTransport(url);
+        const url = await defaultAppServerWebSocketUrl();
+        setState((previous) => ({
+          ...previous,
+          connection: {
+            ...previous.connection,
+            errorMessage: null,
+            status: "connecting",
+            url,
+          },
+        }));
+        const transport = await createWebSocketTransportWithRetry(url);
         close = () => transport.close();
         const client = createRuntimeClient(transport);
         clientRef.current = client;
@@ -479,7 +547,17 @@ export function useAppServerRuntime(cwd = "D:/Hcode"): AppServerRuntimeControlle
           client.configRead({ cwd, includeLayers: true }),
         ]);
 
-        const [mcpServers, skills, plugins, providerConfig, providerDefaults, docsSummary] =
+        const [
+          mcpServers,
+          skills,
+          plugins,
+          providerConfig,
+          providerDefaults,
+          docsSummary,
+          secrets,
+          botConfig,
+          hcodeSettings,
+        ] =
           await Promise.all([
             optionalRequest(
               "mcpServerStatus/list",
@@ -493,9 +571,25 @@ export function useAppServerRuntime(cwd = "D:/Hcode"): AppServerRuntimeControlle
               "hcodeDocs/index/summary",
               client.hcodeDocsIndexSummary({ indexJson: defaultDocsIndex }),
             ),
+            optionalRequest("hcodeSecrets/read", client.hcodeSecretsRead({})),
+            optionalRequest("hcodeBot/config/read", client.hcodeBotConfigRead({})),
+            optionalRequest(
+              "hcodeSettings/read",
+              client.hcodeSettingsRead({ candidatePaths: null, workspaceRoot: cwd }),
+            ),
           ]);
 
-        const errors = [mcpServers, skills, plugins, providerConfig, providerDefaults, docsSummary]
+        const errors = [
+          mcpServers,
+          skills,
+          plugins,
+          providerConfig,
+          providerDefaults,
+          docsSummary,
+          secrets,
+          botConfig,
+          hcodeSettings,
+        ]
           .filter((entry) => entry.error)
           .reduce<Record<string, string>>((accumulator, entry) => {
             accumulator[entry.label] = entry.error!;
@@ -514,10 +608,13 @@ export function useAppServerRuntime(cwd = "D:/Hcode"): AppServerRuntimeControlle
             config,
             docsSummary: docsSummary.data,
             errors,
+            botConfig: botConfig.data,
+            hcodeSettings: hcodeSettings.data,
             mcpServers: mcpServers.data,
             plugins: plugins.data,
             providerConfig: providerConfig.data,
             providerDefaults: providerDefaults.data,
+            secrets: secrets.data,
             selectedThread,
             selectedThreadId: firstThreadId,
             skills: skills.data,
@@ -547,7 +644,7 @@ export function useAppServerRuntime(cwd = "D:/Hcode"): AppServerRuntimeControlle
       unsubscribe();
       close();
     };
-  }, [cwd, reloadKey, url]);
+  }, [cwd, reloadKey]);
 
-  return { ...state, answerApproval, refresh, selectThread, sendMessage, startThread };
+  return { ...state, answerApproval, refresh, saveBotConfig, saveProviderConfig, selectThread, sendMessage, startThread };
 }

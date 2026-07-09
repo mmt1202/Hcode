@@ -9,10 +9,22 @@ import type { ConfigReadParams } from "../generated/app-server/v2/ConfigReadPara
 import type { ConfigReadResponse } from "../generated/app-server/v2/ConfigReadResponse";
 import type { HcodeDocsIndexSummaryParams } from "../generated/app-server/v2/HcodeDocsIndexSummaryParams";
 import type { HcodeDocsIndexSummaryResponse } from "../generated/app-server/v2/HcodeDocsIndexSummaryResponse";
+import type { HcodeBotConfigReadParams } from "../generated/app-server/v2/HcodeBotConfigReadParams";
+import type { HcodeBotConfigReadResponse } from "../generated/app-server/v2/HcodeBotConfigReadResponse";
+import type { HcodeBotConfigWriteParams } from "../generated/app-server/v2/HcodeBotConfigWriteParams";
+import type { HcodeBotConfigWriteResponse } from "../generated/app-server/v2/HcodeBotConfigWriteResponse";
 import type { HcodeProviderConfigReadParams } from "../generated/app-server/v2/HcodeProviderConfigReadParams";
 import type { HcodeProviderConfigReadResponse } from "../generated/app-server/v2/HcodeProviderConfigReadResponse";
+import type { HcodeProviderConfigValidateParams } from "../generated/app-server/v2/HcodeProviderConfigValidateParams";
+import type { HcodeProviderConfigValidateResponse } from "../generated/app-server/v2/HcodeProviderConfigValidateResponse";
+import type { HcodeProviderConfigWriteParams } from "../generated/app-server/v2/HcodeProviderConfigWriteParams";
+import type { HcodeProviderConfigWriteResponse } from "../generated/app-server/v2/HcodeProviderConfigWriteResponse";
 import type { HcodeProviderDefaultsListParams } from "../generated/app-server/v2/HcodeProviderDefaultsListParams";
 import type { HcodeProviderDefaultsListResponse } from "../generated/app-server/v2/HcodeProviderDefaultsListResponse";
+import type { HcodeSecretsReadParams } from "../generated/app-server/v2/HcodeSecretsReadParams";
+import type { HcodeSecretsReadResponse } from "../generated/app-server/v2/HcodeSecretsReadResponse";
+import type { HcodeSettingsReadParams } from "../generated/app-server/v2/HcodeSettingsReadParams";
+import type { HcodeSettingsReadResponse } from "../generated/app-server/v2/HcodeSettingsReadResponse";
 import type { ListMcpServerStatusParams } from "../generated/app-server/v2/ListMcpServerStatusParams";
 import type { ListMcpServerStatusResponse } from "../generated/app-server/v2/ListMcpServerStatusResponse";
 import type { PluginListParams } from "../generated/app-server/v2/PluginListParams";
@@ -43,8 +55,26 @@ export function createRuntimeClient(transport: JsonRpcTransport) {
     hcodeProviderConfigRead(params: HcodeProviderConfigReadParams) {
       return rpc.request<HcodeProviderConfigReadParams, HcodeProviderConfigReadResponse>(appServerMethods.hcodeProviderConfigRead, params);
     },
+    hcodeProviderConfigValidate(params: HcodeProviderConfigValidateParams) {
+      return rpc.request<HcodeProviderConfigValidateParams, HcodeProviderConfigValidateResponse>(appServerMethods.hcodeProviderConfigValidate, params);
+    },
+    hcodeProviderConfigWrite(params: HcodeProviderConfigWriteParams) {
+      return rpc.request<HcodeProviderConfigWriteParams, HcodeProviderConfigWriteResponse>(appServerMethods.hcodeProviderConfigWrite, params);
+    },
     hcodeProviderDefaultsList(params: HcodeProviderDefaultsListParams) {
       return rpc.request<HcodeProviderDefaultsListParams, HcodeProviderDefaultsListResponse>(appServerMethods.hcodeProviderDefaultsList, params);
+    },
+    hcodeSecretsRead(params: HcodeSecretsReadParams) {
+      return rpc.request<HcodeSecretsReadParams, HcodeSecretsReadResponse>(appServerMethods.hcodeSecretsRead, params);
+    },
+    hcodeBotConfigRead(params: HcodeBotConfigReadParams) {
+      return rpc.request<HcodeBotConfigReadParams, HcodeBotConfigReadResponse>(appServerMethods.hcodeBotConfigRead, params);
+    },
+    hcodeBotConfigWrite(params: HcodeBotConfigWriteParams) {
+      return rpc.request<HcodeBotConfigWriteParams, HcodeBotConfigWriteResponse>(appServerMethods.hcodeBotConfigWrite, params);
+    },
+    hcodeSettingsRead(params: HcodeSettingsReadParams) {
+      return rpc.request<HcodeSettingsReadParams, HcodeSettingsReadResponse>(appServerMethods.hcodeSettingsRead, params);
     },
     initialize(clientInfo: ClientInfo, capabilities: InitializeCapabilities) {
       return rpc.request<InitializeParams, InitializeResponse>(appServerMethods.initialize, {

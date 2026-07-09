@@ -3,6 +3,10 @@ import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 
 export function EnvironmentCard({ runtime }: { runtime: AppServerRuntimeController }) {
   const thread = runtime.selectedThread;
+  const toolchainSummary = runtime.hcodeSettings?.toolchainSummary ?? "工具链状态等待 app-server";
+  const botStatus = runtime.botConfig?.exists
+    ? `${runtime.botConfig.connectionCount} bot configs`
+    : "bot 未配置";
 
   return (
     <section className="environment-card" aria-label="环境信息">
@@ -15,6 +19,8 @@ export function EnvironmentCard({ runtime }: { runtime: AppServerRuntimeControll
       <span>
         <ShieldCheck size={14} /> {runtime.connection.status}
       </span>
+      <span>{toolchainSummary}</span>
+      <span>{botStatus}</span>
     </section>
   );
 }

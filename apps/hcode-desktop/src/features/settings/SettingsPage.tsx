@@ -17,7 +17,7 @@ export function SettingsPage({
   page: SettingsPageDefinition;
   runtime: AppServerRuntimeController;
 }) {
-  const layerNames = runtime.config?.layers?.map((layer) => layer.name).join(", ") ?? "未从 app-server 返回";
+  const layerNames = runtime.config?.layers?.map((layer) => layer.name).join(", ") ?? "等待 app-server API";
   const providerLabel = runtime.config?.config.model_provider ?? runtime.selectedThread?.modelProvider ?? "未配置";
   const content = (() => {
     if (page.id === "models") return <ModelProviderSettings runtime={runtime} />;
@@ -38,12 +38,12 @@ export function SettingsPage({
             "客户端版本": "0.0.0",
             "Code 审查视图": runtime.selectedThread?.status ?? "idle",
             "Codex core 版本": runtime.connection.userAgent ?? "未连接",
-            "Default Shell": runtime.connection.platformOs ?? "未返回",
+            "Default Shell": runtime.connection.platformOs ?? "等待 API 返回",
             "HCode 组件版本": providerLabel,
-            "PATH 检测": runtime.connection.status,
+            "PATH 检测": runtime.hcodeSettings?.toolchainSummary ?? runtime.connection.status,
             "Permission profiles": String(runtime.config?.config.approval_policy ?? "未配置"),
-            "Source commit": runtime.docsSummary?.sourceCommit ?? runtime.errors["hcodeDocs/index/summary"] ?? "未返回",
-            "工具版本": runtime.connection.userAgent ?? "未连接",
+            "Source commit": runtime.docsSummary?.sourceCommit ?? runtime.errors["hcodeDocs/index/summary"] ?? "等待 API 返回",
+            "工具版本": runtime.hcodeSettings?.toolchainReports.map((report) => `${report.tool}:${report.status}`).join(", ") ?? runtime.connection.userAgent ?? "未连接",
             "用户配置": runtime.connection.codexHome ?? "未连接",
             "工作模式": runtime.config?.config.model ?? providerLabel,
             "默认权限": String(runtime.config?.config.approval_policy ?? "未配置"),
@@ -54,6 +54,10 @@ export function SettingsPage({
             "生效来源": layerNames,
             "索引路径": "knowledge/openharmony-docs-index.json",
             "系统环境": runtime.connection.status,
+            "hvigor / hvigorw 路径": runtime.hcodeSettings?.toolchainReports.find((report) => report.tool === "hvigor")?.detected?.resolvedPath ?? "未检测到",
+            "ohpm 路径": runtime.hcodeSettings?.toolchainReports.find((report) => report.tool === "ohpm")?.detected?.resolvedPath ?? "未检测到",
+            "hdc 路径": runtime.hcodeSettings?.toolchainReports.find((report) => report.tool === "hdc")?.detected?.resolvedPath ?? "未检测到",
+            "hilog 路径": runtime.hcodeSettings?.toolchainReports.find((report) => report.tool === "hilog")?.detected?.resolvedPath ?? "未检测到",
             "配置冲突": Object.keys(runtime.errors).length > 0 ? Object.keys(runtime.errors).join(", ") : "无",
             "重新同步": runtime.docsSummary ? "可用" : "索引未就绪",
             "远程环境": runtime.selectedThread?.cwd ?? "未选择线程",

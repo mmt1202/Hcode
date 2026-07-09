@@ -12,10 +12,13 @@ export function SettingsFieldGroup({
       <h2>{title}</h2>
       <div className="settings-field-list">
         {fields.map((field) => (
-          <label key={field}>
+          <div className="settings-field-row" key={field}>
             <span>{field}</span>
-            <input value={values[field] ?? "未从 app-server 返回"} readOnly />
-          </label>
+            <strong>{values[field] ?? "等待 app-server API"}</strong>
+            <em className="settings-row-action">
+              {values[field] ? "已读取" : "待接入"}
+            </em>
+          </div>
         ))}
       </div>
     </section>

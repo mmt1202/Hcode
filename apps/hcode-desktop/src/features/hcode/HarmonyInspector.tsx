@@ -8,6 +8,24 @@ export function HarmonyInspector({ runtime }: { runtime: AppServerRuntimeControl
   return (
     <div className="harmony-inspector">
       <ProjectAnalysisPanel runtime={runtime} />
+      <section className="hcode-panel">
+        <h3>Harmony 工具链</h3>
+        <dl>
+          <div><dt>Workspace</dt><dd>{runtime.hcodeSettings?.toolchainWorkspaceRoot ?? runtime.selectedThread?.cwd ?? "未返回"}</dd></div>
+          <div><dt>Summary</dt><dd>{runtime.hcodeSettings?.toolchainSummary ?? "等待 hcodeSettings/read"}</dd></div>
+        </dl>
+        <div className="settings-data-list">
+          {(runtime.hcodeSettings?.toolchainReports ?? []).map((report) => (
+            <article className="settings-data-row" key={report.tool}>
+              <div>
+                <strong>{report.tool}</strong>
+                <p>{report.detected?.resolvedPath ?? (report.candidateCommands.join(", ") || "no candidate")}</p>
+              </div>
+              <span>{report.status}</span>
+            </article>
+          ))}
+        </div>
+      </section>
       <DiagnosticsPanel />
       <DocsSearchPanel runtime={runtime} />
       <MigrationPanel />

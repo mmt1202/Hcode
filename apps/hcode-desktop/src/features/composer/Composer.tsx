@@ -9,10 +9,16 @@ const suggestions = {
 };
 
 export function Composer({
+  cachePercent,
+  contextPercent,
+  costUsd,
   disabled,
   modelLabel,
   onSend,
 }: {
+  cachePercent: number | null;
+  contextPercent: number | null;
+  costUsd: number | null;
   disabled?: boolean;
   modelLabel: string;
   onSend: (text: string) => Promise<void>;
@@ -60,6 +66,14 @@ export function Composer({
     });
   }
 
+  function appendQuickToken(token: string) {
+    setValue((current) => {
+      const separator = current.trim().length > 0 && !current.endsWith(" ") ? " " : "";
+      return `${current}${separator}${token} `;
+    });
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }
+
   return (
     <section className="composer" aria-label="HCode 输入区">
       <textarea
@@ -89,12 +103,23 @@ export function Composer({
         </div>
       ) : null}
       <footer className="composer-actions">
-        <button type="button" aria-label="附件">
-          <Paperclip size={16} />
-        </button>
-        <button type="button">
-          <Settings2 size={16} /> {modelLabel}
-        </button>
+        <div className="composer-action-group">
+          <button type="button" aria-label="附件">
+            <Paperclip size={16} />
+          </button>
+          <button type="button" onClick={() => appendQuickToken("/skills")}>/skills</button>
+          <button type="button" onClick={() => appendQuickToken("@files")}>@ files</button>
+          <button type="button" onClick={() => appendQuickToken("@mcp")}>MCP tools</button>
+          <button type="button" onClick={() => appendQuickToken("mode:agent")}>mode: agent</button>
+          <button type="button">
+            <Settings2 size={16} /> {modelLabel}
+          </button>
+        </div>
+        <div className="composer-action-group composer-usage">
+          <span>Tokens {contextPercent === null ? "等待" : `${contextPercent}%`}</span>
+          <span>命中率 {cachePercent === null ? "等待" : `${cachePercent}%`}</span>
+          <span>费用 {costUsd === null ? "等待" : `$${costUsd.toFixed(3)}`}</span>
+        </div>
         <button
           type="button"
           aria-label="发送"

@@ -13,17 +13,26 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     },
     docsSummary: null,
     errors: {},
+    botConfig: null,
+    hcodeSettings: null,
     lastActionError: null,
     mcpServers: null,
     pendingApprovals: [],
     plugins: null,
     providerConfig: null,
     providerDefaults: null,
+    secrets: null,
     answerApproval() {
       return undefined;
     },
     refresh() {
       return undefined;
+    },
+    async saveBotConfig() {
+      return { connectionCount: 1, issues: [], valid: true };
+    },
+    async saveProviderConfig() {
+      return { issues: [], providerCount: 1, valid: true };
     },
     async selectThread() {
       return undefined;

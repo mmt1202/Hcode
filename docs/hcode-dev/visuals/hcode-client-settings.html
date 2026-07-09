@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HCode Desktop Settings Concept</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0f1115; --panel:#151820; --panel2:#1b202a; --line:#2a303c; --text:#eef1f7; --muted:#96a0af; --teal:#52c7b8; --green:#53d18a; --amber:#e4b65a; --red:#ef6b73; }
+    * { box-sizing:border-box; }
+    body { margin:0; width:1600px; height:1000px; overflow:hidden; background:#08090c; font-family:"Segoe UI","Microsoft YaHei",Arial,sans-serif; color:var(--text); }
+    .window { width:1500px; height:900px; margin:50px auto; border:1px solid #303642; background:var(--bg); box-shadow:0 24px 80px rgba(0,0,0,.48); display:grid; grid-template-rows:38px minmax(0,1fr); overflow:hidden; }
+    .titlebar { display:grid; grid-template-columns:72px 1fr 260px; align-items:center; border-bottom:1px solid var(--line); background:#11141a; color:#b9c1cf; font-size:13px; }
+    .traffic { display:flex; gap:8px; padding-left:18px; } .dot{width:11px;height:11px;border-radius:50%;background:#3a414d}.dot:nth-child(1){background:#f0646b}.dot:nth-child(2){background:#e3b854}.dot:nth-child(3){background:#55c979}
+    .title { text-align:center; } .status { justify-self:end; margin-right:12px; border:1px solid #354052; border-radius:8px; padding:4px 9px; color:#cbd2dd; background:#171b23; font-size:12px; }
+    .settings { display:grid; grid-template-columns:270px minmax(0,1fr) 330px; min-height:0; }
+    .nav { border-right:1px solid var(--line); background:#12161e; padding:18px 12px; display:flex; flex-direction:column; gap:4px; }
+    .brand { display:flex; align-items:center; gap:10px; padding:0 8px 16px; border-bottom:1px solid #242b36; margin-bottom:12px; }
+    .mark { width:34px; height:34px; border:1px solid #465264; border-radius:8px; display:grid; place-items:center; font-weight:800; }
+    .brand strong { font-size:14px; } .brand span { display:block; color:#8893a3; font-size:12px; margin-top:2px; }
+    .nav-item { height:38px; border-radius:8px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; color:#c8ced8; font-size:13px; }
+    .nav-item.active { background:#1d232e; border:1px solid #364052; color:#fff; }
+    .nav-item em { font-style:normal; color:#758193; }
+    .main { min-width:0; display:grid; grid-template-rows:auto minmax(0,1fr); }
+    .head { padding:24px 28px 16px; border-bottom:1px solid #242b36; display:flex; justify-content:space-between; align-items:flex-end; }
+    .head h1 { margin:0 0 6px; font-size:21px; letter-spacing:0; } .head p { margin:0; color:#8e99a8; font-size:13px; }
+    .actions { display:flex; gap:10px; } .btn { height:34px; border:1px solid #3a4352; border-radius:8px; background:#171b23; color:#d8dee8; padding:0 12px; display:grid; place-items:center; font-size:13px; } .btn.primary { background:#e8edf6; color:#12161e; border-color:#e8edf6; font-weight:700; }
+    .content { padding:18px 28px 22px; overflow:hidden; display:grid; grid-template-rows:auto auto 1fr; gap:14px; }
+    .section { border:1px solid #303948; background:#151a23; border-radius:8px; overflow:hidden; }
+    .section-title { height:42px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #27303d; padding:0 14px; color:#dfe5ef; font-size:14px; }
+    .section-title span { color:#8d98a8; font-size:12px; }
+    .provider-row { display:grid; grid-template-columns:210px 1fr 130px 92px; align-items:center; gap:12px; min-height:58px; padding:0 14px; border-bottom:1px solid #252c38; font-size:13px; }
+    .provider-row:last-child { border-bottom:0; }
+    .provider-name strong { display:block; font-size:14px; } .provider-name span { display:block; margin-top:3px; color:#8d98a8; font-size:12px; }
+    .models { color:#cbd2dd; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .tag { justify-self:start; border-radius:999px; padding:3px 8px; background:#354052; color:#cbd2dd; font-size:11px; font-weight:700; } .tag.ok { background:#53d18a; color:#07120f; } .tag.warn { background:#e4b65a; color:#161209; }
+    .mini-btn { justify-self:end; border:1px solid #3a4352; border-radius:8px; padding:6px 9px; color:#d8dee8; background:#171b23; font-size:12px; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .cap-row { display:flex; justify-content:space-between; align-items:center; min-height:44px; padding:0 14px; border-bottom:1px solid #252c38; color:#cbd2dd; font-size:13px; } .cap-row:last-child { border-bottom:0; }
+    .side { border-left:1px solid var(--line); background:#131720; padding:18px 14px; display:flex; flex-direction:column; gap:12px; }
+    .side-card { border:1px solid #303948; border-radius:8px; background:#171b23; padding:13px; }
+    .side-card h3 { margin:0 0 10px; font-size:14px; } .side-card p { margin:0 0 12px; color:#8e99a8; font-size:12px; line-height:1.5; }
+    .robot { display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid #252c38; color:#cbd2dd; font-size:13px; } .robot:last-child { border-bottom:0; }
+    .switch { width:36px; height:20px; border-radius:999px; background:#313947; position:relative; } .switch::after { content:""; position:absolute; width:16px; height:16px; border-radius:50%; background:#9da7b6; top:2px; left:2px; } .switch.on { background:#2c7b70; } .switch.on::after { left:18px; background:#dff8f3; }
+    .metric-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .metric { border:1px solid #2c3340; border-radius:8px; padding:9px; background:#12161e; } .metric span{display:block;color:#8d98a8;font-size:11px}.metric strong{display:block;margin-top:4px;font-size:15px;color:#eef1f7}
+  </style>
+</head>
+<body>
+  <div class="window">
+    <div class="titlebar"><div class="traffic"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div><div class="title">HCode Desktop - Settings</div><div class="status">real app-server config</div></div>
+    <div class="settings">
+      <aside class="nav">
+        <div class="brand"><div class="mark">HC</div><div><strong>HCode 设置</strong><span>Codex-style structure</span></div></div>
+        <div class="nav-item active">模型与 Provider <em>⌘1</em></div>
+        <div class="nav-item">Agent 行为 <em>⌘2</em></div>
+        <div class="nav-item">MCP 服务器 <em>⌘3</em></div>
+        <div class="nav-item">Skills <em>⌘4</em></div>
+        <div class="nav-item">Plugins <em>⌘5</em></div>
+        <div class="nav-item">工作区与权限 <em>⌘6</em></div>
+        <div class="nav-item">上下文与成本 <em>⌘7</em></div>
+        <div class="nav-item">机器人接入 <em>⌘8</em></div>
+        <div class="nav-item">外观与快捷键 <em>⌘9</em></div>
+      </aside>
+      <main class="main">
+        <div class="head"><div><h1>模型与 Provider</h1><p>用户使用自己的 Key，HCode 负责保存、路由、测试连接和写入运行时配置。</p></div><div class="actions"><div class="btn">导入</div><div class="btn">测试全部</div><div class="btn primary">新增 Provider</div></div></div>
+        <div class="content">
+          <section class="section"><div class="section-title">Provider 列表 <span>配置来自 HCode，不依赖 Codex 账号登录</span></div><div class="provider-row"><div class="provider-name"><strong>OpenAI</strong><span>https://api.openai.com/v1</span></div><div class="models">gpt-5-codex / gpt-5 / o-series</div><div class="tag ok">已启用</div><div class="mini-btn">编辑</div></div><div class="provider-row"><div class="provider-name"><strong>DeepSeek</strong><span>https://api.deepseek.com</span></div><div class="models">deepseek-chat / deepseek-reasoner</div><div class="tag ok">已启用</div><div class="mini-btn">编辑</div></div><div class="provider-row"><div class="provider-name"><strong>DashScope</strong><span>OpenAI compatible</span></div><div class="models">qwen-coder / qwen-max</div><div class="tag warn">待测试</div><div class="mini-btn">编辑</div></div></section>
+          <div class="grid2"><section class="section"><div class="section-title">MCP / Skills / Plugins <span>Codex 原生能力</span></div><div class="cap-row"><span>MCP 服务器管理</span><span class="tag ok">读取真实配置</span></div><div class="cap-row"><span>Skills 路由与启用状态</span><span class="tag ok">可配置</span></div><div class="cap-row"><span>Plugins 安装与更新</span><span class="tag warn">需用户确认</span></div></section><section class="section"><div class="section-title">上下文与成本 <span>Reasonix 增强</span></div><div class="cap-row"><span>右侧上下文窗口统计</span><span class="tag ok">开启</span></div><div class="cap-row"><span>底部 token 命中率</span><span class="tag ok">开启</span></div><div class="cap-row"><span>费用估算与明细</span><span class="tag ok">开启</span></div></section></div>
+          <section class="section"><div class="section-title">模型路由策略 <span>不同任务可绑定不同模型</span></div><div class="provider-row"><div class="provider-name"><strong>代码修改 / Agent</strong><span>主要工作流</span></div><div class="models">OpenAI · gpt-5-codex</div><div class="tag ok">默认</div><div class="mini-btn">更改</div></div><div class="provider-row"><div class="provider-name"><strong>长上下文分析</strong><span>大型仓库 / 文档</span></div><div class="models">DeepSeek · reasoner 或 Qwen long context</div><div class="tag ok">已配置</div><div class="mini-btn">更改</div></div><div class="provider-row"><div class="provider-name"><strong>低成本问答</strong><span>非关键任务</span></div><div class="models">按用户 Provider 自动路由</div><div class="tag">可选</div><div class="mini-btn">更改</div></div></section>
+        </div>
+      </main>
+      <aside class="side">
+        <div class="side-card"><h3>机器人 / 外部平台</h3><p>把 Reasonix 里有价值的机器人接入纳入 HCode，但配置入口保持 Codex 风格设置页。</p><div class="robot"><span>飞书 Bot</span><span class="switch on"></span></div><div class="robot"><span>企业微信</span><span class="switch"></span></div><div class="robot"><span>QQ 机器人</span><span class="switch"></span></div></div>
+        <div class="side-card"><h3>当前会话统计</h3><div class="metric-grid"><div class="metric"><span>上下文</span><strong>服务端</strong></div><div class="metric"><span>缓存命中</span><strong>实时</strong></div><div class="metric"><span>费用</span><strong>Provider</strong></div><div class="metric"><span>工具调用</span><strong>审计</strong></div></div></div>
+        <div class="side-card"><h3>安全边界</h3><p>Key 只写入 HCode 配置或系统安全存储；敏感值在 UI 中默认脱敏。所有工具权限、MCP 服务、机器人 Webhook 都需要用户显式启用。</p></div>
+      </aside>
+    </div>
+  </div>
+</body>
+</html>

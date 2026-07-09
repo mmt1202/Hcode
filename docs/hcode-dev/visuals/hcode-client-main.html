@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HCode Desktop Main Concept</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1115;
+      --panel: #151820;
+      --panel-2: #1b1f29;
+      --panel-3: #222733;
+      --border: #2a303c;
+      --border-2: #343b49;
+      --text: #eef1f7;
+      --muted: #9aa4b2;
+      --soft: #c8ced8;
+      --green: #53d18a;
+      --teal: #52c7b8;
+      --amber: #e4b65a;
+      --red: #ef6b73;
+      --blue: #79a7ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 1600px;
+      height: 1000px;
+      background: #08090c;
+      font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      color: var(--text);
+      overflow: hidden;
+    }
+    .window {
+      width: 1500px;
+      height: 900px;
+      margin: 50px auto;
+      border: 1px solid #303642;
+      background: var(--bg);
+      box-shadow: 0 24px 80px rgba(0,0,0,.48);
+      display: grid;
+      grid-template-rows: 38px minmax(0, 1fr) 30px;
+      overflow: hidden;
+    }
+    .titlebar {
+      display: grid;
+      grid-template-columns: 72px 1fr 300px;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      background: #11141a;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .traffic { display:flex; gap:8px; padding-left:18px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; background: #3a414d; }
+    .dot:nth-child(1) { background: #f0646b; }
+    .dot:nth-child(2) { background: #e3b854; }
+    .dot:nth-child(3) { background: #55c979; }
+    .title { text-align: center; color: #cbd2dc; }
+    .title-actions { display: flex; justify-content: flex-end; gap: 8px; padding-right: 12px; }
+    .pill {
+      border: 1px solid var(--border-2);
+      border-radius: 8px;
+      padding: 4px 9px;
+      background: #171b23;
+      color: var(--soft);
+      font-size: 12px;
+    }
+    .app {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 64px 268px minmax(0, 1fr) 330px;
+      overflow: hidden;
+    }
+    .rail {
+      border-right: 1px solid var(--border);
+      background: #10131a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 0;
+      gap: 12px;
+    }
+    .logo {
+      width: 36px; height: 36px;
+      border: 1px solid #4b5565;
+      border-radius: 8px;
+      display: grid; place-items: center;
+      font-weight: 700;
+      color: #f5f7fb;
+      background: linear-gradient(145deg, #1d2430, #10131a);
+    }
+    .rail-btn {
+      width: 38px; height: 38px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      display: grid; place-items: center;
+      color: #aab3c2;
+      font-size: 18px;
+    }
+    .rail-btn.active { background: #1d232d; border-color: #363f4f; color: #fff; }
+    .rail-spacer { flex: 1; }
+    .threads {
+      border-right: 1px solid var(--border);
+      background: #131720;
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+    .threads-head { padding: 15px 14px 10px; border-bottom: 1px solid #232936; }
+    .workspace { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .workspace strong { font-size: 15px; }
+    .new-thread { color: var(--teal); font-size: 13px; }
+    .search { margin-top: 12px; height: 32px; border: 1px solid var(--border); border-radius: 8px; display:flex; align-items:center; padding: 0 10px; color: var(--muted); font-size: 13px; background: #0f1218; }
+    .section-label { padding: 12px 14px 6px; color: #788394; font-size: 11px; text-transform: uppercase; }
+    .thread-list { overflow: hidden; padding: 0 8px 12px; }
+    .thread-item { padding: 10px 10px; border-radius: 8px; margin-bottom: 4px; color: #cbd2dd; border: 1px solid transparent; }
+    .thread-item.active { background: #1c222c; border-color: #343b49; }
+    .thread-item .name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .thread-item .meta { font-size: 11px; color: #7f8998; margin-top: 4px; display:flex; justify-content:space-between; }
+    .main {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: 54px minmax(0, 1fr) 156px;
+      background: #0f1115;
+    }
+    .chat-head {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--border);
+      background: #11141a;
+    }
+    .chat-title { min-width: 0; }
+    .chat-title strong { display:block; font-size: 15px; }
+    .chat-title span { display:block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .chat-actions { display:flex; gap:8px; }
+    .icon-btn { width: 34px; height: 32px; border-radius: 8px; border:1px solid var(--border-2); background:#171b23; color:#d6dbe4; display:grid; place-items:center; }
+    .transcript { min-height:0; overflow:hidden; padding: 20px 24px; display:flex; flex-direction:column; gap:14px; }
+    .msg { border: 1px solid var(--border); background: #151922; border-radius: 8px; padding: 13px 14px; max-width: 860px; }
+    .msg.user { align-self:flex-end; background:#1a2230; border-color:#344154; }
+    .msg .who { font-size: 12px; color: var(--muted); margin-bottom: 8px; display:flex; align-items:center; gap:8px; }
+    .msg .body { color: #e8ecf4; font-size: 14px; line-height: 1.55; }
+    .tool-call { border:1px solid #374153; border-radius:8px; background:#11151c; padding: 10px; margin-top:10px; }
+    .tool-row { display:flex; justify-content:space-between; color:#c7ceda; font-size:12px; }
+    .bar { height: 5px; background:#242b37; border-radius:999px; margin-top:9px; overflow:hidden; }
+    .bar span { display:block; height:100%; width:72%; background: linear-gradient(90deg, var(--teal), var(--green)); }
+    .composer {
+      border-top: 1px solid var(--border);
+      background: #11141a;
+      padding: 12px 16px 10px;
+      display:grid;
+      grid-template-rows: minmax(0,1fr) 34px;
+      gap:10px;
+    }
+    .input {
+      border:1px solid #3a4352;
+      background:#0f1218;
+      border-radius: 8px;
+      padding: 12px 14px;
+      color:#dfe5ef;
+      font-size:14px;
+      line-height:1.45;
+      display:flex;
+      justify-content:space-between;
+      gap:16px;
+    }
+    .input .hint { color:#7f8998; }
+    .send { width:34px; height:34px; border-radius:8px; background:#e7ecf5; color:#151820; display:grid; place-items:center; font-weight:700; flex: 0 0 auto; }
+    .composer-tools { display:flex; justify-content:space-between; align-items:center; color:#9aa4b2; font-size:12px; }
+    .tool-chips { display:flex; gap:8px; }
+    .status-strip { display:flex; gap:12px; align-items:center; }
+    .status-strip strong { color:#e6eaf2; font-weight:600; }
+    .inspector {
+      border-left:1px solid var(--border);
+      background:#131720;
+      min-width:0;
+      display:grid;
+      grid-template-rows:auto minmax(0,1fr);
+    }
+    .inspector-head { padding:15px 16px; border-bottom:1px solid #232936; display:flex; justify-content:space-between; align-items:center; }
+    .inspector-head strong { font-size:14px; }
+    .inspector-body { padding:14px; overflow:hidden; display:flex; flex-direction:column; gap:12px; }
+    .panel { border:1px solid var(--border); background:#171b23; border-radius:8px; padding:12px; }
+    .panel-title { display:flex; justify-content:space-between; align-items:center; color:#dce2eb; font-size:13px; margin-bottom:10px; }
+    .metric-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .metric { border:1px solid #2c3340; border-radius:8px; padding:9px; background:#12161e; }
+    .metric span { display:block; color:#7f8998; font-size:11px; }
+    .metric strong { display:block; margin-top:4px; font-size:16px; color:#eef1f7; }
+    .context-bar { height:8px; background:#252c38; border-radius:999px; overflow:hidden; }
+    .context-bar span { display:block; height:100%; width:58%; background:linear-gradient(90deg,#79a7ff,#52c7b8,#e4b65a); }
+    .list { display:flex; flex-direction:column; gap:8px; }
+    .list-row { display:flex; justify-content:space-between; gap:8px; font-size:12px; color:#c8ced8; border-bottom:1px solid #262d39; padding-bottom:7px; }
+    .list-row:last-child { border-bottom:0; padding-bottom:0; }
+    .tag { color:#10131a; background:#53d18a; border-radius:999px; padding:2px 7px; font-size:11px; font-weight:700; }
+    .tag.gray { background:#313947; color:#c8ced8; }
+    .footer {
+      display:flex; align-items:center; justify-content:space-between;
+      border-top:1px solid var(--border);
+      background:#10131a;
+      padding:0 12px;
+      color:#8b95a5;
+      font-size:12px;
+    }
+    .footer-left, .footer-right { display:flex; gap:14px; align-items:center; }
+    .ok { color: var(--green); }
+    .warn { color: var(--amber); }
+  </style>
+</head>
+<body>
+  <div class="window">
+    <div class="titlebar">
+      <div class="traffic"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+      <div class="title">HCode Desktop - Codex-style agent client</div>
+      <div class="title-actions"><span class="pill">app-server connected</span><span class="pill">HCode</span></div>
+    </div>
+    <div class="app">
+      <aside class="rail">
+        <div class="logo">HC</div>
+        <div class="rail-btn active">+</div>
+        <div class="rail-btn">⌕</div>
+        <div class="rail-btn">▣</div>
+        <div class="rail-btn">⚙</div>
+        <div class="rail-spacer"></div>
+        <div class="rail-btn">?</div>
+      </aside>
+      <aside class="threads">
+        <div class="threads-head">
+          <div class="workspace"><strong>HCode 工作区</strong><span class="new-thread">新会话</span></div>
+          <div class="search">搜索线程 / 项目 / 工具调用</div>
+        </div>
+        <div class="section-label">最近线程</div>
+        <div class="thread-list">
+          <div class="thread-item active"><div class="name">修复 HarmonyOS 登录页构建错误</div><div class="meta"><span>2 分钟前</span><span>OpenAI</span></div></div>
+          <div class="thread-item"><div class="name">接入 DeepSeek Provider 配置</div><div class="meta"><span>今天</span><span>HCode</span></div></div>
+          <div class="thread-item"><div class="name">分析 ArkTS 组件状态管理</div><div class="meta"><span>昨天</span><span>DashScope</span></div></div>
+          <div class="thread-item"><div class="name">MCP 工具权限梳理</div><div class="meta"><span>周二</span><span>本地</span></div></div>
+          <div class="thread-item"><div class="name">OpenHarmony 文档检索链路</div><div class="meta"><span>周一</span><span>RAG</span></div></div>
+        </div>
+      </aside>
+      <main class="main">
+        <header class="chat-head">
+          <div class="chat-title"><strong>修复 HarmonyOS 登录页构建错误</strong><span>D:\Projects\demo-harmony · HCode agent · 真实 app-server 会话</span></div>
+          <div class="chat-actions"><div class="icon-btn">⌘</div><div class="icon-btn">⤴</div><div class="icon-btn">⋯</div></div>
+        </header>
+        <section class="transcript">
+          <div class="msg user"><div class="who">用户</div><div class="body">帮我检查当前 HarmonyOS 项目为什么 hvigor 构建失败，并给出可以直接应用的修改。</div></div>
+          <div class="msg"><div class="who">HCode</div><div class="body">我会读取项目结构和构建日志，然后只修改导致构建失败的相关文件。当前会话使用你配置的模型 Provider 和本地 CodexCLI 能力。</div><div class="tool-call"><div class="tool-row"><span>tool · shell</span><span class="ok">完成</span></div><div class="bar"><span></span></div></div></div>
+          <div class="msg"><div class="who">HCode</div><div class="body">发现问题集中在 ArkTS 组件属性类型和 router 参数解析。下面是拟修改文件和原因。</div><div class="tool-call"><div class="tool-row"><span>context · OpenHarmony docs</span><span class="warn">命中 84%</span></div><div class="bar"><span style="width:84%"></span></div></div></div>
+        </section>
+        <section class="composer">
+          <div class="input"><div><span class="hint">输入消息，使用 / 调用技能，@ 引用文件或上下文...</span></div><div class="send">↵</div></div>
+          <div class="composer-tools">
+            <div class="tool-chips"><span class="pill">/ skills</span><span class="pill">@ files</span><span class="pill">MCP tools</span><span class="pill">mode: agent</span></div>
+            <div class="status-strip"><span>Tokens <strong>58%</strong></span><span>命中率 <strong>84%</strong></span><span>费用 <strong>实时</strong></span></div>
+          </div>
+        </section>
+      </main>
+      <aside class="inspector">
+        <div class="inspector-head"><strong>上下文与成本</strong><span class="pill">Reasonix 增强</span></div>
+        <div class="inspector-body">
+          <div class="panel"><div class="panel-title"><span>上下文窗口</span><span>58%</span></div><div class="context-bar"><span></span></div></div>
+          <div class="panel"><div class="panel-title"><span>Token / 费用</span><span>实时统计</span></div><div class="metric-grid"><div class="metric"><span>输入</span><strong>来自服务端</strong></div><div class="metric"><span>输出</span><strong>来自服务端</strong></div><div class="metric"><span>缓存命中</span><strong>84%</strong></div><div class="metric"><span>费用</span><strong>计费 API</strong></div></div></div>
+          <div class="panel"><div class="panel-title"><span>活动工具</span><span>3</span></div><div class="list"><div class="list-row"><span>shell</span><span class="tag">允许</span></div><div class="list-row"><span>filesystem</span><span class="tag">允许</span></div><div class="list-row"><span>OpenHarmony docs</span><span class="tag gray">检索</span></div></div></div>
+          <div class="panel"><div class="panel-title"><span>机器人接入</span><span>可配置</span></div><div class="list"><div class="list-row"><span>飞书</span><span class="tag gray">未启用</span></div><div class="list-row"><span>企业微信</span><span class="tag gray">未启用</span></div><div class="list-row"><span>QQ</span><span class="tag gray">未启用</span></div></div></div>
+        </div>
+      </aside>
+    </div>
+    <footer class="footer"><div class="footer-left"><span class="ok">● app-server</span><span>D:\Projects\demo-harmony</span><span>Provider: user key</span></div><div class="footer-right"><span>CodexCLI runtime</span><span>HCode Desktop</span></div></footer>
+  </div>
+</body>
+</html>

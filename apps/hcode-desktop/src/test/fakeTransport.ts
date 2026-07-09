@@ -1,6 +1,6 @@
-import type { JsonRpcTransport } from "./transport";
+import type { JsonRpcTransport } from "../app-server/transport";
 
-export function createMockTransport(): JsonRpcTransport & {
+export function createFakeTransport(): JsonRpcTransport & {
   sent: Array<{ method: string; params: unknown }>;
   queueResponse(method: string, result: unknown): void;
 } {
@@ -16,7 +16,7 @@ export function createMockTransport(): JsonRpcTransport & {
       sent.push({ method, params });
       const next = responses.get(method)?.shift();
       if (next === undefined) {
-        throw new Error(`No mock response queued for ${method}`);
+        throw new Error(`No fake response queued for ${method}`);
       }
       return next as TResult;
     },

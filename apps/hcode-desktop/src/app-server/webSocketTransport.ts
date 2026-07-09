@@ -10,14 +10,26 @@ type WireMessage =
   | { id: number | string; error: { message?: string; code?: number; data?: unknown } }
   | { id?: number | string; method?: string; params?: unknown };
 
-export function defaultAppServerWebSocketUrl() {
+const defaultDirectAppServerWebSocketUrl = "ws://127.0.0.1:4222";
+
+export async function defaultAppServerWebSocketUrl() {
+  const desktopUrl = await window.hcodeDesktop?.getAppServerWsUrl();
+  if (desktopUrl) {
+    return desktopUrl;
+  }
+
   const configured = import.meta.env.VITE_HCODE_APP_SERVER_WS_URL as string | undefined;
   if (configured) {
     return configured;
   }
 
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${window.location.host}/app-server-ws`;
+  return defaultDirectAppServerWebSocketUrl;
+}
+
+function delay(ms: number) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
 }
 
 export function createWebSocketTransport(url: string): Promise<JsonRpcTransport> {
@@ -109,4 +121,26 @@ export function createWebSocketTransport(url: string): Promise<JsonRpcTransport>
       rejectPending(new Error("app-server websocket connection closed"));
     });
   });
+}
+
+export async function createWebSocketTransportWithRetry(
+  url: string,
+  options: { attempts?: number; delayMs?: number } = {},
+) {
+  const attempts = options.attempts ?? 20;
+  const delayMs = options.delayMs ?? 300;
+  let lastError: Error | null = null;
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      return await createWebSocketTransport(url);
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      if (attempt < attempts) {
+        await delay(delayMs);
+      }
+    }
+  }
+
+  throw lastError ?? new Error(`Unable to connect to app-server websocket at ${url}`);
 }

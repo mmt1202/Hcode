@@ -57,7 +57,41 @@ pub enum HcodeProviderKind {
     OpenAiCompatible,
     DeepSeek,
     Qwen,
+    ZhipuGlm,
+    MoonshotKimi,
+    StepFun,
+    MiniMax,
+    VolcengineArk,
+    BaiduQianfan,
+    XiaomiMimo,
+    ModelScope,
+    AggregatorRelay,
+    AzureOpenAi,
     Local,
+    EnterpriseGateway,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeProviderCategory {
+    Official,
+    ChinaOfficial,
+    AggregatorRelay,
+    ThirdParty,
+    Local,
+    Enterprise,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeProviderAccessMethod {
+    OfficialApi,
+    OpenAiCompatible,
+    RelayGateway,
+    AzureOpenAi,
+    LocalOpenAiCompatible,
     EnterpriseGateway,
 }
 
@@ -91,15 +125,32 @@ pub enum HcodeProviderTask {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
+pub struct HcodeProviderModelProfile {
+    pub id: String,
+    pub name: Option<String>,
+    pub context_window: Option<u32>,
+    pub context_quota: Option<u32>,
+    pub capabilities: Vec<HcodeModelCapability>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
 pub struct HcodeProviderProfile {
     pub id: String,
     pub name: String,
     pub kind: HcodeProviderKind,
+    pub category: Option<HcodeProviderCategory>,
+    pub access_method: Option<HcodeProviderAccessMethod>,
     pub base_url: Option<String>,
     pub env_key: Option<String>,
     pub secret_ref: Option<String>,
     pub default_model: Option<String>,
+    pub default_context_window: Option<u32>,
+    pub context_quota: Option<u32>,
+    pub user_agent: Option<String>,
     pub priority: Option<u32>,
+    pub models: Vec<HcodeProviderModelProfile>,
     pub capabilities: Vec<HcodeModelCapability>,
     pub usage_notes: Vec<String>,
 }
@@ -542,12 +593,21 @@ pub struct HcodeToolsDetectResponse {
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
 pub enum HcodeToolAction {
-    HvigorBuild { task: String },
+    HvigorBuild {
+        task: String,
+    },
     OhpmInstall,
     HdcListTargets,
-    HdcInstall { package_path: String },
-    HdcLaunch { bundle_name: String, ability_name: String },
-    HilogRead { lines: Option<u32> },
+    HdcInstall {
+        package_path: String,
+    },
+    HdcLaunch {
+        bundle_name: String,
+        ability_name: String,
+    },
+    HilogRead {
+        lines: Option<u32>,
+    },
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]

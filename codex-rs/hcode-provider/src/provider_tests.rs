@@ -33,6 +33,104 @@ capabilities = ["reasoning", "code", "longContext", "toolCalling"]
 }
 
 #[test]
+fn parses_relay_provider_with_multiple_models_and_user_agent() {
+    let config = parse_provider_config_toml(
+        r#"
+[[providers]]
+id = "team-relay"
+name = "Team Relay"
+kind = "openAiCompatible"
+category = "aggregatorRelay"
+access_method = "relayGateway"
+base_url = "https://relay.example.test/v1"
+env_key = "HCODE_TEAM_RELAY_API_KEY"
+default_model = "hcode-coder-1m"
+default_context_window = 1000000
+context_quota = 1000000
+user_agent = "HCode/1.0 TeamRelay"
+capabilities = ["reasoning", "code", "longContext", "toolCalling"]
+
+[[providers.models]]
+id = "hcode-coder-1m"
+name = "HCode Coder 1M"
+context_window = 1000000
+context_quota = 1000000
+
+[[providers.models]]
+id = "hcode-fast"
+name = "HCode Fast"
+context_window = 256000
+context_quota = 256000
+"#,
+    )
+    .expect("relay provider config should parse");
+
+    let validation = validate_provider_config(&config);
+
+    assert!(validation.is_valid());
+    assert_eq!(config.providers[0].category, Some(HcodeProviderCategory::AggregatorRelay));
+    assert_eq!(config.providers[0].access_method, Some(HcodeProviderAccessMethod::RelayGateway));
+    assert_eq!(config.providers[0].models.len(), 2);
+    let codex_provider = config.providers[0]
+        .to_codex_model_provider_info()
+        .expect("convert relay provider");
+    assert_eq!(
+        codex_provider
+            .http_headers
+            .as_ref()
+            .and_then(|headers| headers.get("User-Agent")),
+        Some(&"HCode/1.0 TeamRelay".to_owned())
+    );
+}
+
+#[test]
+fn built_in_templates_include_china_relays_and_third_party_groups() {
+    let templates = built_in_provider_templates();
+    let ids = templates
+        .iter()
+        .map(|profile| profile.id.as_str())
+        .collect::<Vec<_>>();
+
+    for expected in [
+        "deepseek",
+        "zhipu-glm",
+        "moonshot-kimi",
+        "qwen-bailian",
+        "stepfun",
+        "minimax",
+        "volcengine-ark",
+        "baidu-qianfan",
+        "xiaomi-mimo",
+        "modelscope",
+        "siliconflow",
+        "openrouter",
+        "runapi",
+        "apikey-fun",
+        "novita",
+        "azure-openai",
+        "custom-relay",
+    ] {
+        assert!(ids.contains(&expected), "missing provider template {expected}");
+    }
+
+    assert!(
+        templates
+            .iter()
+            .any(|profile| profile.category == Some(HcodeProviderCategory::ChinaOfficial))
+    );
+    assert!(
+        templates
+            .iter()
+            .any(|profile| profile.category == Some(HcodeProviderCategory::AggregatorRelay))
+    );
+    assert!(
+        templates
+            .iter()
+            .any(|profile| profile.category == Some(HcodeProviderCategory::ThirdParty))
+    );
+}
+
+#[test]
 fn rejects_inline_api_key_without_echoing_secret() {
     let config = parse_provider_config_toml(
         r#"

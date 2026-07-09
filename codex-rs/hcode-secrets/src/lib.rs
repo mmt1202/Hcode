@@ -137,18 +137,16 @@ pub fn resolve_secret_ref(
 ) -> Result<String, SecretResolutionError> {
     let secret_ref = SecretRef::parse(secret_ref_str)?;
 
-    let env_var_name = config
-        .env_var_for_ref(&secret_ref)
-        .ok_or_else(|| {
-            if config.namespaces.contains_key(&secret_ref.namespace) {
-                SecretResolutionError::KeyNotFound {
-                    namespace: secret_ref.namespace.clone(),
-                    key: secret_ref.key.clone(),
-                }
-            } else {
-                SecretResolutionError::NamespaceNotFound(secret_ref.namespace.clone())
+    let env_var_name = config.env_var_for_ref(&secret_ref).ok_or_else(|| {
+        if config.namespaces.contains_key(&secret_ref.namespace) {
+            SecretResolutionError::KeyNotFound {
+                namespace: secret_ref.namespace.clone(),
+                key: secret_ref.key.clone(),
             }
-        })?;
+        } else {
+            SecretResolutionError::NamespaceNotFound(secret_ref.namespace.clone())
+        }
+    })?;
 
     std::env::var(env_var_name)
         .map_err(|_| SecretResolutionError::EnvVarNotSet(env_var_name.to_owned()))

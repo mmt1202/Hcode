@@ -1,4 +1,5 @@
-import { Keyboard, MoreHorizontal, PanelRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Keyboard, Menu, MoreHorizontal, PanelRight } from "lucide-react";
+import { useState } from "react";
 import { Composer } from "../composer/Composer";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { EnvironmentCard } from "./EnvironmentCard";
@@ -6,7 +7,8 @@ import { Inspector } from "./Inspector";
 import { SideRail } from "./SideRail";
 import { StatusBar } from "./StatusBar";
 import { ThreadList } from "./ThreadList";
-import { Transcript } from "./Transcript";
+import type { WorkspaceView } from "./SideRail";
+import { WorkspacePageSwitcher } from "../workspacePages/WorkspacePageSwitcher";
 import {
   selectCacheHitPercent,
   selectContextLeftPercent,
@@ -19,6 +21,7 @@ export function AppShell({
   onOpenSettings: () => void;
   runtime: AppServerRuntimeController;
 }) {
+  const [view, setView] = useState<WorkspaceView>("transcript");
   const modelLabel = runtime.config?.config.model
     ?? runtime.selectedThread?.modelProvider
     ?? runtime.config?.config.model_provider
@@ -36,19 +39,27 @@ export function AppShell({
   return (
     <div className="hcode-shell">
       <header className="app-titlebar">
-        <div className="window-controls" aria-hidden="true">
-          <span />
-          <span />
-          <span />
+        <div className="titlebar-menu" aria-hidden="true">
+          <Menu size={15} />
+          <ChevronLeft size={15} />
+          <ChevronRight size={15} />
+          <span>文件</span>
+          <span>编辑</span>
+          <span>视图</span>
         </div>
-        <div className="app-title">HCode Desktop - Codex-style agent client</div>
+        <div className="app-title"><span className="status-dot" />HCode Desktop</div>
         <div className="titlebar-status">
-          <span>{runtime.connection.status === "connected" ? "app-server connected" : runtime.connection.status}</span>
-          <strong>HCode</strong>
+          <span>{runtime.connection.status === "connected" ? "真实 app-server" : runtime.connection.status}</span>
+          <strong>{modelLabel}</strong>
         </div>
       </header>
       <div className="hcode-shell-body">
-        <SideRail onOpenSettings={onOpenSettings} />
+        <SideRail
+          activeView={view}
+          onOpenSettings={onOpenSettings}
+          onSelectView={setView}
+          onStartThread={() => void runtime.startThread()}
+        />
         <div className="hcode-workspace">
           <header className="workspace-header">
             <div className="workspace-title-block">
@@ -71,7 +82,7 @@ export function AppShell({
           <div className="workspace-body">
             <ThreadList runtime={runtime} />
             <main aria-label="任务对话" className="workspace-main">
-              <Transcript runtime={runtime} />
+              <WorkspacePageSwitcher runtime={runtime} view={view} />
             </main>
           </div>
           <Composer

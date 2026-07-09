@@ -19,10 +19,10 @@ use codex_hcode_harmony::ProjectRisk;
 use codex_hcode_harmony::ProjectType;
 use codex_hcode_migration::MigrationAnalyzer;
 use codex_hcode_migration::MigrationReport;
-use codex_hcode_migration::generate_migration_skeletons;
 use codex_hcode_migration::MigrationRisk;
 use codex_hcode_migration::MigrationRiskLevel;
 use codex_hcode_migration::SourceStack;
+use codex_hcode_migration::generate_migration_skeletons;
 use codex_hcode_tools::HarmonyToolKind;
 use codex_hcode_tools::ToolCommandResult;
 use codex_hcode_tools::ToolCommandStatus;
@@ -136,7 +136,9 @@ impl HcodeWorkflowRequestProcessor {
         let report = MigrationAnalyzer::new(&params.source_root, &params.target_project)
             .analyze()
             .map_err(|err| {
-                invalid_request(format!("failed to analyze project for HCode migration: {err}"))
+                invalid_request(format!(
+                    "failed to analyze project for HCode migration: {err}"
+                ))
             })?;
 
         let skeletons = generate_migration_skeletons(&report);

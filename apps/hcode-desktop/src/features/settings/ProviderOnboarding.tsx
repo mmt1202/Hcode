@@ -28,6 +28,38 @@ export function ProviderOnboarding({
     () => providers.find((provider) => provider.id === selectedProviderId) ?? fallbackProvider,
     [fallbackProvider, providers, selectedProviderId],
   );
+  const startupChecks = [
+    {
+      label: "app-server",
+      status: runtime.connection.status === "connected" ? "真实连接" : runtime.connection.status,
+      ok: runtime.connection.status === "connected",
+    },
+    {
+      label: "CodexCLI runtime",
+      status: runtime.connection.userAgent ?? "等待 app-server 握手",
+      ok: Boolean(runtime.connection.userAgent),
+    },
+    {
+      label: "Provider presets",
+      status: providers.length > 0 ? `${providers.length} 个厂商配置` : runtime.errors["hcodeProvider/defaults/list"] ?? "等待服务端返回",
+      ok: providers.length > 0,
+    },
+    {
+      label: "MCP / Skills / Plugins",
+      status: runtime.mcpServers || runtime.skills || runtime.plugins ? "读取真实配置" : "等待 app-server 返回",
+      ok: Boolean(runtime.mcpServers || runtime.skills || runtime.plugins),
+    },
+    {
+      label: "成本与 token 统计",
+      status: runtime.selectedThread ? "真实 thread usage" : "进入工作区后由 app-server 返回",
+      ok: Boolean(runtime.selectedThread),
+    },
+    {
+      label: "机器人接入",
+      status: runtime.botConfig?.exists ? `${runtime.botConfig.connectionCount} 个连接配置` : "可在设置中心配置",
+      ok: Boolean(runtime.botConfig?.exists),
+    },
+  ];
   const [configToml, setConfigToml] = useState(selectedProvider ? buildProviderToml(selectedProvider) : "");
   const [status, setStatus] = useState<string | null>(null);
 
@@ -107,6 +139,31 @@ export function ProviderOnboarding({
               </button>
             ))}
           </div>
+          {providers.length === 0 ? (
+            <p className="integration-note">
+              当前 app-server 没有返回 provider defaults；请检查 <code>hcodeProvider/defaults/list</code>。
+            </p>
+          ) : null}
+          <section className="settings-field-group startup-checks">
+            <header className="settings-card-header">
+              <div>
+                <h2>启动前检查</h2>
+                <p>这些状态只读取真实 app-server runtime，不用静态演示数据填充。</p>
+              </div>
+              <button type="button" onClick={runtime.refresh}>重新检查</button>
+            </header>
+            <div className="settings-data-list">
+              {startupChecks.map((check) => (
+                <article className="settings-data-row" key={check.label}>
+                  <div>
+                    <strong>{check.label}</strong>
+                    <p>{check.status}</p>
+                  </div>
+                  <span>{check.ok ? "可用" : "待接入"}</span>
+                </article>
+              ))}
+            </div>
+          </section>
           <section className="settings-field-group provider-config-editor">
             <header className="settings-card-header">
               <div>

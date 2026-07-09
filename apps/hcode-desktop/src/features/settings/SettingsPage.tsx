@@ -9,6 +9,7 @@ import { PluginsSettings } from "./pages/PluginsSettings";
 import { SecretsSettings } from "./pages/SecretsSettings";
 import { SettingsFieldGroup } from "./pages/SettingsFieldGroup";
 import { SkillsSettings } from "./pages/SkillsSettings";
+import { selectCacheHitPercent } from "../threads/threadSelectors";
 
 export function SettingsPage({
   page,
@@ -50,7 +51,15 @@ export function SettingsPage({
             "当前版本": "0.0.0",
             "本地 clone 路径": runtime.connection.codexHome ?? "未连接",
             "本地环境": runtime.connection.platformOs ?? "未连接",
-            "模型与供应商": providerLabel,
+            "模型与 Provider": providerLabel,
+            "上下文窗口": runtime.selectedThread ? `${runtime.selectedThread.usage.contextWindow} tokens` : "等待真实线程",
+            "输入 token": runtime.selectedThread ? String(runtime.selectedThread.usage.promptTokens) : "等待真实线程",
+            "输出 token": runtime.selectedThread ? String(runtime.selectedThread.usage.completionTokens) : "等待真实线程",
+            "缓存命中率": runtime.selectedThread ? `${selectCacheHitPercent(runtime.selectedThread)}%` : "等待真实线程",
+            "费用估算": runtime.selectedThread ? `$${runtime.selectedThread.usage.totalCostUsd.toFixed(3)}` : "等待真实线程",
+            "费用明细": runtime.selectedThread ? "来自 app-server usage" : "等待 usage 事件",
+            "工具调用统计": String(runtime.pendingApprovals.length),
+            "统计来源": runtime.selectedThread ? "真实 thread usage" : runtime.connection.status,
             "生效来源": layerNames,
             "索引路径": "knowledge/openharmony-docs-index.json",
             "系统环境": runtime.connection.status,

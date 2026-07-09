@@ -457,8 +457,7 @@ impl MessageProcessor {
             state_db.clone(),
         );
         let git_processor = GitRequestProcessor::new();
-        let hcode_bot_processor =
-            HcodeBotRequestProcessor::new(config.codex_home.to_path_buf());
+        let hcode_bot_processor = HcodeBotRequestProcessor::new(config.codex_home.to_path_buf());
         let hcode_docs_processor = HcodeDocsRequestProcessor::new();
         let hcode_provider_processor =
             HcodeProviderRequestProcessor::new(config.codex_home.to_path_buf());

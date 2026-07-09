@@ -3,6 +3,10 @@ import type { AgentMessageDeltaNotification } from "../generated/app-server/v2/A
 import type { CommandExecutionOutputDeltaNotification } from "../generated/app-server/v2/CommandExecutionOutputDeltaNotification";
 import type { CommandExecutionRequestApprovalParams } from "../generated/app-server/v2/CommandExecutionRequestApprovalParams";
 import type { FileChangeRequestApprovalParams } from "../generated/app-server/v2/FileChangeRequestApprovalParams";
+import type { HcodeDiagnosticsSummarizeParams } from "../generated/app-server/v2/HcodeDiagnosticsSummarizeParams";
+import type { HcodeDocsSearchParams } from "../generated/app-server/v2/HcodeDocsSearchParams";
+import type { HcodeMigrationPlanParams } from "../generated/app-server/v2/HcodeMigrationPlanParams";
+import type { HcodeProjectAnalyzeParams } from "../generated/app-server/v2/HcodeProjectAnalyzeParams";
 import type { ItemCompletedNotification } from "../generated/app-server/v2/ItemCompletedNotification";
 import type { ItemStartedNotification } from "../generated/app-server/v2/ItemStartedNotification";
 import type { PermissionsRequestApprovalParams } from "../generated/app-server/v2/PermissionsRequestApprovalParams";
@@ -198,6 +202,42 @@ export function useAppServerRuntime(cwd = "D:/Hcode"): AppServerRuntimeControlle
 
     return response;
   }, [cwd]);
+
+  const analyzeProject = useCallback(async (params: HcodeProjectAnalyzeParams) => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法分析项目");
+    }
+
+    return client.hcodeProjectAnalyze(params);
+  }, []);
+
+  const planMigration = useCallback(async (params: HcodeMigrationPlanParams) => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法生成迁移规划");
+    }
+
+    return client.hcodeMigrationPlan(params);
+  }, []);
+
+  const searchDocs = useCallback(async (params: HcodeDocsSearchParams) => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法搜索 OpenHarmony docs");
+    }
+
+    return client.hcodeDocsSearch(params);
+  }, []);
+
+  const summarizeDiagnostics = useCallback(async (params: HcodeDiagnosticsSummarizeParams) => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法汇总诊断");
+    }
+
+    return client.hcodeDiagnosticsSummarize(params);
+  }, []);
 
   const startThread = useCallback(async () => {
     const client = clientRef.current;
@@ -646,5 +686,18 @@ export function useAppServerRuntime(cwd = "D:/Hcode"): AppServerRuntimeControlle
     };
   }, [cwd, reloadKey]);
 
-  return { ...state, answerApproval, refresh, saveBotConfig, saveProviderConfig, selectThread, sendMessage, startThread };
+  return {
+    ...state,
+    analyzeProject,
+    answerApproval,
+    planMigration,
+    refresh,
+    saveBotConfig,
+    saveProviderConfig,
+    searchDocs,
+    selectThread,
+    sendMessage,
+    startThread,
+    summarizeDiagnostics,
+  };
 }

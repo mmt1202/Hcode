@@ -7,8 +7,16 @@ import type { InitializeParams } from "../generated/app-server/InitializeParams"
 import type { InitializeResponse } from "../generated/app-server/InitializeResponse";
 import type { ConfigReadParams } from "../generated/app-server/v2/ConfigReadParams";
 import type { ConfigReadResponse } from "../generated/app-server/v2/ConfigReadResponse";
+import type { HcodeDiagnosticsSummarizeParams } from "../generated/app-server/v2/HcodeDiagnosticsSummarizeParams";
+import type { HcodeDiagnosticsSummarizeResponse } from "../generated/app-server/v2/HcodeDiagnosticsSummarizeResponse";
 import type { HcodeDocsIndexSummaryParams } from "../generated/app-server/v2/HcodeDocsIndexSummaryParams";
 import type { HcodeDocsIndexSummaryResponse } from "../generated/app-server/v2/HcodeDocsIndexSummaryResponse";
+import type { HcodeDocsSearchParams } from "../generated/app-server/v2/HcodeDocsSearchParams";
+import type { HcodeDocsSearchResponse } from "../generated/app-server/v2/HcodeDocsSearchResponse";
+import type { HcodeMigrationPlanParams } from "../generated/app-server/v2/HcodeMigrationPlanParams";
+import type { HcodeMigrationPlanResponse } from "../generated/app-server/v2/HcodeMigrationPlanResponse";
+import type { HcodeProjectAnalyzeParams } from "../generated/app-server/v2/HcodeProjectAnalyzeParams";
+import type { HcodeProjectAnalyzeResponse } from "../generated/app-server/v2/HcodeProjectAnalyzeResponse";
 import type { HcodeBotConfigReadParams } from "../generated/app-server/v2/HcodeBotConfigReadParams";
 import type { HcodeBotConfigReadResponse } from "../generated/app-server/v2/HcodeBotConfigReadResponse";
 import type { HcodeBotConfigWriteParams } from "../generated/app-server/v2/HcodeBotConfigWriteParams";
@@ -51,6 +59,18 @@ export function createRuntimeClient(transport: JsonRpcTransport) {
     },
     hcodeDocsIndexSummary(params: HcodeDocsIndexSummaryParams) {
       return rpc.request<HcodeDocsIndexSummaryParams, HcodeDocsIndexSummaryResponse>(appServerMethods.hcodeDocsIndexSummary, params);
+    },
+    hcodeDocsSearch(params: HcodeDocsSearchParams) {
+      return rpc.request<HcodeDocsSearchParams, HcodeDocsSearchResponse>(appServerMethods.hcodeDocsSearch, params);
+    },
+    hcodeProjectAnalyze(params: HcodeProjectAnalyzeParams) {
+      return rpc.request<HcodeProjectAnalyzeParams, HcodeProjectAnalyzeResponse>(appServerMethods.hcodeProjectAnalyze, params);
+    },
+    hcodeDiagnosticsSummarize(params: HcodeDiagnosticsSummarizeParams) {
+      return rpc.request<HcodeDiagnosticsSummarizeParams, HcodeDiagnosticsSummarizeResponse>(appServerMethods.hcodeDiagnosticsSummarize, params);
+    },
+    hcodeMigrationPlan(params: HcodeMigrationPlanParams) {
+      return rpc.request<HcodeMigrationPlanParams, HcodeMigrationPlanResponse>(appServerMethods.hcodeMigrationPlan, params);
     },
     hcodeProviderConfigRead(params: HcodeProviderConfigReadParams) {
       return rpc.request<HcodeProviderConfigReadParams, HcodeProviderConfigReadResponse>(appServerMethods.hcodeProviderConfigRead, params);

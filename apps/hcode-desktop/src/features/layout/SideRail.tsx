@@ -1,32 +1,110 @@
 import {
   Archive,
+  BookOpen,
   Bot,
+  Bug,
   FolderKanban,
+  GitPullRequestArrow,
+  ListChecks,
   MessageSquare,
+  MonitorPlay,
   Plus,
   Puzzle,
   Search,
   Settings,
+  Sigma,
+  Store,
 } from "lucide-react";
 
-const navItems = [
-  { label: "新对话", icon: Plus },
-  { label: "搜索", icon: Search },
-  { label: "已安排", icon: Archive },
-  { label: "插件", icon: Puzzle },
-  { label: "项目", icon: FolderKanban },
-  { label: "对话", icon: MessageSquare },
-  { label: "Bot", icon: Bot },
+export type WorkspaceView =
+  | "transcript"
+  | "search"
+  | "approvals"
+  | "usage"
+  | "scheduled"
+  | "extensions"
+  | "projects"
+  | "analysis"
+  | "diagnostics"
+  | "docs"
+  | "migration"
+  | "appgallery"
+  | "webviewVideo"
+  | "bots";
+
+const navGroups: Array<{
+  id: string;
+  label: string;
+  items: Array<{ label: string; icon: typeof Plus; startsThread?: boolean; view?: WorkspaceView }>;
+}> = [
+  {
+    id: "primary",
+    label: "工作台",
+    items: [
+      { label: "新对话", icon: Plus, startsThread: true, view: "transcript" },
+      { label: "对话", icon: MessageSquare, view: "transcript" },
+      { label: "搜索", icon: Search, view: "search" },
+      { label: "审批", icon: GitPullRequestArrow, view: "approvals" },
+      { label: "已安排", icon: Archive, view: "scheduled" },
+      { label: "插件", icon: Puzzle, view: "extensions" },
+    ],
+  },
+  {
+    id: "hcode",
+    label: "HCode",
+    items: [
+      { label: "项目", icon: FolderKanban, view: "projects" },
+      { label: "分析", icon: ListChecks, view: "analysis" },
+      { label: "诊断", icon: Bug, view: "diagnostics" },
+      { label: "文档", icon: BookOpen, view: "docs" },
+      { label: "迁移", icon: GitPullRequestArrow, view: "migration" },
+      { label: "上架", icon: Store, view: "appgallery" },
+      { label: "视频", icon: MonitorPlay, view: "webviewVideo" },
+    ],
+  },
+  {
+    id: "ops",
+    label: "运行",
+    items: [
+      { label: "统计", icon: Sigma, view: "usage" },
+      { label: "Bot", icon: Bot, view: "bots" },
+    ],
+  },
 ];
 
-export function SideRail({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function SideRail({
+  activeView,
+  onStartThread,
+  onOpenSettings,
+  onSelectView,
+}: {
+  activeView: WorkspaceView;
+  onStartThread: () => void;
+  onOpenSettings: () => void;
+  onSelectView: (view: WorkspaceView) => void;
+}) {
   return (
     <nav className="side-rail" aria-label="HCode 导航">
       <div className="side-rail-mark">HC</div>
-      {navItems.map(({ label, icon: Icon }) => (
-        <button key={label} type="button" title={label} aria-label={label}>
-          <Icon size={18} />
-        </button>
+      {navGroups.map((group) => (
+        <div className="side-rail-group" key={group.id}>
+          <span>{group.label}</span>
+          {group.items.map(({ label, icon: Icon, startsThread, view }) => (
+            <button
+              key={label}
+              type="button"
+              title={label}
+              aria-label={label}
+              aria-pressed={view ? activeView === view : undefined}
+              onClick={startsThread ? () => {
+                onSelectView("transcript");
+                onStartThread();
+              } : view ? () => onSelectView(view) : undefined}
+            >
+              <Icon size={18} />
+            </button>
+          ))}
+        </div>
       ))}
       <button
         className="side-rail-bottom"

@@ -25,6 +25,40 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     answerApproval() {
       return undefined;
     },
+    async analyzeProject() {
+      return {
+        apiFileCount: 0,
+        componentCount: 0,
+        isHarmonyProject: false,
+        moduleCount: 0,
+        pageCount: 0,
+        projectRoot: "D:/Hcode",
+        recommendations: [],
+        resourceDirCount: 0,
+        risks: [],
+        routeFileCount: 0,
+        stateFileCount: 0,
+        summary: "",
+        projectType: "unknown",
+      };
+    },
+    async planMigration() {
+      return {
+        apiMappingCount: 0,
+        componentMappingCount: 0,
+        pageMappingCount: 0,
+        resourceMappingCount: 0,
+        riskLevel: "unknown",
+        risks: [],
+        routeMappingCount: 0,
+        sourceRoot: "D:/Hcode",
+        sourceStack: "unknown",
+        stateMappingCount: 0,
+        summary: "",
+        targetProject: "harmony",
+        taskCount: 0,
+      };
+    },
     refresh() {
       return undefined;
     },
@@ -33,6 +67,9 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     },
     async saveProviderConfig() {
       return { issues: [], providerCount: 1, valid: true };
+    },
+    async searchDocs() {
+      return { query: "", results: [] };
     },
     async selectThread() {
       return undefined;
@@ -45,6 +82,9 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     skills: null,
     async startThread() {
       return undefined;
+    },
+    async summarizeDiagnostics() {
+      return { diagnostics: [], summary: "" };
     },
     threadList: {
       backwardsCursor: null,

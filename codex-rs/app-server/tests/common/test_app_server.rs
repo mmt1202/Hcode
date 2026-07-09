@@ -848,7 +848,6 @@ impl TestAppServer {
         self.send_request("hcodeSecrets/write", params).await
     }
 
-
     /// Send a `hcodeDocs/index/summary` JSON-RPC request.
     pub async fn send_hcode_docs_index_summary_request(
         &mut self,

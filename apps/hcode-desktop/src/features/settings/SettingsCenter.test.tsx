@@ -15,16 +15,16 @@ describe("SettingsCenter", () => {
       "外观",
       "配置",
       "个性化",
-      "宠物",
       "键盘快捷键",
       "MCP 服务器",
       "浏览器",
       "电脑操控",
       "插件",
-      "Bot 连接",
-      "模型与供应商",
+      "机器人接入",
+      "模型与 Provider",
       "密钥与安全",
       "权限与审批",
+      "上下文与成本",
       "Git",
       "环境",
       "工作树",
@@ -55,6 +55,6 @@ describe("SettingsCenter", () => {
 
     expect(screen.getByRole("navigation", { name: "设置分类" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "设置内容" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "模型与供应商" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "模型与 Provider" })).toBeInTheDocument();
   });
 });

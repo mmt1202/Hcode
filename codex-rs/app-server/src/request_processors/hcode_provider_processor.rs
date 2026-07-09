@@ -5,6 +5,8 @@ use crate::error_code::internal_error;
 use crate::error_code::invalid_request;
 use codex_app_server_protocol::ClientResponsePayload;
 use codex_app_server_protocol::HcodeModelCapability as ApiModelCapability;
+use codex_app_server_protocol::HcodeProviderAccessMethod as ApiProviderAccessMethod;
+use codex_app_server_protocol::HcodeProviderCategory as ApiProviderCategory;
 use codex_app_server_protocol::HcodeProviderConfigReadParams;
 use codex_app_server_protocol::HcodeProviderConfigReadResponse;
 use codex_app_server_protocol::HcodeProviderConfigValidateParams;
@@ -14,6 +16,7 @@ use codex_app_server_protocol::HcodeProviderConfigWriteResponse;
 use codex_app_server_protocol::HcodeProviderDefaultsListParams;
 use codex_app_server_protocol::HcodeProviderDefaultsListResponse;
 use codex_app_server_protocol::HcodeProviderKind as ApiProviderKind;
+use codex_app_server_protocol::HcodeProviderModelProfile as ApiProviderModelProfile;
 use codex_app_server_protocol::HcodeProviderProfile as ApiProviderProfile;
 use codex_app_server_protocol::HcodeProviderRecommendParams;
 use codex_app_server_protocol::HcodeProviderRecommendResponse;
@@ -22,6 +25,8 @@ use codex_app_server_protocol::HcodeProviderTask as ApiProviderTask;
 use codex_app_server_protocol::HcodeProviderValidationIssue as ApiProviderValidationIssue;
 use codex_app_server_protocol::JSONRPCErrorError;
 use codex_hcode_provider::HcodeModelCapability;
+use codex_hcode_provider::HcodeProviderAccessMethod;
+use codex_hcode_provider::HcodeProviderCategory;
 use codex_hcode_provider::HcodeProviderConfig;
 use codex_hcode_provider::HcodeProviderKind;
 use codex_hcode_provider::HcodeProviderProfile;
@@ -272,17 +277,43 @@ fn api_profile_from_hcode(profile: HcodeProviderProfile) -> ApiProviderProfile {
         id: profile.id,
         name: profile.name,
         kind: api_kind_from_hcode(profile.kind),
+        category: profile.category.map(api_category_from_hcode),
+        access_method: profile.access_method.map(api_access_method_from_hcode),
         base_url: profile.base_url,
         env_key: profile.env_key,
         secret_ref: profile.secret_ref,
         default_model: profile.default_model,
+        default_context_window: profile.default_context_window,
+        context_quota: profile.context_quota,
+        user_agent: profile.user_agent,
         priority: profile.priority,
+        models: profile
+            .models
+            .into_iter()
+            .map(api_model_profile_from_hcode)
+            .collect(),
         capabilities: profile
             .capabilities
             .into_iter()
             .map(api_capability_from_hcode)
             .collect(),
         usage_notes: profile.usage_notes,
+    }
+}
+
+fn api_model_profile_from_hcode(
+    model: codex_hcode_provider::HcodeProviderModelProfile,
+) -> ApiProviderModelProfile {
+    ApiProviderModelProfile {
+        id: model.id,
+        name: model.name,
+        context_window: model.context_window,
+        context_quota: model.context_quota,
+        capabilities: model
+            .capabilities
+            .into_iter()
+            .map(api_capability_from_hcode)
+            .collect(),
     }
 }
 
@@ -314,8 +345,44 @@ fn api_kind_from_hcode(kind: HcodeProviderKind) -> ApiProviderKind {
         HcodeProviderKind::OpenAiCompatible => ApiProviderKind::OpenAiCompatible,
         HcodeProviderKind::DeepSeek => ApiProviderKind::DeepSeek,
         HcodeProviderKind::Qwen => ApiProviderKind::Qwen,
+        HcodeProviderKind::ZhipuGlm => ApiProviderKind::ZhipuGlm,
+        HcodeProviderKind::MoonshotKimi => ApiProviderKind::MoonshotKimi,
+        HcodeProviderKind::StepFun => ApiProviderKind::StepFun,
+        HcodeProviderKind::MiniMax => ApiProviderKind::MiniMax,
+        HcodeProviderKind::VolcengineArk => ApiProviderKind::VolcengineArk,
+        HcodeProviderKind::BaiduQianfan => ApiProviderKind::BaiduQianfan,
+        HcodeProviderKind::XiaomiMimo => ApiProviderKind::XiaomiMimo,
+        HcodeProviderKind::ModelScope => ApiProviderKind::ModelScope,
+        HcodeProviderKind::AggregatorRelay => ApiProviderKind::AggregatorRelay,
+        HcodeProviderKind::AzureOpenAi => ApiProviderKind::AzureOpenAi,
         HcodeProviderKind::Local => ApiProviderKind::Local,
         HcodeProviderKind::EnterpriseGateway => ApiProviderKind::EnterpriseGateway,
+    }
+}
+
+fn api_category_from_hcode(category: HcodeProviderCategory) -> ApiProviderCategory {
+    match category {
+        HcodeProviderCategory::Official => ApiProviderCategory::Official,
+        HcodeProviderCategory::ChinaOfficial => ApiProviderCategory::ChinaOfficial,
+        HcodeProviderCategory::AggregatorRelay => ApiProviderCategory::AggregatorRelay,
+        HcodeProviderCategory::ThirdParty => ApiProviderCategory::ThirdParty,
+        HcodeProviderCategory::Local => ApiProviderCategory::Local,
+        HcodeProviderCategory::Enterprise => ApiProviderCategory::Enterprise,
+    }
+}
+
+fn api_access_method_from_hcode(
+    access_method: HcodeProviderAccessMethod,
+) -> ApiProviderAccessMethod {
+    match access_method {
+        HcodeProviderAccessMethod::OfficialApi => ApiProviderAccessMethod::OfficialApi,
+        HcodeProviderAccessMethod::OpenAiCompatible => ApiProviderAccessMethod::OpenAiCompatible,
+        HcodeProviderAccessMethod::RelayGateway => ApiProviderAccessMethod::RelayGateway,
+        HcodeProviderAccessMethod::AzureOpenAi => ApiProviderAccessMethod::AzureOpenAi,
+        HcodeProviderAccessMethod::LocalOpenAiCompatible => {
+            ApiProviderAccessMethod::LocalOpenAiCompatible
+        }
+        HcodeProviderAccessMethod::EnterpriseGateway => ApiProviderAccessMethod::EnterpriseGateway,
     }
 }
 

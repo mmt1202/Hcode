@@ -844,7 +844,8 @@ pub fn generate_migration_skeletons(report: &MigrationReport) -> Vec<SkeletonFil
             .page_mapping
             .iter()
             .filter_map(|m| {
-                m.target.file_stem()
+                m.target
+                    .file_stem()
                     .and_then(|s| s.to_str())
                     .map(|stem| format!("    \"pages/{stem}\""))
             })
@@ -852,10 +853,7 @@ pub fn generate_migration_skeletons(report: &MigrationReport) -> Vec<SkeletonFil
         let target = report
             .target_project
             .join("entry/src/main/resources/base/profile/main_pages.json");
-        let content = format!(
-            "{{\n  \"src\": [\n{}\n  ]\n}}\n",
-            route_paths.join(",\n")
-        );
+        let content = format!("{{\n  \"src\": [\n{}\n  ]\n}}\n", route_paths.join(",\n"));
         files.push(SkeletonFile {
             target_path: target,
             content,

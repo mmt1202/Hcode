@@ -68,7 +68,7 @@ async function loadRenderer(window: BrowserWindow) {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    backgroundColor: "#0f1012",
+    backgroundColor: "#f8fafc",
     height: 900,
     minHeight: 680,
     minWidth: 1040,

@@ -253,6 +253,39 @@ async fn list_hcode_provider_defaults_is_paginated_and_omits_inline_secret_field
 }
 
 #[tokio::test]
+async fn list_hcode_provider_defaults_exposes_relay_models_and_context_metadata() -> Result<()> {
+    let codex_home = TempDir::new()?;
+    let mut mcp = TestAppServer::new(codex_home.path()).await?;
+    timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
+
+    let request_id = mcp
+        .send_hcode_provider_defaults_list_request(HcodeProviderDefaultsListParams {
+            cursor: None,
+            limit: Some(100),
+        })
+        .await?;
+    let response: JSONRPCResponse = timeout(
+        DEFAULT_TIMEOUT,
+        mcp.read_stream_until_response_message(RequestId::Integer(request_id)),
+    )
+    .await??;
+    let received: HcodeProviderDefaultsListResponse = to_response(response)?;
+    let relay = received
+        .data
+        .iter()
+        .find(|provider| provider.id == "custom-relay")
+        .expect("custom relay template should be exposed");
+
+    assert_eq!(relay.category, Some(codex_app_server_protocol::HcodeProviderCategory::AggregatorRelay));
+    assert_eq!(relay.access_method, Some(codex_app_server_protocol::HcodeProviderAccessMethod::RelayGateway));
+    assert_eq!(relay.default_context_window, Some(1_000_000));
+    assert_eq!(relay.context_quota, Some(1_000_000));
+    assert_eq!(relay.models.len(), 2);
+    assert_eq!(relay.models[0].context_window, Some(1_000_000));
+    Ok(())
+}
+
+#[tokio::test]
 async fn validate_hcode_provider_config_rejects_inline_secret_without_echoing_value() -> Result<()>
 {
     let codex_home = TempDir::new()?;

@@ -61,11 +61,7 @@ fn validate_bot_config_toml(config_toml: &str) -> BotConfigValidation {
             BotConfigValidation {
                 connection_count: report.connection_count,
                 valid: report.is_valid(),
-                issues: report
-                    .issues
-                    .into_iter()
-                    .map(api_issue_from_bot)
-                    .collect(),
+                issues: report.issues.into_iter().map(api_issue_from_bot).collect(),
             }
         }
         Err(err) => BotConfigValidation {

@@ -2,6 +2,7 @@ use codex_model_provider_info::ModelProviderInfo;
 use codex_model_provider_info::WireApi;
 use serde::Deserialize;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::collections::HashSet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -10,7 +11,39 @@ pub enum HcodeProviderKind {
     OpenAiCompatible,
     DeepSeek,
     Qwen,
+    ZhipuGlm,
+    MoonshotKimi,
+    StepFun,
+    MiniMax,
+    VolcengineArk,
+    BaiduQianfan,
+    XiaomiMimo,
+    ModelScope,
+    AggregatorRelay,
+    AzureOpenAi,
     Local,
+    EnterpriseGateway,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HcodeProviderCategory {
+    Official,
+    ChinaOfficial,
+    AggregatorRelay,
+    ThirdParty,
+    Local,
+    Enterprise,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HcodeProviderAccessMethod {
+    OfficialApi,
+    OpenAiCompatible,
+    RelayGateway,
+    AzureOpenAi,
+    LocalOpenAiCompatible,
     EnterpriseGateway,
 }
 
@@ -62,16 +95,41 @@ pub struct HcodeProviderConfig {
     pub task_strategy: HcodeTaskStrategyConfig,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HcodeProviderModelProfile {
+    pub id: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub context_window: Option<u32>,
+    #[serde(default)]
+    pub context_quota: Option<u32>,
+    #[serde(default)]
+    pub capabilities: Vec<HcodeModelCapability>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HcodeProviderProfile {
     pub id: String,
     pub name: String,
     pub kind: HcodeProviderKind,
+    #[serde(default)]
+    pub category: Option<HcodeProviderCategory>,
+    #[serde(default)]
+    pub access_method: Option<HcodeProviderAccessMethod>,
     pub base_url: Option<String>,
     pub env_key: Option<String>,
     pub secret_ref: Option<String>,
     pub default_model: Option<String>,
+    #[serde(default)]
+    pub default_context_window: Option<u32>,
+    #[serde(default)]
+    pub context_quota: Option<u32>,
+    #[serde(default)]
+    pub user_agent: Option<String>,
     pub priority: Option<u32>,
+    #[serde(default)]
+    pub models: Vec<HcodeProviderModelProfile>,
     #[serde(default)]
     pub capabilities: Vec<HcodeModelCapability>,
     #[serde(default)]
@@ -131,6 +189,13 @@ impl HcodeProviderProfile {
             );
         }
 
+        let http_headers = self.user_agent.as_ref().and_then(|user_agent| {
+            let user_agent = user_agent.trim();
+            (!user_agent.is_empty()).then(|| {
+                HashMap::from([("User-Agent".to_owned(), user_agent.to_owned())])
+            })
+        });
+
         Ok(ModelProviderInfo {
             name: self.name.clone(),
             base_url: self.base_url.clone(),
@@ -141,7 +206,7 @@ impl HcodeProviderProfile {
             aws: None,
             wire_api: WireApi::Responses,
             query_params: None,
-            http_headers: None,
+            http_headers,
             env_http_headers: None,
             request_max_retries: None,
             stream_max_retries: None,
@@ -189,8 +254,40 @@ pub fn provider_kind_label(kind: HcodeProviderKind) -> &'static str {
         HcodeProviderKind::OpenAiCompatible => "OpenAI 兼容",
         HcodeProviderKind::DeepSeek => "DeepSeek",
         HcodeProviderKind::Qwen => "Qwen",
+        HcodeProviderKind::ZhipuGlm => "智谱 GLM",
+        HcodeProviderKind::MoonshotKimi => "Kimi",
+        HcodeProviderKind::StepFun => "阶跃星辰 StepFun",
+        HcodeProviderKind::MiniMax => "MiniMax",
+        HcodeProviderKind::VolcengineArk => "火山引擎 Ark",
+        HcodeProviderKind::BaiduQianfan => "百度千帆",
+        HcodeProviderKind::XiaomiMimo => "小米 MiMo",
+        HcodeProviderKind::ModelScope => "ModelScope",
+        HcodeProviderKind::AggregatorRelay => "中转聚合",
+        HcodeProviderKind::AzureOpenAi => "Azure OpenAI",
         HcodeProviderKind::Local => "本地模型",
         HcodeProviderKind::EnterpriseGateway => "企业网关",
+    }
+}
+
+pub fn provider_category_label(category: HcodeProviderCategory) -> &'static str {
+    match category {
+        HcodeProviderCategory::Official => "官方",
+        HcodeProviderCategory::ChinaOfficial => "国内官方",
+        HcodeProviderCategory::AggregatorRelay => "中转聚合",
+        HcodeProviderCategory::ThirdParty => "第三方",
+        HcodeProviderCategory::Local => "本地",
+        HcodeProviderCategory::Enterprise => "企业",
+    }
+}
+
+pub fn provider_access_method_label(access_method: HcodeProviderAccessMethod) -> &'static str {
+    match access_method {
+        HcodeProviderAccessMethod::OfficialApi => "官方 API",
+        HcodeProviderAccessMethod::OpenAiCompatible => "OpenAI 兼容",
+        HcodeProviderAccessMethod::RelayGateway => "中转网关",
+        HcodeProviderAccessMethod::AzureOpenAi => "Azure OpenAI",
+        HcodeProviderAccessMethod::LocalOpenAiCompatible => "本地 OpenAI 兼容",
+        HcodeProviderAccessMethod::EnterpriseGateway => "企业网关",
     }
 }
 
@@ -246,6 +343,27 @@ fn validate_provider_profile(provider: &HcodeProviderProfile) -> Vec<HcodeProvid
             "base_url 不能是空字符串",
         ));
     }
+
+    reject_empty_optional_string(&mut issues, provider_id.clone(), "default_model", &provider.default_model);
+    reject_empty_optional_string(&mut issues, provider_id.clone(), "user_agent", &provider.user_agent);
+
+    if provider.default_context_window.is_some_and(|value| value == 0) {
+        issues.push(issue(
+            provider_id.clone(),
+            "default_context_window",
+            "default_context_window 必须大于 0",
+        ));
+    }
+
+    if provider.context_quota.is_some_and(|value| value == 0) {
+        issues.push(issue(
+            provider_id.clone(),
+            "context_quota",
+            "context_quota 必须大于 0",
+        ));
+    }
+
+    validate_provider_models(&mut issues, provider_id.clone(), provider);
 
     if provider.kind != HcodeProviderKind::Local
         && provider
@@ -315,6 +433,62 @@ fn validate_provider_profile(provider: &HcodeProviderProfile) -> Vec<HcodeProvid
     );
 
     issues
+}
+
+fn validate_provider_models(
+    issues: &mut Vec<HcodeProviderValidationIssue>,
+    provider_id: Option<String>,
+    provider: &HcodeProviderProfile,
+) {
+    let mut seen_model_ids = HashSet::new();
+    for model in &provider.models {
+        if model.id.trim().is_empty() {
+            issues.push(issue(provider_id.clone(), "models.id", "模型 id 不能为空"));
+        } else if !seen_model_ids.insert(model.id.clone()) {
+            issues.push(issue(
+                provider_id.clone(),
+                "models.id",
+                "同一供应商下模型 id 不能重复",
+            ));
+        }
+        reject_empty_optional_string(issues, provider_id.clone(), "models.name", &model.name);
+        if model.context_window.is_some_and(|value| value == 0) {
+            issues.push(issue(
+                provider_id.clone(),
+                "models.context_window",
+                "模型 context_window 必须大于 0",
+            ));
+        }
+        if model.context_quota.is_some_and(|value| value == 0) {
+            issues.push(issue(
+                provider_id.clone(),
+                "models.context_quota",
+                "模型 context_quota 必须大于 0",
+            ));
+        }
+    }
+
+    if let Some(default_model) = &provider.default_model
+        && !provider.models.is_empty()
+        && !provider.models.iter().any(|model| model.id == *default_model)
+    {
+        issues.push(issue(
+            provider_id,
+            "default_model",
+            "default_model 必须存在于 models 列表中",
+        ));
+    }
+}
+
+fn reject_empty_optional_string(
+    issues: &mut Vec<HcodeProviderValidationIssue>,
+    provider_id: Option<String>,
+    field: &'static str,
+    value: &Option<String>,
+) {
+    if value.as_ref().is_some_and(|value| value.trim().is_empty()) {
+        issues.push(issue(provider_id, field, "该字段不能是空字符串"));
+    }
 }
 
 fn has_credential_reference(provider: &HcodeProviderProfile) -> bool {

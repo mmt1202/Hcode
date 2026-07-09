@@ -89,7 +89,7 @@ name = "DeepSeek"
 kind = "deepSeek"
 base_url = "{server_uri}/v1"
 env_key = "HCODE_DEEPSEEK_API_KEY"
-default_model = "deepseek-chat"
+default_model = "deepseek-v4-pro"
 capabilities = ["code", "reasoning"]
 "#
         ),
@@ -362,7 +362,7 @@ async fn thread_start_accepts_hcode_provider_profile_without_codex_auth() -> Res
 
     assert_eq!(response.model_provider, "hcode:deepseek");
     assert_eq!(response.thread.model_provider, "hcode:deepseek");
-    assert_eq!(response.model, "deepseek-chat");
+    assert_eq!(response.model, "deepseek-v4-pro");
     assert!(!codex_home.path().join("auth.json").exists());
     Ok(())
 }
@@ -434,7 +434,7 @@ async fn hcode_provider_threads_can_resume_and_fork_after_materialization() -> R
     let resumed: ThreadResumeResponse = to_response(resume_resp)?;
     assert_eq!(resumed.model_provider, "hcode:deepseek");
     assert_eq!(resumed.thread.model_provider, "hcode:deepseek");
-    assert_eq!(resumed.model, "deepseek-chat");
+    assert_eq!(resumed.model, "deepseek-v4-pro");
 
     let fork_id = mcp
         .send_thread_fork_request(codex_app_server_protocol::ThreadForkParams {
@@ -451,7 +451,7 @@ async fn hcode_provider_threads_can_resume_and_fork_after_materialization() -> R
     let forked: codex_app_server_protocol::ThreadForkResponse = to_response(fork_resp)?;
     assert_eq!(forked.model_provider, "hcode:deepseek");
     assert_eq!(forked.thread.model_provider, "hcode:deepseek");
-    assert_eq!(forked.model, "deepseek-chat");
+    assert_eq!(forked.model, "deepseek-v4-pro");
     assert!(!codex_home.path().join("auth.json").exists());
     Ok(())
 }

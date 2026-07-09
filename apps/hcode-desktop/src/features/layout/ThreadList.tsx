@@ -2,6 +2,23 @@ import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
+function sourceLabel(source: unknown) {
+  if (typeof source === "string") {
+    return source;
+  }
+
+  if (source && typeof source === "object") {
+    if ("custom" in source && typeof source.custom === "string") {
+      return source.custom;
+    }
+    if ("subAgent" in source) {
+      return "subAgent";
+    }
+  }
+
+  return "unknown";
+}
+
 function formatTime(seconds: number) {
   return new Intl.DateTimeFormat("zh-CN", {
     day: "2-digit",
@@ -22,7 +39,11 @@ export function ThreadList({ runtime }: { runtime: AppServerRuntimeController })
       const text = [
         thread.name,
         thread.preview,
+        thread.cwd,
         thread.modelProvider,
+        sourceLabel(thread.source),
+        thread.threadSource,
+        thread.gitInfo?.branch,
         thread.status.type,
       ].filter(Boolean).join(" ").toLowerCase();
       return text.includes(normalizedQuery);
@@ -54,18 +75,26 @@ export function ThreadList({ runtime }: { runtime: AppServerRuntimeController })
       </div>
       {threads.length === 0 ? <p>没有真实历史线程</p> : null}
       {threads.length > 0 && visibleThreads.length === 0 ? <p>没有匹配的真实线程</p> : null}
-      {visibleThreads.map((thread) => (
-        <button
-          key={thread.id}
-          type="button"
-          aria-pressed={runtime.selectedThreadId === thread.id}
-          onClick={() => void runtime.selectThread(thread.id)}
-        >
-          <strong>{(thread.name ?? thread.preview) || "未命名线程"}</strong>
-          <span>{thread.status.type} · {formatTime(thread.updatedAt)}</span>
-          <small>{thread.modelProvider}</small>
-        </button>
-      ))}
+      {visibleThreads.map((thread) => {
+        const selected = runtime.selectedThreadId === thread.id;
+        const source = sourceLabel(thread.source);
+        const threadSource = thread.threadSource ?? "hcode";
+        const branch = thread.gitInfo?.branch ?? "no-branch";
+        return (
+          <button
+            key={thread.id}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => void runtime.selectThread(thread.id)}
+          >
+            <strong>{(thread.name ?? thread.preview) || "未命名线程"}</strong>
+            <span>{thread.status.type} · {formatTime(thread.updatedAt)}</span>
+            <small>{thread.cwd}</small>
+            <p>{thread.modelProvider} · {source} · {threadSource}</p>
+            <small>{branch}{thread.parentThreadId ? ` · parent ${thread.parentThreadId.slice(0, 8)}` : ""}</small>
+          </button>
+        );
+      })}
     </aside>
   );
 }

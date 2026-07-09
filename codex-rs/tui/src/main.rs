@@ -30,7 +30,8 @@ fn format_exit_messages(exit_info: AppExitInfo, color_enabled: bool) -> Vec<Stri
         } else {
             resume_cmd
         };
-        lines.push(format!("To continue this session, run {command}"));
+        lines.push("Resume this session with:".to_string());
+        lines.push(command);
     } else if is_fatal && let Some(thread_id) = thread_id {
         lines.push(format!("Session ID: {thread_id}"));
     }

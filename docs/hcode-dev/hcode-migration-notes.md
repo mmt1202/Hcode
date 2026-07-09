@@ -2,9 +2,9 @@
 
 ## 当前定位
 
-`codex-rs/hcode-migration` 是 HCode 迁移复刻引擎的第一版 IR 和规划层。
+`codex-rs/hcode-migration` 是 HCode 迁移复刻引擎的 IR、规划和骨架生成层。
 
-当前目标不是直接把 Android / React Native / Flutter / 小程序 / Web/H5 自动转换成可运行的 HarmonyOS 工程，而是先把迁移信息结构化为：
+当前目标是把 Android / React Native / Flutter / 小程序 / Web/H5 迁移信息结构化，并生成需要通过文件审批链落地的 HarmonyOS 目标骨架：
 
 - 源项目技术栈识别。
 - 页面/组件/路由/API/状态/资源映射。
@@ -57,7 +57,7 @@
 
 1. 评估在 approval 边界内生成 HarmonyOS 页面/组件 skeleton。
 2. 用真实 Android/RN/Flutter/小程序样本扩展迁移风险规则。
-3. 将迁移报告接入 app-server/Desktop 的最小 API 面。
+3. 将迁移报告接入 app-server/Desktop 的正式 API 与桌面工作流，包括规划、骨架生成、文件审批、结果回读和诊断展示。
 
 ## 验证状态
 

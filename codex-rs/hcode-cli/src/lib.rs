@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsStr;
 use std::ffi::OsString;
@@ -28,20 +29,15 @@ use codex_hcode_harmony::ProjectAnalyzer;
 use codex_hcode_harmony::ProjectDetector;
 use codex_hcode_migration::MigrationAnalyzer;
 use codex_hcode_migration::SourceProjectDetector;
-use codex_hcode_provider::HcodeModelCapability;
 use codex_hcode_provider::HcodeProviderAccessMethod;
-use codex_hcode_provider::HcodeProviderCategory;
 use codex_hcode_provider::HcodeProviderConfig;
 use codex_hcode_provider::HcodeProviderModelProfile;
 use codex_hcode_provider::HcodeProviderProfile;
 use codex_hcode_provider::HcodeProviderRecommender;
 use codex_hcode_provider::HcodeProviderTask;
-use codex_hcode_provider::HcodeTaskStrategyConfig;
 use codex_hcode_provider::built_in_provider_catalog;
 use codex_hcode_provider::built_in_provider_templates;
-use codex_hcode_provider::capability_label;
 use codex_hcode_provider::parse_provider_config_toml;
-use codex_hcode_provider::provider_access_method_label;
 use codex_hcode_provider::provider_category_label;
 use codex_hcode_provider::provider_kind_label;
 use codex_hcode_provider::validate_provider_config;
@@ -52,6 +48,14 @@ use codex_hcode_tools::ToolCommandResult;
 use codex_hcode_tools::ToolCommandStatus;
 use codex_keyring_store::DefaultKeyringStore;
 use codex_keyring_store::KeyringStore;
+use crossterm::event::Event;
+use crossterm::event::KeyCode;
+use crossterm::event::KeyEventKind;
+use crossterm::event::read;
+use crossterm::terminal::disable_raw_mode;
+use crossterm::terminal::enable_raw_mode;
+use serde::Deserialize;
+use serde::Serialize;
 
 const HARMONY_TOOL_COMMANDS: &[&str] = &[
     "hvigorw.bat",
@@ -75,11 +79,17 @@ const HCODE_UTILITY_SUBCOMMANDS: &[&str] = &[
     "skills",
 ];
 
+const HCODE_ROOT_OPTIONS: &[&str] = &["-h", "--help", "-V", "--version"];
+
 const HCODE_RUNTIME_CONFIG_FILE: &str = "config.toml";
 const HCODE_PROVIDER_CONFIG_DIR: &str = "hcode";
 const HCODE_PROVIDER_CONFIG_FILE: &str = "providers.toml";
 const HCODE_KEYRING_SERVICE: &str = "hcode-provider-api-key";
 const HCODE_PROVIDER_PREFIX: &str = "hcode:";
+const HCODE_RUNTIME_WIRE_API: &str = "chat_completions";
+const HCODE_RESUME_COMMAND_STYLE_ENV: &str = "HCODE_RESUME_COMMAND_STYLE";
+const HCODE_RESUME_COMMAND_STYLE_CARGO_RUN: &str = "cargo-run";
+const HCODE_MODEL_DISCOVERY_TIMEOUT_SECS: u64 = 10;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HcodeProviderSetupSelection {
@@ -99,6 +109,42 @@ pub struct HcodeProviderSetupSelection {
 pub struct PreparedHcodeClientHome {
     pub provider_id: String,
     pub env_key: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct HcodeRuntimeConfigToml {
+    model_provider: String,
+    model: String,
+    model_providers: BTreeMap<String, HcodeRuntimeProviderToml>,
+}
+
+#[derive(Debug, Serialize)]
+struct HcodeRuntimeProviderToml {
+    name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    base_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    env_key: Option<String>,
+    wire_api: String,
+    requires_openai_auth: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    http_headers: Option<BTreeMap<String, String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ModelDiscoveryResult {
+    models: Vec<String>,
+    endpoint: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct ModelListResponse {
+    data: Vec<ModelListItem>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ModelListItem {
+    id: String,
 }
 
 #[derive(Debug, Parser)]
@@ -277,6 +323,11 @@ enum MigrationSubcommand {
 
 #[derive(Debug, Subcommand)]
 enum ProvidersSubcommand {
+    /// Add a built-in or relay provider to the current HCode configuration.
+    Add(ProviderAddArgs),
+    /// Refresh configured model IDs from the provider /models endpoint.
+    #[command(name = "refresh-models")]
+    RefreshModels(ProviderRefreshModelsArgs),
     /// List built-in provider templates without reading any API keys.
     #[command(name = "list-defaults")]
     ListDefaults,
@@ -395,6 +446,48 @@ struct ProviderConfigFileArgs {
 }
 
 #[derive(Debug, Args)]
+struct ProviderAddArgs {
+    /// Provider id to add, for example deepseek, zhipu-glm, qwen, or custom-relay.
+    #[arg(long, value_name = "PROVIDER")]
+    provider: String,
+
+    /// Override the provider base URL. Built-in providers already include this.
+    #[arg(long = "base-url", value_name = "URL")]
+    base_url: Option<String>,
+
+    /// Override the provider display name.
+    #[arg(long, value_name = "NAME")]
+    name: Option<String>,
+
+    /// Provider model id. Repeat to configure multiple models; fetched models are used when omitted.
+    #[arg(long, value_name = "MODEL")]
+    model: Vec<String>,
+
+    /// Make this provider/model the active HCode default after adding it.
+    #[arg(long, default_value_t = false)]
+    activate: bool,
+
+    /// Override the default context window for provider models.
+    #[arg(long = "context-window", value_name = "TOKENS")]
+    context_window: Option<u32>,
+
+    /// Override the usable context quota for provider models.
+    #[arg(long = "context-quota", value_name = "TOKENS")]
+    context_quota: Option<u32>,
+
+    /// Optional static User-Agent header for provider requests.
+    #[arg(long = "user-agent", value_name = "VALUE")]
+    user_agent: Option<String>,
+}
+
+#[derive(Debug, Args)]
+struct ProviderRefreshModelsArgs {
+    /// Provider id to refresh from .hcode/hcode/providers.toml.
+    #[arg(long, value_name = "PROVIDER")]
+    provider: String,
+}
+
+#[derive(Debug, Args)]
 struct ProviderRecommendArgs {
     /// HCode task to recommend providers for.
     #[arg(long, value_enum)]
@@ -470,7 +563,9 @@ pub fn run(cli: HcodeCli) -> anyhow::Result<String> {
 pub fn is_hcode_utility_invocation(args: &[OsString]) -> bool {
     args.first()
         .and_then(|arg| arg.to_str())
-        .is_some_and(|arg| HCODE_UTILITY_SUBCOMMANDS.contains(&arg))
+        .is_some_and(|arg| {
+            HCODE_UTILITY_SUBCOMMANDS.contains(&arg) || HCODE_ROOT_OPTIONS.contains(&arg)
+        })
 }
 
 pub fn default_hcode_home(home_dir: &Path, hcode_home: Option<OsString>) -> PathBuf {
@@ -482,11 +577,43 @@ pub fn default_hcode_home(home_dir: &Path, hcode_home: Option<OsString>) -> Path
 pub fn run_hcode_client(args: &[OsString]) -> anyhow::Result<ExitStatus> {
     let hcode_home = resolve_hcode_home()?;
     let prepared = prepare_hcode_home(&hcode_home)?;
-    let mut command = codex_client_command(args)?;
-    command.env("CODEX_HOME", &hcode_home);
-    command.env("HCODE_HOME", &hcode_home);
-    inject_hcode_provider_env(&mut command, &hcode_home, prepared.env_key.as_deref())?;
+    let client_args = normalize_hcode_client_args(args);
+    let mut command = codex_client_command(&client_args)?;
+    configure_hcode_child_command(&mut command, &hcode_home);
+    inject_hcode_provider_env(&mut command, &hcode_home, prepared.provider_id.as_str())?;
     command.status().context("failed to launch HCode client")
+}
+
+fn configure_hcode_child_command(command: &mut Command, hcode_home: &Path) {
+    command.env("CODEX_HOME", hcode_home);
+    command.env("HCODE_HOME", hcode_home);
+    command.env("CODEX_PROJECT_CONFIG_DIR", ".hcode");
+}
+
+fn normalize_hcode_client_args(args: &[OsString]) -> Vec<OsString> {
+    let Some((first, rest)) = args.split_first() else {
+        return Vec::new();
+    };
+
+    if first == "--resume" {
+        let mut normalized = Vec::with_capacity(args.len());
+        normalized.push(OsString::from("resume"));
+        normalized.extend(rest.iter().cloned());
+        return normalized;
+    }
+
+    let Some(first) = first.to_str() else {
+        return args.to_vec();
+    };
+    let Some(target) = first.strip_prefix("--resume=") else {
+        return args.to_vec();
+    };
+
+    let mut normalized = Vec::with_capacity(args.len() + 1);
+    normalized.push(OsString::from("resume"));
+    normalized.push(OsString::from(target));
+    normalized.extend(rest.iter().cloned());
+    normalized
 }
 
 fn resolve_hcode_home() -> anyhow::Result<PathBuf> {
@@ -497,6 +624,8 @@ fn resolve_hcode_home() -> anyhow::Result<PathBuf> {
 pub fn prepare_hcode_home(hcode_home: &Path) -> anyhow::Result<PreparedHcodeClientHome> {
     fs::create_dir_all(hcode_home)
         .with_context(|| format!("failed to create HCODE_HOME {}", hcode_home.display()))?;
+
+    migrate_legacy_deepseek_models(hcode_home)?;
 
     if let Some(existing) = detect_prepared_hcode_home(hcode_home)? {
         return Ok(existing);
@@ -536,11 +665,21 @@ fn detect_prepared_hcode_home(
     })?;
     let provider_id = parse_runtime_model_provider(&runtime_config)
         .context("HCode runtime config is missing model_provider")?;
+    let model = parse_runtime_model(&runtime_config).unwrap_or_else(|| "hcode-coder-1m".to_owned());
     let profile = provider_config
         .providers
         .iter()
         .find(|profile| profile.id == provider_id)
         .with_context(|| format!("HCode provider `{provider_id}` not found in providers.toml"))?;
+    let normalized_runtime = render_hcode_runtime_config(&provider_config, &provider_id, &model)?;
+    if normalized_runtime != runtime_config {
+        fs::write(&runtime_config_path, normalized_runtime).with_context(|| {
+            format!(
+                "failed to write normalized HCode runtime config {}",
+                runtime_config_path.display()
+            )
+        })?;
+    }
 
     Ok(Some(PreparedHcodeClientHome {
         provider_id,
@@ -564,6 +703,112 @@ fn hcode_provider_account(profile_id: &str) -> String {
     format!("provider:{profile_id}")
 }
 
+fn hcode_provider_runtime_id(provider_id: &str) -> String {
+    format!("{HCODE_PROVIDER_PREFIX}{provider_id}")
+}
+
+fn migrate_legacy_deepseek_models(hcode_home: &Path) -> anyhow::Result<()> {
+    migrate_legacy_deepseek_runtime_config(&hcode_runtime_config_path(hcode_home))?;
+    migrate_legacy_deepseek_provider_config(&hcode_provider_config_path(hcode_home))?;
+    backfill_missing_provider_models(&hcode_provider_config_path(hcode_home))?;
+    Ok(())
+}
+
+fn migrate_legacy_deepseek_runtime_config(path: &Path) -> anyhow::Result<()> {
+    if !path.is_file() {
+        return Ok(());
+    }
+
+    let raw = fs::read_to_string(path)
+        .with_context(|| format!("failed to read HCode runtime config {}", path.display()))?;
+    let migrated = raw
+        .replace("\"deepseek-chat\"", "\"deepseek-v4-pro\"")
+        .replace(
+            "wire_api = \"responses\"",
+            "wire_api = \"chat_completions\"",
+        );
+    if migrated != raw {
+        fs::write(path, migrated).with_context(|| {
+            format!(
+                "failed to write migrated HCode runtime config {}",
+                path.display()
+            )
+        })?;
+    }
+    Ok(())
+}
+
+fn migrate_legacy_deepseek_provider_config(path: &Path) -> anyhow::Result<()> {
+    if !path.is_file() {
+        return Ok(());
+    }
+
+    let raw = fs::read_to_string(path)
+        .with_context(|| format!("failed to read HCode provider config {}", path.display()))?;
+    let migrated = raw
+        .replace("\"deepseek-chat\"", "\"deepseek-v4-pro\"")
+        .replace("\"deepseek-reasoner\"", "\"deepseek-v4-flash\"");
+    if migrated != raw {
+        fs::write(path, migrated).with_context(|| {
+            format!(
+                "failed to write migrated HCode provider config {}",
+                path.display()
+            )
+        })?;
+    }
+    Ok(())
+}
+
+fn backfill_missing_provider_models(path: &Path) -> anyhow::Result<()> {
+    if !path.is_file() {
+        return Ok(());
+    }
+
+    let raw = fs::read_to_string(path)
+        .with_context(|| format!("failed to read HCode provider config {}", path.display()))?;
+    let mut config = parse_provider_config_toml(&raw)
+        .with_context(|| format!("failed to parse HCode provider config {}", path.display()))?;
+
+    let templates = built_in_provider_templates();
+    let mut changed = false;
+    for provider in &mut config.providers {
+        let Some(template) = templates.iter().find(|template| template.id == provider.id) else {
+            continue;
+        };
+
+        for template_model in &template.models {
+            if provider
+                .models
+                .iter()
+                .any(|model| model.id == template_model.id)
+            {
+                continue;
+            }
+
+            provider.models.push(template_model.clone());
+            changed = true;
+        }
+
+        if provider.default_model.is_none() {
+            provider.default_model = template.default_model.clone();
+            changed = true;
+        }
+    }
+
+    if changed {
+        let updated = toml::to_string(&config)
+            .context("failed to serialize HCode provider config backfill")?;
+        fs::write(path, updated).with_context(|| {
+            format!(
+                "failed to write backfilled HCode provider config {}",
+                path.display()
+            )
+        })?;
+    }
+
+    Ok(())
+}
+
 fn parse_runtime_model_provider(raw: &str) -> Option<String> {
     raw.lines().find_map(|line| {
         let line = line.trim();
@@ -581,37 +826,45 @@ fn parse_runtime_model_provider(raw: &str) -> Option<String> {
 fn inject_hcode_provider_env(
     command: &mut Command,
     hcode_home: &Path,
-    env_key: Option<&str>,
+    active_provider_id: &str,
 ) -> anyhow::Result<()> {
     let store = DefaultKeyringStore;
-    inject_hcode_provider_env_with_store(command, hcode_home, env_key, &store)
+    inject_hcode_provider_env_with_store(command, hcode_home, active_provider_id, &store)
 }
 
 fn inject_hcode_provider_env_with_store(
     command: &mut Command,
     hcode_home: &Path,
-    env_key: Option<&str>,
+    active_provider_id: &str,
     store: &dyn KeyringStore,
 ) -> anyhow::Result<()> {
-    let Some(env_key) = env_key else {
-        return Ok(());
-    };
-    if env::var_os(env_key).is_some() {
-        return Ok(());
-    }
+    let provider_config = read_provider_config(&hcode_provider_config_path(hcode_home))?;
+    for profile in &provider_config.providers {
+        let Some(env_key) = profile.env_key.as_deref() else {
+            continue;
+        };
+        if env::var_os(env_key).is_some() || command.get_envs().any(|(key, _)| key == env_key) {
+            continue;
+        }
 
-    let prepared = detect_prepared_hcode_home(hcode_home)?
-        .context("HCode provider config was expected but not found")?;
-    let api_key = store
-        .load(HCODE_KEYRING_SERVICE, &hcode_provider_account(&prepared.provider_id))
-        .map_err(|err| anyhow::anyhow!("failed to load HCode provider API key: {err}"))?
-        .with_context(|| {
-            format!(
-                "HCode provider `{}` is configured but no API key was found. Re-run `hcode` in an interactive terminal to update the provider key.",
-                prepared.provider_id
-            )
-        })?;
-    command.env(env_key, api_key);
+        let api_key = store
+            .load(HCODE_KEYRING_SERVICE, &hcode_provider_account(&profile.id))
+            .map_err(|err| anyhow::anyhow!("failed to load HCode provider API key: {err}"))?;
+        match api_key {
+            Some(api_key) => {
+                command.env(env_key, api_key);
+            }
+            None if profile.id == active_provider_id => {
+                anyhow::bail!(
+                    "HCode provider `{}` is configured but no API key was found. Run `hcode providers refresh-models --provider {}` or `hcode providers add --provider {}` in an interactive terminal to update the provider key.",
+                    profile.id,
+                    profile.id,
+                    profile.id
+                );
+            }
+            None => {}
+        }
+    }
     Ok(())
 }
 
@@ -628,9 +881,9 @@ fn apply_hcode_provider_setup_with_store(
     selection: &HcodeProviderSetupSelection,
     store: &dyn KeyringStore,
 ) -> anyhow::Result<PreparedHcodeClientHome> {
-    let option = HCODE_PROVIDER_SETUP_OPTIONS
-        .iter()
-        .find(|option| option.id == selection.provider_id)
+    let template = built_in_provider_templates()
+        .into_iter()
+        .find(|template| template.id == selection.provider_id)
         .with_context(|| format!("unknown HCode provider option `{}`", selection.provider_id))?;
     let provider_dir = hcode_provider_dir(hcode_home);
     fs::create_dir_all(&provider_dir)
@@ -640,31 +893,44 @@ fn apply_hcode_provider_setup_with_store(
         store
             .save(
                 HCODE_KEYRING_SERVICE,
-                &hcode_provider_account(option.id),
+                &hcode_provider_account(&template.id),
                 api_key,
             )
             .map_err(|err| anyhow::anyhow!("failed to save HCode provider API key: {err}"))?;
     }
 
+    let models = setup_models(selection, &template);
+    let env_key = template.env_key.clone();
+    let provider_name = selection
+        .provider_name
+        .clone()
+        .unwrap_or_else(|| template.name.clone());
     let provider_profile = HcodeProviderProfile {
-        id: option.id.to_owned(),
-        name: option.name.to_owned(),
-        kind: option.kind,
+        id: template.id.clone(),
+        name: provider_name.clone(),
+        kind: template.kind,
+        category: template.category,
+        access_method: selection.access_method.or(template.access_method),
         base_url: Some(selection.base_url.clone()),
-        env_key: (!option.env_key.is_empty()).then(|| option.env_key.to_owned()),
+        env_key: env_key.clone(),
         secret_ref: None,
-        default_model: Some(selection.model.clone()),
+        default_model: Some(selection.default_model.clone()),
+        default_context_window: selection.context_window.or(template.default_context_window),
+        context_quota: selection.context_quota.or(template.context_quota),
+        user_agent: selection.user_agent.clone(),
         priority: Some(10),
-        capabilities: option.capabilities.to_vec(),
-        usage_notes: vec![format!("{} 启动向导生成", option.name)],
+        models,
+        capabilities: template.capabilities.clone(),
+        usage_notes: vec![format!(
+            "{} 启动向导生成；可在 .hcode/hcode/providers.toml 继续添加模型",
+            template.name
+        )],
         api_key: None,
         bearer_token: None,
         experimental_bearer_token: None,
     };
-    let provider_config = HcodeProviderConfig {
-        providers: vec![provider_profile],
-        task_strategy: HcodeTaskStrategyConfig::default(),
-    };
+    let mut provider_config = read_or_default_provider_config(hcode_home)?;
+    upsert_provider_profile(&mut provider_config.providers, provider_profile);
     let provider_config_toml =
         toml::to_string(&provider_config).context("failed to serialize HCode provider config")?;
     fs::write(hcode_provider_config_path(hcode_home), provider_config_toml).with_context(|| {
@@ -675,7 +941,7 @@ fn apply_hcode_provider_setup_with_store(
     })?;
 
     let runtime_config =
-        render_hcode_runtime_config(option.id, &selection.base_url, &selection.model, option);
+        render_hcode_runtime_config(&provider_config, &template.id, &selection.default_model)?;
     fs::write(hcode_runtime_config_path(hcode_home), runtime_config).with_context(|| {
         format!(
             "failed to write {}",
@@ -684,97 +950,528 @@ fn apply_hcode_provider_setup_with_store(
     })?;
 
     Ok(PreparedHcodeClientHome {
-        provider_id: option.id.to_owned(),
-        env_key: (!option.env_key.is_empty()).then(|| option.env_key.to_owned()),
+        provider_id: template.id,
+        env_key,
     })
 }
 
-fn render_hcode_runtime_config(
-    provider_id: &str,
-    base_url: &str,
-    model: &str,
-    option: &HcodeProviderSetupOption,
-) -> String {
-    let mut config = String::new();
-    config.push_str("model_provider = \"");
-    config.push_str(HCODE_PROVIDER_PREFIX);
-    config.push_str(provider_id);
-    config.push_str("\"\n");
-    config.push_str("model = \"");
-    config.push_str(model);
-    config.push_str("\"\n\n");
-    config.push_str("[model_providers.\"");
-    config.push_str(HCODE_PROVIDER_PREFIX);
-    config.push_str(provider_id);
-    config.push_str("\"]\n");
-    config.push_str("name = \"");
-    config.push_str(option.name);
-    config.push_str("\"\n");
-    config.push_str("base_url = \"");
-    config.push_str(base_url);
-    config.push_str("\"\n");
-    if !option.env_key.is_empty() {
-        config.push_str("env_key = \"");
-        config.push_str(option.env_key);
-        config.push_str("\"\n");
+fn read_or_default_provider_config(hcode_home: &Path) -> anyhow::Result<HcodeProviderConfig> {
+    let path = hcode_provider_config_path(hcode_home);
+    if !path.is_file() {
+        return Ok(HcodeProviderConfig::default());
     }
-    config.push_str("wire_api = \"responses\"\n");
-    config.push_str("requires_openai_auth = false\n");
-    config
+    read_provider_config(&path)
+}
+
+fn upsert_provider_profile(
+    providers: &mut Vec<HcodeProviderProfile>,
+    provider_profile: HcodeProviderProfile,
+) {
+    if let Some(existing) = providers
+        .iter_mut()
+        .find(|profile| profile.id == provider_profile.id)
+    {
+        *existing = provider_profile;
+    } else {
+        providers.push(provider_profile);
+    }
+}
+
+fn setup_models(
+    selection: &HcodeProviderSetupSelection,
+    template: &HcodeProviderProfile,
+) -> Vec<HcodeProviderModelProfile> {
+    let model_ids = merge_model_ids(
+        selection.models.clone(),
+        template.models.iter().map(|model| model.id.clone()),
+    );
+    model_ids
+        .iter()
+        .map(|model_id| {
+            let template_model = template.models.iter().find(|model| model.id == *model_id);
+            HcodeProviderModelProfile {
+                id: model_id.clone(),
+                name: template_model
+                    .and_then(|model| model.name.clone())
+                    .or_else(|| Some(model_id.clone())),
+                context_window: selection
+                    .context_window
+                    .or_else(|| template_model.and_then(|model| model.context_window))
+                    .or(template.default_context_window),
+                context_quota: selection
+                    .context_quota
+                    .or_else(|| template_model.and_then(|model| model.context_quota))
+                    .or(template.context_quota),
+                capabilities: template_model
+                    .map(|model| model.capabilities.clone())
+                    .unwrap_or_default(),
+            }
+        })
+        .collect()
+}
+
+fn provider_models_from_ids(
+    template: &HcodeProviderProfile,
+    model_ids: &[String],
+    context_window: Option<u32>,
+    context_quota: Option<u32>,
+) -> Vec<HcodeProviderModelProfile> {
+    model_ids
+        .iter()
+        .map(|model_id| {
+            let template_model = template.models.iter().find(|model| model.id == *model_id);
+            HcodeProviderModelProfile {
+                id: model_id.clone(),
+                name: template_model
+                    .and_then(|model| model.name.clone())
+                    .or_else(|| Some(model_id.clone())),
+                context_window: context_window
+                    .or_else(|| template_model.and_then(|model| model.context_window))
+                    .or(template.default_context_window),
+                context_quota: context_quota
+                    .or_else(|| template_model.and_then(|model| model.context_quota))
+                    .or(template.context_quota),
+                capabilities: template_model
+                    .map(|model| model.capabilities.clone())
+                    .unwrap_or_default(),
+            }
+        })
+        .collect()
+}
+
+fn prompt_or_load_provider_api_key(
+    profile: &HcodeProviderProfile,
+    supplied_api_key: Option<String>,
+    store: &dyn KeyringStore,
+) -> anyhow::Result<Option<String>> {
+    let Some(env_key) = profile.env_key.as_deref() else {
+        return Ok(None);
+    };
+    if let Some(api_key) = supplied_api_key.filter(|value| !value.trim().is_empty()) {
+        store
+            .save(
+                HCODE_KEYRING_SERVICE,
+                &hcode_provider_account(&profile.id),
+                &api_key,
+            )
+            .map_err(|err| anyhow::anyhow!("failed to save HCode provider API key: {err}"))?;
+        return Ok(Some(api_key));
+    }
+    if let Ok(api_key) = env::var(env_key)
+        && !api_key.trim().is_empty()
+    {
+        return Ok(Some(api_key));
+    }
+    if let Some(api_key) = store
+        .load(HCODE_KEYRING_SERVICE, &hcode_provider_account(&profile.id))
+        .map_err(|err| anyhow::anyhow!("failed to load HCode provider API key: {err}"))?
+        .filter(|value| !value.trim().is_empty())
+    {
+        return Ok(Some(api_key));
+    }
+    if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+        return Ok(None);
+    }
+
+    let api_key = prompt_required_hidden(&format!("{} API Key", profile.name))?;
+    store
+        .save(
+            HCODE_KEYRING_SERVICE,
+            &hcode_provider_account(&profile.id),
+            &api_key,
+        )
+        .map_err(|err| anyhow::anyhow!("failed to save HCode provider API key: {err}"))?;
+    Ok(Some(api_key))
+}
+
+fn existing_runtime_selection(hcode_home: &Path) -> anyhow::Result<Option<(String, String)>> {
+    let path = hcode_runtime_config_path(hcode_home);
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let raw = fs::read_to_string(&path)
+        .with_context(|| format!("failed to read HCode runtime config {}", path.display()))?;
+    let provider_id = parse_runtime_model_provider(&raw);
+    let model = parse_runtime_model(&raw);
+    Ok(provider_id.zip(model))
+}
+
+fn parse_runtime_model(raw: &str) -> Option<String> {
+    raw.lines().find_map(|line| {
+        let line = line.trim();
+        if !line.starts_with("model") || line.starts_with("model_provider") {
+            return None;
+        }
+        let (_, value) = line.split_once('=')?;
+        Some(value.trim().trim_matches('"').to_owned())
+    })
+}
+
+fn restore_runtime_active_provider_if_needed(
+    hcode_home: &Path,
+    existing_active: Option<&(String, String)>,
+) -> anyhow::Result<()> {
+    let Some((active_provider, active_model)) = existing_active else {
+        return Ok(());
+    };
+    let config = read_provider_config(&hcode_provider_config_path(hcode_home))?;
+    let runtime = render_hcode_runtime_config(&config, active_provider, active_model)?;
+    fs::write(hcode_runtime_config_path(hcode_home), runtime).with_context(|| {
+        format!(
+            "failed to write {}",
+            hcode_runtime_config_path(hcode_home).display()
+        )
+    })?;
+    Ok(())
+}
+
+fn runtime_config_from_existing_active(
+    hcode_home: &Path,
+    provider_config: &HcodeProviderConfig,
+) -> anyhow::Result<String> {
+    let existing = existing_runtime_selection(hcode_home)?;
+    if let Some((provider_id, model)) = existing {
+        return render_hcode_runtime_config(provider_config, &provider_id, &model);
+    }
+    let provider = provider_config
+        .providers
+        .first()
+        .context("HCode provider config has no providers")?;
+    let model = provider
+        .default_model
+        .as_deref()
+        .or_else(|| provider.models.first().map(|model| model.id.as_str()))
+        .unwrap_or("hcode-coder-1m");
+    render_hcode_runtime_config(provider_config, &provider.id, model)
+}
+
+fn render_hcode_runtime_config(
+    provider_config: &HcodeProviderConfig,
+    active_provider_id: &str,
+    active_model: &str,
+) -> anyhow::Result<String> {
+    let mut model_providers = BTreeMap::new();
+    for provider in &provider_config.providers {
+        let http_headers = provider.user_agent.as_ref().and_then(|user_agent| {
+            let user_agent = user_agent.trim();
+            (!user_agent.is_empty())
+                .then(|| BTreeMap::from([("User-Agent".to_owned(), user_agent.to_owned())]))
+        });
+        model_providers.insert(
+            hcode_provider_runtime_id(provider.id.as_str()),
+            HcodeRuntimeProviderToml {
+                name: provider.name.clone(),
+                base_url: provider.base_url.clone(),
+                env_key: provider.env_key.clone(),
+                wire_api: HCODE_RUNTIME_WIRE_API.to_owned(),
+                requires_openai_auth: false,
+                http_headers,
+            },
+        );
+    }
+    toml::to_string(&HcodeRuntimeConfigToml {
+        model_provider: hcode_provider_runtime_id(active_provider_id),
+        model: active_model.to_owned(),
+        model_providers,
+    })
+    .context("failed to serialize HCode runtime config")
 }
 
 fn prompt_hcode_provider_setup() -> anyhow::Result<HcodeProviderSetupSelection> {
+    let options = built_in_provider_templates();
     println!("HCode 首次启动需要先配置模型厂商。\n");
-    for (index, option) in HCODE_PROVIDER_SETUP_OPTIONS.iter().enumerate() {
-        let capabilities = option
-            .capabilities
-            .iter()
-            .map(|capability| capability_label(*capability))
-            .collect::<Vec<_>>()
-            .join(" / ");
-        println!(
-            "{}. {} [{}]",
-            index + 1,
-            option.name,
-            provider_kind_label(option.kind)
-        );
-        println!("   默认地址: {}", option.base_url);
-        println!("   默认模型: {}", option.default_model);
-        println!("   能力: {capabilities}");
-    }
-
-    let selected_index = prompt_for_provider_index()?;
-    let option = &HCODE_PROVIDER_SETUP_OPTIONS[selected_index];
-    let base_url = prompt_with_default("Base URL", option.base_url)?;
-    let model = prompt_with_default("默认模型", option.default_model)?;
-    let api_key = if option.env_key.is_empty() {
-        None
+    let selected_index = prompt_for_provider_index(&options)?;
+    let option = &options[selected_index];
+    let fallback_model = option.default_model.as_deref().unwrap_or("hcode-coder-1m");
+    let is_custom_relay = option.id == "custom-relay";
+    let base_url = if is_custom_relay {
+        prompt_with_default(
+            "Base URL",
+            option
+                .base_url
+                .as_deref()
+                .unwrap_or("https://api.example.com/v1"),
+        )?
     } else {
-        Some(prompt_required_hidden(&format!("{} API Key", option.name))?)
+        option
+            .base_url
+            .clone()
+            .unwrap_or_else(|| "https://api.example.com/v1".to_owned())
+    };
+    let user_agent = if is_custom_relay {
+        prompt_optional_with_default("User-Agent", "HCode/1.0")?
+    } else {
+        None
+    };
+    let api_key = prompt_or_load_provider_api_key(option, None, &DefaultKeyringStore)?;
+    let models = if is_custom_relay {
+        prompt_custom_relay_models(
+            &base_url,
+            user_agent.as_deref(),
+            api_key.as_deref(),
+            fallback_model,
+        )?
+    } else {
+        discover_models_or_template(option, &base_url, user_agent.as_deref(), api_key.as_deref())
+    };
+    let default_model = models
+        .first()
+        .cloned()
+        .unwrap_or_else(|| fallback_model.to_owned());
+    let context_window = if is_custom_relay {
+        Some(prompt_optional_u32_with_default(
+            "上下文窗口 tokens",
+            default_context_window_for_setup(option),
+        )?)
+    } else {
+        option.default_context_window
+    };
+    let context_quota = if is_custom_relay {
+        Some(prompt_optional_u32_with_default(
+            "上下文额度 tokens",
+            default_context_window_for_setup(option),
+        )?)
+    } else {
+        option.context_quota
     };
 
     Ok(HcodeProviderSetupSelection {
         provider_id: option.id.to_owned(),
+        provider_name: None,
         base_url,
-        model,
+        models,
+        default_model,
+        context_window,
+        context_quota,
+        access_method: option.access_method,
+        user_agent,
         api_key,
     })
 }
 
-fn prompt_for_provider_index() -> anyhow::Result<usize> {
+fn prompt_for_provider_index(options: &[HcodeProviderProfile]) -> anyhow::Result<usize> {
+    if io::stdin().is_terminal() && io::stdout().is_terminal() {
+        return prompt_for_provider_index_interactive(options);
+    }
+
     loop {
-        let input = prompt_raw(&format!(
-            "选择厂商 [1-{}]",
-            HCODE_PROVIDER_SETUP_OPTIONS.len()
-        ))?;
+        for (index, option) in options.iter().enumerate() {
+            println!("{}. {}", index + 1, provider_choice_label(option));
+        }
+        let input = prompt_raw(&format!("选择厂商 [1-{}]", options.len()))?;
         let Ok(index) = input.parse::<usize>() else {
             eprintln!("请输入数字序号。\n");
             continue;
         };
-        if (1..=HCODE_PROVIDER_SETUP_OPTIONS.len()).contains(&index) {
+        if (1..=options.len()).contains(&index) {
             return Ok(index - 1);
         }
         eprintln!("序号超出范围。\n");
+    }
+}
+
+fn prompt_for_provider_index_interactive(
+    options: &[HcodeProviderProfile],
+) -> anyhow::Result<usize> {
+    let _raw_mode = RawModeGuard::new()?;
+    let mut selected = 0usize;
+    render_provider_picker(options, selected)?;
+    loop {
+        let Event::Key(event) = read().context("failed to read provider picker key")? else {
+            continue;
+        };
+        if event.kind != KeyEventKind::Press {
+            continue;
+        }
+        match event.code {
+            KeyCode::Up | KeyCode::Char('k') => {
+                selected = selected.saturating_sub(1);
+                render_provider_picker(options, selected)?;
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                selected = selected
+                    .saturating_add(1)
+                    .min(options.len().saturating_sub(1));
+                render_provider_picker(options, selected)?;
+            }
+            KeyCode::Enter => {
+                println!();
+                return Ok(selected);
+            }
+            KeyCode::Char(ch) if ch.is_ascii_digit() => {
+                let Some(index) = ch.to_digit(10).map(|value| value as usize) else {
+                    continue;
+                };
+                if (1..=options.len()).contains(&index) {
+                    println!();
+                    return Ok(index - 1);
+                }
+            }
+            KeyCode::Esc => anyhow::bail!("已取消 HCode 模型厂商选择"),
+            _ => {}
+        }
+    }
+}
+
+fn render_provider_picker(options: &[HcodeProviderProfile], selected: usize) -> anyhow::Result<()> {
+    print!("\x1b[2J\x1b[H");
+    println!("选择模型厂商，上下箭头移动，Enter 确认。\n");
+    for (index, option) in options.iter().enumerate() {
+        let marker = if index == selected { ">" } else { " " };
+        println!("{marker} {}. {}", index + 1, provider_choice_label(option));
+    }
+    io::stdout()
+        .flush()
+        .context("failed to flush provider picker")
+}
+
+fn provider_choice_label(option: &HcodeProviderProfile) -> String {
+    let category = option
+        .category
+        .map(provider_category_label)
+        .unwrap_or("未分组");
+    format!(
+        "{} [{} / {}]",
+        option.name,
+        category,
+        provider_kind_label(option.kind),
+    )
+}
+
+struct RawModeGuard;
+
+impl RawModeGuard {
+    fn new() -> anyhow::Result<Self> {
+        enable_raw_mode().context("failed to enable raw mode")?;
+        Ok(Self)
+    }
+}
+
+impl Drop for RawModeGuard {
+    fn drop(&mut self) {
+        let _ = disable_raw_mode();
+    }
+}
+
+fn prompt_custom_relay_models(
+    base_url: &str,
+    user_agent: Option<&str>,
+    api_key: Option<&str>,
+    fallback_model: &str,
+) -> anyhow::Result<Vec<String>> {
+    if let Some(api_key) = api_key {
+        match discover_openai_compatible_models(base_url, api_key, user_agent) {
+            Ok(result) => {
+                println!(
+                    "已从 {} 发现 {} 个模型，默认写入全部模型，默认模型为 {}。\n",
+                    result.endpoint,
+                    result.models.len(),
+                    result.models[0]
+                );
+                return Ok(result.models);
+            }
+            Err(err) => {
+                eprintln!("自动获取模型列表失败：{err}");
+                eprintln!("将切换为手动填写模型 ID。\n");
+            }
+        }
+    }
+    prompt_model_list(fallback_model)
+}
+
+fn prompt_model_list(default_model: &str) -> anyhow::Result<Vec<String>> {
+    let raw = prompt_with_default("模型 ID，多个用英文逗号分隔", default_model)?;
+    Ok(parse_model_list(&raw, default_model))
+}
+
+fn prompt_optional_u32_with_default(label: &str, default_value: u32) -> anyhow::Result<u32> {
+    loop {
+        let raw = prompt_with_default(label, &default_value.to_string())?;
+        match raw.parse::<u32>() {
+            Ok(value) if value > 0 => return Ok(value),
+            _ => eprintln!("请输入大于 0 的数字。\n"),
+        }
+    }
+}
+
+fn prompt_optional_with_default(
+    label: &str,
+    default_value: &str,
+) -> anyhow::Result<Option<String>> {
+    let value = prompt_with_default(label, default_value)?;
+    Ok((!value.trim().is_empty()).then_some(value))
+}
+
+fn default_context_window_for_setup(option: &HcodeProviderProfile) -> u32 {
+    option
+        .default_context_window
+        .or_else(|| option.models.first().and_then(|model| model.context_window))
+        .unwrap_or(1_000_000)
+}
+
+fn discover_openai_compatible_models(
+    base_url: &str,
+    api_key: &str,
+    user_agent: Option<&str>,
+) -> anyhow::Result<ModelDiscoveryResult> {
+    let endpoint = models_endpoint(base_url);
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(
+            HCODE_MODEL_DISCOVERY_TIMEOUT_SECS,
+        ))
+        .build()
+        .context("failed to build model discovery HTTP client")?;
+    let mut request = client.get(&endpoint).bearer_auth(api_key);
+    if let Some(user_agent) = user_agent
+        && !user_agent.trim().is_empty()
+    {
+        request = request.header(reqwest::header::USER_AGENT, user_agent);
+    }
+    let response = request
+        .send()
+        .with_context(|| format!("failed to request {endpoint}"))?
+        .error_for_status()
+        .with_context(|| format!("model discovery request to {endpoint} returned an error"))?;
+    let payload = response
+        .json::<ModelListResponse>()
+        .with_context(|| format!("failed to parse model discovery response from {endpoint}"))?;
+    let models = unique_models(payload.data.into_iter().map(|item| item.id));
+    if models.is_empty() {
+        anyhow::bail!("{endpoint} returned no model ids");
+    }
+    Ok(ModelDiscoveryResult { models, endpoint })
+}
+
+fn models_endpoint(base_url: &str) -> String {
+    let trimmed = base_url.trim_end_matches('/');
+    if trimmed.ends_with("/models") {
+        trimmed.to_owned()
+    } else {
+        format!("{trimmed}/models")
+    }
+}
+
+fn unique_models<I>(models: I) -> Vec<String>
+where
+    I: IntoIterator<Item = String>,
+{
+    let mut unique = Vec::new();
+    for model in models {
+        let trimmed = model.trim();
+        if trimmed.is_empty() || unique.iter().any(|existing| existing == trimmed) {
+            continue;
+        }
+        unique.push(trimmed.to_owned());
+    }
+    unique
+}
+
+fn parse_model_list(raw: &str, fallback: &str) -> Vec<String> {
+    let models = unique_models(raw.split(',').map(str::to_owned));
+    if models.is_empty() {
+        vec![fallback.to_owned()]
+    } else {
+        models
     }
 }
 
@@ -801,9 +1498,12 @@ fn prompt_raw(label: &str) -> anyhow::Result<String> {
     print!("{label}: ");
     io::stdout().flush().context("failed to flush stdout")?;
     let mut buffer = String::new();
-    io::stdin()
+    let bytes_read = io::stdin()
         .read_line(&mut buffer)
         .context("failed to read stdin")?;
+    if bytes_read == 0 {
+        anyhow::bail!("无法从当前终端读取 {label}，请在交互终端里运行 hcode init")
+    }
     Ok(buffer.trim().to_owned())
 }
 
@@ -815,12 +1515,7 @@ fn codex_client_command(args: &[OsString]) -> anyhow::Result<Command> {
     if let Some(path) = env::var_os("HCODE_CODEX_BIN") {
         let mut command = Command::new(path);
         command.args(args);
-        return Ok(command);
-    }
-
-    if let Some(path) = sibling_codex_binary()? {
-        let mut command = Command::new(path);
-        command.args(args);
+        mark_hcode_resume_launcher(&mut command);
         return Ok(command);
     }
 
@@ -828,12 +1523,33 @@ fn codex_client_command(args: &[OsString]) -> anyhow::Result<Command> {
         let mut command = Command::new(cargo);
         command.args(["run", "--bin", "codex", "--"]);
         command.args(args);
+        command.env(
+            HCODE_RESUME_COMMAND_STYLE_ENV,
+            HCODE_RESUME_COMMAND_STYLE_CARGO_RUN,
+        );
+        return Ok(command);
+    }
+
+    if let Some(path) = sibling_codex_binary()? {
+        let mut command = Command::new(path);
+        command.args(args);
+        mark_hcode_resume_launcher(&mut command);
         return Ok(command);
     }
 
     let mut command = Command::new("codex");
     command.args(args);
+    mark_hcode_resume_launcher(&mut command);
     Ok(command)
+}
+
+fn mark_hcode_resume_launcher(command: &mut Command) {
+    if env::var_os("CARGO").is_some() {
+        command.env(
+            HCODE_RESUME_COMMAND_STYLE_ENV,
+            HCODE_RESUME_COMMAND_STYLE_CARGO_RUN,
+        );
+    }
 }
 
 fn sibling_codex_binary() -> anyhow::Result<Option<PathBuf>> {
@@ -883,27 +1599,159 @@ fn init_selection_from_command(
     let Some(provider_id) = command.provider else {
         return prompt_hcode_provider_setup();
     };
-    let option = HCODE_PROVIDER_SETUP_OPTIONS
-        .iter()
+    let option = built_in_provider_templates()
+        .into_iter()
         .find(|option| option.id == provider_id)
         .with_context(|| format!("unknown HCode provider `{provider_id}`"))?;
+    let is_custom_relay = option.id == "custom-relay";
     let base_url = command
         .base_url
-        .unwrap_or_else(|| option.base_url.to_owned());
-    let model = command
-        .model
-        .unwrap_or_else(|| option.default_model.to_owned());
-    let api_key = if option.env_key.is_empty() {
-        None
+        .or_else(|| is_custom_relay.then(|| option.base_url.clone()).flatten())
+        .or_else(|| option.base_url.clone())
+        .unwrap_or_else(|| "https://api.example.com/v1".to_owned());
+    let user_agent = is_custom_relay.then_some(command.user_agent).flatten();
+    let api_key = prompt_or_load_provider_api_key(&option, None, &DefaultKeyringStore)?;
+    let fallback_model = option
+        .default_model
+        .as_deref()
+        .or_else(|| option.models.first().map(|model| model.id.as_str()))
+        .unwrap_or("hcode-coder-1m");
+    let models = if !is_custom_relay && command.model.is_empty() {
+        discover_models_or_template(
+            &option,
+            &base_url,
+            user_agent.as_deref(),
+            api_key.as_deref(),
+        )
+    } else if !is_custom_relay {
+        parse_model_list(&command.model.join(","), fallback_model)
+    } else if command.model.is_empty() {
+        match api_key.as_deref() {
+            Some(api_key) => {
+                match discover_openai_compatible_models(&base_url, api_key, user_agent.as_deref()) {
+                    Ok(result) => result.models,
+                    Err(err) => {
+                        eprintln!("自动获取模型列表失败：{err}");
+                        eprintln!("未传入 --model，继续使用默认模型 {fallback_model}。\n");
+                        vec![fallback_model.to_owned()]
+                    }
+                }
+            }
+            None => vec![fallback_model.to_owned()],
+        }
     } else {
-        Some(prompt_required_hidden(&format!("{} API Key", option.name))?)
+        parse_model_list(&command.model.join(","), fallback_model)
+    };
+    let default_model = models
+        .first()
+        .cloned()
+        .unwrap_or_else(|| fallback_model.to_owned());
+    let context_window = if is_custom_relay {
+        command
+            .context_window
+            .or(option.default_context_window)
+            .or_else(|| option.models.first().and_then(|model| model.context_window))
+    } else {
+        option
+            .default_context_window
+            .or_else(|| option.models.first().and_then(|model| model.context_window))
+    };
+    let context_quota = if is_custom_relay {
+        command
+            .context_quota
+            .or(option.context_quota)
+            .or_else(|| option.models.first().and_then(|model| model.context_quota))
+    } else {
+        option
+            .context_quota
+            .or_else(|| option.models.first().and_then(|model| model.context_quota))
     };
     Ok(HcodeProviderSetupSelection {
         provider_id,
+        provider_name: command.name,
         base_url,
-        model,
+        models,
+        default_model,
+        context_window,
+        context_quota,
+        access_method: option.access_method,
+        user_agent,
         api_key,
     })
+}
+
+fn template_model_ids(option: &HcodeProviderProfile, fallback_model: &str) -> Vec<String> {
+    let mut models = option
+        .models
+        .iter()
+        .map(|model| model.id.trim())
+        .filter(|model| !model.is_empty())
+        .map(ToOwned::to_owned)
+        .collect::<Vec<_>>();
+    if models.is_empty() {
+        models.push(fallback_model.to_owned());
+    }
+    models
+}
+
+fn discover_models_or_template(
+    option: &HcodeProviderProfile,
+    base_url: &str,
+    user_agent: Option<&str>,
+    api_key: Option<&str>,
+) -> Vec<String> {
+    let fallback_model = option.default_model.as_deref().unwrap_or("hcode-coder-1m");
+    let template_models = template_model_ids(option, fallback_model);
+    let Some(api_key) = api_key else {
+        return template_models;
+    };
+
+    match discover_openai_compatible_models(base_url, api_key, user_agent) {
+        Ok(result) => {
+            println!(
+                "已从 {} 发现 {} 个模型；将和 HCode 内置模型合并写入。\n",
+                result.endpoint,
+                result.models.len(),
+            );
+            merge_model_ids(
+                template_models,
+                result
+                    .models
+                    .into_iter()
+                    .map(|model| normalize_discovered_model_id(option.id.as_str(), &model)),
+            )
+        }
+        Err(err) => {
+            eprintln!("自动获取模型列表失败：{err}");
+            eprintln!("继续使用 HCode 内置模型列表。\n");
+            template_models
+        }
+    }
+}
+
+fn merge_model_ids<I>(mut models: Vec<String>, extra_models: I) -> Vec<String>
+where
+    I: IntoIterator<Item = String>,
+{
+    for model in extra_models {
+        let trimmed = model.trim();
+        if trimmed.is_empty() || models.iter().any(|existing| existing == trimmed) {
+            continue;
+        }
+        models.push(trimmed.to_owned());
+    }
+    models
+}
+
+fn normalize_discovered_model_id(provider_id: &str, model: &str) -> String {
+    if provider_id == "deepseek" {
+        match model.trim() {
+            "deepseek-chat" => return "deepseek-v4-pro".to_owned(),
+            "deepseek-reasoner" => return "deepseek-v4-flash".to_owned(),
+            _ => {}
+        }
+    }
+    model.to_owned()
 }
 
 fn render_hcode_init_summary(
@@ -936,6 +1784,29 @@ fn render_hcode_init_summary(
     } else {
         output.push_str("- API Key env: 不需要\n");
     }
+    output
+}
+
+fn render_provider_add_summary(hcode_home: &Path, provider_id: &str, activated: bool) -> String {
+    let mut output = String::new();
+    output.push_str("# HCode Provider 添加结果\n\n");
+    output.push_str("- Provider: hcode:");
+    output.push_str(provider_id);
+    output.push('\n');
+    output.push_str("- 状态: 已写入 providers.toml\n");
+    output.push_str("- 当前默认: ");
+    output.push_str(if activated {
+        "已切换到该 provider"
+    } else {
+        "保持原 provider"
+    });
+    output.push('\n');
+    output.push_str("- Provider config: ");
+    output.push_str(&render_path(&hcode_provider_config_path(hcode_home)));
+    output.push('\n');
+    output.push_str("- Runtime config: ");
+    output.push_str(&render_path(&hcode_runtime_config_path(hcode_home)));
+    output.push('\n');
     output
 }
 
@@ -1041,6 +1912,8 @@ fn run_migration(command: MigrationCommand) -> anyhow::Result<String> {
 
 fn run_providers(command: ProvidersCommand) -> anyhow::Result<String> {
     match command.command {
+        ProvidersSubcommand::Add(args) => run_provider_add(args),
+        ProvidersSubcommand::RefreshModels(args) => run_provider_refresh_models(args),
         ProvidersSubcommand::ListDefaults => Ok(built_in_provider_catalog().to_chinese_summary()),
         ProvidersSubcommand::ValidateConfig(args) => {
             let config = read_provider_config(&args.config_file)?;
@@ -1058,6 +1931,135 @@ fn run_providers(command: ProvidersCommand) -> anyhow::Result<String> {
             Ok(report.to_chinese_summary())
         }
     }
+}
+
+fn run_provider_add(args: ProviderAddArgs) -> anyhow::Result<String> {
+    let hcode_home = resolve_hcode_home()?;
+    fs::create_dir_all(&hcode_home)
+        .with_context(|| format!("failed to create HCODE_HOME {}", hcode_home.display()))?;
+    let existing_active = existing_runtime_selection(&hcode_home)?;
+
+    let option = built_in_provider_templates()
+        .into_iter()
+        .find(|option| option.id == args.provider)
+        .with_context(|| format!("unknown HCode provider `{}`", args.provider))?;
+    let base_url = args
+        .base_url
+        .or_else(|| option.base_url.clone())
+        .unwrap_or_else(|| "https://api.example.com/v1".to_owned());
+    let api_key = prompt_or_load_provider_api_key(&option, None, &DefaultKeyringStore)?;
+    let fallback_model = option
+        .default_model
+        .as_deref()
+        .or_else(|| option.models.first().map(|model| model.id.as_str()))
+        .unwrap_or("hcode-coder-1m");
+    let models = if args.model.is_empty() {
+        discover_models_or_template(
+            &option,
+            &base_url,
+            args.user_agent.as_deref(),
+            api_key.as_deref(),
+        )
+    } else {
+        parse_model_list(&args.model.join(","), fallback_model)
+    };
+    let default_model = models
+        .first()
+        .cloned()
+        .unwrap_or_else(|| fallback_model.to_owned());
+
+    let selection = HcodeProviderSetupSelection {
+        provider_id: option.id,
+        provider_name: args.name,
+        base_url,
+        models,
+        default_model,
+        context_window: args.context_window.or(option.default_context_window),
+        context_quota: args.context_quota.or(option.context_quota),
+        access_method: option.access_method,
+        user_agent: args.user_agent,
+        api_key,
+    };
+    let prepared = apply_hcode_provider_setup(&hcode_home, &selection)?;
+    if !args.activate {
+        restore_runtime_active_provider_if_needed(&hcode_home, existing_active.as_ref())?;
+    }
+
+    Ok(render_provider_add_summary(
+        &hcode_home,
+        prepared.provider_id.as_str(),
+        args.activate,
+    ))
+}
+
+fn run_provider_refresh_models(args: ProviderRefreshModelsArgs) -> anyhow::Result<String> {
+    let hcode_home = resolve_hcode_home()?;
+    let provider_path = hcode_provider_config_path(&hcode_home);
+    let mut config = read_provider_config(&provider_path)?;
+    let index = config
+        .providers
+        .iter()
+        .position(|profile| profile.id == args.provider)
+        .with_context(|| {
+            format!(
+                "HCode provider `{}` not found in providers.toml",
+                args.provider
+            )
+        })?;
+    let mut profile = config.providers[index].clone();
+    let api_key = prompt_or_load_provider_api_key(&profile, None, &DefaultKeyringStore)?
+        .with_context(|| {
+            format!(
+                "HCode provider `{}` needs an API key before models can be refreshed",
+                profile.id
+            )
+        })?;
+    let base_url = profile
+        .base_url
+        .as_deref()
+        .with_context(|| format!("HCode provider `{}` has no base_url", profile.id))?;
+    let result =
+        discover_openai_compatible_models(base_url, &api_key, profile.user_agent.as_deref())?;
+    let merged_models = merge_model_ids(
+        profile
+            .models
+            .iter()
+            .map(|model| model.id.clone())
+            .collect(),
+        result
+            .models
+            .into_iter()
+            .map(|model| normalize_discovered_model_id(profile.id.as_str(), &model)),
+    );
+    profile.models = provider_models_from_ids(
+        &profile,
+        &merged_models,
+        profile.default_context_window,
+        profile.context_quota,
+    );
+    if profile.default_model.is_none() {
+        profile.default_model = profile.models.first().map(|model| model.id.clone());
+    }
+    config.providers[index] = profile;
+    let updated = toml::to_string(&config).context("failed to serialize HCode provider config")?;
+    fs::write(&provider_path, updated)
+        .with_context(|| format!("failed to write {}", provider_path.display()))?;
+
+    let runtime = runtime_config_from_existing_active(&hcode_home, &config)?;
+    fs::write(hcode_runtime_config_path(&hcode_home), runtime).with_context(|| {
+        format!(
+            "failed to write {}",
+            hcode_runtime_config_path(&hcode_home).display()
+        )
+    })?;
+
+    Ok(format!(
+        "# HCode 模型刷新结果\n\n- Provider: hcode:{}\n- 来源: {}\n- 模型数量: {}\n- Provider config: {}\n",
+        args.provider,
+        result.endpoint,
+        merged_models.len(),
+        render_path(&provider_path)
+    ))
 }
 
 fn run_docs(command: DocsCommand) -> anyhow::Result<String> {
@@ -1235,6 +2237,54 @@ mod tests {
     use super::*;
     use codex_keyring_store::tests::MockKeyringStore;
     use pretty_assertions::assert_eq;
+
+    #[test]
+    fn model_discovery_endpoint_appends_models_path() {
+        assert_eq!(
+            models_endpoint("https://relay.example.test/v1"),
+            "https://relay.example.test/v1/models"
+        );
+        assert_eq!(
+            models_endpoint("https://relay.example.test/v1/"),
+            "https://relay.example.test/v1/models"
+        );
+        assert_eq!(
+            models_endpoint("https://relay.example.test/v1/models"),
+            "https://relay.example.test/v1/models"
+        );
+    }
+
+    #[test]
+    fn model_discovery_parser_keeps_unique_non_empty_ids() -> anyhow::Result<()> {
+        let payload = serde_json::from_str::<ModelListResponse>(
+            r#"{
+                "data": [
+                    { "id": " hcode-coder-1m " },
+                    { "id": "" },
+                    { "id": "hcode-coder-1m" },
+                    { "id": "hcode-fast" }
+                ]
+            }"#,
+        )?;
+
+        assert_eq!(
+            unique_models(payload.data.into_iter().map(|item| item.id)),
+            vec!["hcode-coder-1m".to_owned(), "hcode-fast".to_owned()]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn parse_model_list_deduplicates_manual_model_ids() {
+        assert_eq!(
+            parse_model_list(" hcode-coder-1m, hcode-fast, hcode-coder-1m ", "fallback"),
+            vec!["hcode-coder-1m".to_owned(), "hcode-fast".to_owned()]
+        );
+        assert_eq!(
+            parse_model_list("  ", "fallback"),
+            vec!["fallback".to_owned()]
+        );
+    }
 
     #[test]
     fn diagnostics_summary_uses_selected_tool_and_log_content() -> anyhow::Result<()> {
@@ -1619,8 +2669,36 @@ migration = ["local", "enterprise"]
             OsString::from("--model"),
             OsString::from("gpt-5")
         ]),);
+        assert!(!is_hcode_utility_invocation(&[
+            OsString::from("--resume"),
+            OsString::from("1234")
+        ]),);
         assert!(is_hcode_utility_invocation(&[OsString::from("project")]));
         assert!(is_hcode_utility_invocation(&[OsString::from("providers")]));
+    }
+
+    #[test]
+    fn hcode_resume_flag_is_normalized_for_codex_client() {
+        assert_eq!(
+            normalize_hcode_client_args(&[OsString::from("--resume"), OsString::from("1234")]),
+            vec![OsString::from("resume"), OsString::from("1234")]
+        );
+        assert_eq!(
+            normalize_hcode_client_args(&[OsString::from("--resume=1234")]),
+            vec![OsString::from("resume"), OsString::from("1234")]
+        );
+        assert_eq!(
+            normalize_hcode_client_args(&[
+                OsString::from("--resume"),
+                OsString::from("--"),
+                OsString::from("-starts-with-dash")
+            ]),
+            vec![
+                OsString::from("resume"),
+                OsString::from("--"),
+                OsString::from("-starts-with-dash")
+            ]
+        );
     }
 
     #[test]
@@ -1677,8 +2755,14 @@ model = "qwen2.5-coder"
             &hcode_home,
             &HcodeProviderSetupSelection {
                 provider_id: "deepseek".to_owned(),
+                provider_name: None,
                 base_url: "https://api.deepseek.com/v1".to_owned(),
-                model: "deepseek-chat".to_owned(),
+                models: vec!["deepseek-v4-pro".to_owned()],
+                default_model: "deepseek-v4-pro".to_owned(),
+                context_window: Some(128_000),
+                context_quota: Some(128_000),
+                access_method: Some(HcodeProviderAccessMethod::OfficialApi),
+                user_agent: None,
                 api_key: Some("sk-hcode-test-secret".to_owned()),
             },
             &keyring,
@@ -1690,10 +2774,14 @@ model = "qwen2.5-coder"
         assert_eq!(prepared.provider_id, "deepseek");
         assert_eq!(prepared.env_key.as_deref(), Some("HCODE_DEEPSEEK_API_KEY"));
         assert!(runtime_config.contains("model_provider = \"hcode:deepseek\""));
+        assert!(runtime_config.contains("wire_api = \"chat_completions\""));
+        assert!(!runtime_config.contains("wire_api = \"responses\""));
         assert!(runtime_config.contains("requires_openai_auth = false"));
         assert!(runtime_config.contains("env_key = \"HCODE_DEEPSEEK_API_KEY\""));
         assert!(provider_config.contains("id = \"deepseek\""));
         assert!(provider_config.contains("env_key = \"HCODE_DEEPSEEK_API_KEY\""));
+        assert!(provider_config.contains("id = \"deepseek-v4-pro\""));
+        assert!(provider_config.contains("id = \"deepseek-v4-flash\""));
         assert!(!runtime_config.contains("sk-hcode-test-secret"));
         assert!(!provider_config.contains("sk-hcode-test-secret"));
         assert_eq!(
@@ -1707,7 +2795,53 @@ model = "qwen2.5-coder"
     }
 
     #[test]
-    fn prepared_hcode_home_is_detected_without_overwriting_existing_config() -> anyhow::Result<()> {
+    fn provider_setup_writes_custom_relay_models_context_and_user_agent() -> anyhow::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let hcode_home = temp.path().join(".hcode");
+        fs::create_dir_all(&hcode_home)?;
+        let keyring = MockKeyringStore::default();
+
+        apply_hcode_provider_setup_with_store(
+            &hcode_home,
+            &HcodeProviderSetupSelection {
+                provider_id: "custom-relay".to_owned(),
+                provider_name: Some("Team Relay".to_owned()),
+                base_url: "https://relay.example.test/v1".to_owned(),
+                models: vec!["hcode-coder-1m".to_owned(), "hcode-fast".to_owned()],
+                default_model: "hcode-coder-1m".to_owned(),
+                context_window: Some(1_000_000),
+                context_quota: Some(800_000),
+                access_method: Some(HcodeProviderAccessMethod::RelayGateway),
+                user_agent: Some("HCode/1.0 TeamRelay".to_owned()),
+                api_key: Some("sk-relay-secret".to_owned()),
+            },
+            &keyring,
+        )?;
+
+        let runtime_config = fs::read_to_string(hcode_runtime_config_path(&hcode_home))?;
+        let provider_config = fs::read_to_string(hcode_provider_config_path(&hcode_home))?;
+
+        assert!(runtime_config.contains("model_provider = \"hcode:custom-relay\""));
+        assert!(runtime_config.contains("model = \"hcode-coder-1m\""));
+        assert!(runtime_config.contains("User-Agent"));
+        assert!(provider_config.contains("category = \"aggregatorRelay\""));
+        assert!(provider_config.contains("access_method = \"relayGateway\""));
+        assert!(provider_config.contains("default_context_window = 1000000"));
+        assert!(provider_config.contains("context_quota = 800000"));
+        assert!(provider_config.contains("id = \"hcode-coder-1m\""));
+        assert!(provider_config.contains("id = \"hcode-fast\""));
+        assert!(!provider_config.contains("sk-relay-secret"));
+        assert_eq!(
+            keyring
+                .saved_value(&hcode_provider_account("custom-relay"))
+                .as_deref(),
+            Some("sk-relay-secret")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn prepared_hcode_home_is_detected_and_runtime_is_normalized() -> anyhow::Result<()> {
         let temp = tempfile::tempdir()?;
         let hcode_home = temp.path().join(".hcode");
         fs::create_dir_all(hcode_provider_dir(&hcode_home))?;
@@ -1732,15 +2866,100 @@ capabilities = ["code", "longContext"]
 model = "qwen-coder-plus"
 "#,
         )?;
-        let provider_before = fs::read_to_string(&provider_path)?;
-        let runtime_before = fs::read_to_string(&runtime_path)?;
 
         let prepared = prepare_hcode_home(&hcode_home)?;
+        let runtime_after = fs::read_to_string(&runtime_path)?;
+        let provider_after = fs::read_to_string(&provider_path)?;
 
         assert_eq!(prepared.provider_id, "qwen");
         assert_eq!(prepared.env_key.as_deref(), Some("HCODE_QWEN_API_KEY"));
-        assert_eq!(fs::read_to_string(&provider_path)?, provider_before);
-        assert_eq!(fs::read_to_string(&runtime_path)?, runtime_before);
+        assert!(provider_after.contains("id = \"qwen\""));
+        assert!(provider_after.contains("id = \"qwen-coder-plus\""));
+        assert!(provider_after.contains("id = \"qwen-plus\""));
+        assert!(runtime_after.contains("model_provider = \"hcode:qwen\""));
+        assert!(runtime_after.contains("model = \"qwen-coder-plus\""));
+        assert!(runtime_after.contains("[model_providers.\"hcode:qwen\"]"));
+        assert!(runtime_after.contains("requires_openai_auth = false"));
+        Ok(())
+    }
+
+    #[test]
+    fn prepare_hcode_home_migrates_legacy_deepseek_model_ids() -> anyhow::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let hcode_home = temp.path().join(".hcode");
+        fs::create_dir_all(hcode_provider_dir(&hcode_home))?;
+        fs::write(
+            hcode_provider_config_path(&hcode_home),
+            r#"
+[[providers]]
+id = "deepseek"
+name = "DeepSeek"
+kind = "deepSeek"
+base_url = "https://api.deepseek.com/v1"
+env_key = "HCODE_DEEPSEEK_API_KEY"
+default_model = "deepseek-chat"
+
+[[providers.models]]
+id = "deepseek-chat"
+
+[[providers.models]]
+id = "deepseek-reasoner"
+"#,
+        )?;
+        fs::write(
+            hcode_runtime_config_path(&hcode_home),
+            r#"model_provider = "hcode:deepseek"
+model = "deepseek-chat"
+wire_api = "responses"
+"#,
+        )?;
+
+        let prepared = prepare_hcode_home(&hcode_home)?;
+        let runtime_after = fs::read_to_string(hcode_runtime_config_path(&hcode_home))?;
+        let provider_after = fs::read_to_string(hcode_provider_config_path(&hcode_home))?;
+
+        assert_eq!(prepared.provider_id, "deepseek");
+        assert!(runtime_after.contains("model = \"deepseek-v4-pro\""));
+        assert!(runtime_after.contains("wire_api = \"chat_completions\""));
+        assert!(provider_after.contains("default_model = \"deepseek-v4-pro\""));
+        assert!(provider_after.contains("id = \"deepseek-v4-pro\""));
+        assert!(provider_after.contains("id = \"deepseek-v4-flash\""));
+        Ok(())
+    }
+
+    #[test]
+    fn prepare_hcode_home_backfills_missing_built_in_models() -> anyhow::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let hcode_home = temp.path().join(".hcode");
+        fs::create_dir_all(hcode_provider_dir(&hcode_home))?;
+        fs::write(
+            hcode_provider_config_path(&hcode_home),
+            r#"
+[[providers]]
+id = "deepseek"
+name = "DeepSeek"
+kind = "deepSeek"
+base_url = "https://api.deepseek.com/v1"
+env_key = "HCODE_DEEPSEEK_API_KEY"
+default_model = "deepseek-v4-pro"
+
+[[providers.models]]
+id = "deepseek-v4-pro"
+"#,
+        )?;
+        fs::write(
+            hcode_runtime_config_path(&hcode_home),
+            r#"model_provider = "hcode:deepseek"
+model = "deepseek-v4-pro"
+"#,
+        )?;
+
+        let prepared = prepare_hcode_home(&hcode_home)?;
+        let provider_after = fs::read_to_string(hcode_provider_config_path(&hcode_home))?;
+
+        assert_eq!(prepared.provider_id, "deepseek");
+        assert!(provider_after.contains("id = \"deepseek-v4-pro\""));
+        assert!(provider_after.contains("id = \"deepseek-v4-flash\""));
         Ok(())
     }
 
@@ -1754,20 +2973,21 @@ model = "qwen-coder-plus"
             &hcode_home,
             &HcodeProviderSetupSelection {
                 provider_id: "deepseek".to_owned(),
+                provider_name: None,
                 base_url: "https://api.deepseek.com/v1".to_owned(),
-                model: "deepseek-chat".to_owned(),
+                models: vec!["deepseek-v4-pro".to_owned()],
+                default_model: "deepseek-v4-pro".to_owned(),
+                context_window: Some(128_000),
+                context_quota: Some(128_000),
+                access_method: Some(HcodeProviderAccessMethod::OfficialApi),
+                user_agent: None,
                 api_key: Some("sk-hcode-test-secret".to_owned()),
             },
             &keyring,
         )?;
 
         let mut command = Command::new("codex");
-        inject_hcode_provider_env_with_store(
-            &mut command,
-            &hcode_home,
-            Some("HCODE_DEEPSEEK_API_KEY"),
-            &keyring,
-        )?;
+        inject_hcode_provider_env_with_store(&mut command, &hcode_home, "deepseek", &keyring)?;
 
         let env_value = command
             .get_envs()
@@ -1776,6 +2996,38 @@ model = "qwen-coder-plus"
             .and_then(|value| value.to_str());
         assert_eq!(env_value, Some("sk-hcode-test-secret"));
         Ok(())
+    }
+
+    #[test]
+    fn hcode_child_command_uses_hcode_for_home_and_project_config_dir() {
+        let hcode_home = Path::new("C:/Users/alice/.hcode");
+        let mut command = Command::new("codex");
+
+        configure_hcode_child_command(&mut command, hcode_home);
+
+        let envs = command
+            .get_envs()
+            .map(|(key, value)| {
+                (
+                    key.to_string_lossy().to_string(),
+                    value.map(|value| value.to_string_lossy().to_string()),
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+
+        assert_eq!(
+            envs.get("CODEX_HOME").and_then(|value| value.as_deref()),
+            Some("C:/Users/alice/.hcode")
+        );
+        assert_eq!(
+            envs.get("HCODE_HOME").and_then(|value| value.as_deref()),
+            Some("C:/Users/alice/.hcode")
+        );
+        assert_eq!(
+            envs.get("CODEX_PROJECT_CONFIG_DIR")
+                .and_then(|value| value.as_deref()),
+            Some(".hcode")
+        );
     }
 
     #[test]

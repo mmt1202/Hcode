@@ -1522,7 +1522,7 @@ async fn streaming_final_answer_keeps_task_running_state() {
         Ok(Op::Interrupt { .. }) => {}
         other => panic!("expected Op::Interrupt, got {other:?}"),
     }
-    assert!(!chat.bottom_pane.quit_shortcut_hint_visible());
+    assert!(chat.bottom_pane.quit_shortcut_hint_visible());
 }
 
 #[tokio::test]

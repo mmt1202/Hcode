@@ -9,6 +9,9 @@ use codex_app_server_protocol::JSONRPCErrorError;
 use codex_hcode_bot::parse_bot_config_toml;
 use codex_hcode_provider::parse_provider_config_toml;
 use codex_hcode_secrets::SecretStoreConfig;
+use codex_secrets::SecretScope;
+use codex_secrets::SecretsBackendKind;
+use codex_secrets::SecretsManager;
 
 const APP_SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -56,12 +59,28 @@ impl HcodeSettingsRequestProcessor {
 
         // Secrets.
         let secrets_path = hcode_dir.join("secrets.toml");
-        let secret_count = match tokio::fs::read_to_string(&secrets_path).await {
+        let secret_ref_count: usize = match tokio::fs::read_to_string(&secrets_path).await {
             Ok(content) => SecretStoreConfig::from_toml(&content)
-                .map(|c| c.namespaces.values().map(|ns| ns.len()).sum())
+                .map(|c| {
+                    c.namespaces
+                        .values()
+                        .map(std::collections::HashMap::len)
+                        .sum()
+                })
                 .unwrap_or(0),
             Err(_) => 0,
         };
+        let managed_secret_count =
+            SecretsManager::new(self.codex_home.clone(), SecretsBackendKind::Local)
+                .list(Some(&SecretScope::Global))
+                .map(|entries| {
+                    entries
+                        .into_iter()
+                        .filter(|entry| entry.name.as_str().starts_with("HCODE_"))
+                        .count()
+                })
+                .unwrap_or(0);
+        let secret_count = secret_ref_count + managed_secret_count;
 
         // Toolchain detection (reuses the tools processor logic).
         let toolchain = detect_toolchain(HcodeToolsDetectParams {

@@ -1170,11 +1170,32 @@ impl MessageProcessor {
             ClientRequest::HcodeSecretsWrite { params, .. } => {
                 self.hcode_secrets_processor.secrets_write(params).await
             }
+            ClientRequest::HcodeSecretValueWrite { params, .. } => {
+                self.hcode_secrets_processor
+                    .secret_value_write(params)
+                    .await
+            }
+            ClientRequest::HcodeSecretValueDelete { params, .. } => {
+                self.hcode_secrets_processor
+                    .secret_value_delete(params)
+                    .await
+            }
+            ClientRequest::HcodeSecretValueStatus { params, .. } => {
+                self.hcode_secrets_processor
+                    .secret_value_status(params)
+                    .await
+            }
             ClientRequest::HcodeBotConfigRead { params, .. } => {
                 self.hcode_bot_processor.config_read(params).await
             }
             ClientRequest::HcodeBotConfigWrite { params, .. } => {
                 self.hcode_bot_processor.config_write(params).await
+            }
+            ClientRequest::HcodeBotStatusRead { params, .. } => {
+                self.hcode_bot_processor.status_read(params).await
+            }
+            ClientRequest::HcodeBotControl { params, .. } => {
+                self.hcode_bot_processor.control(params).await
             }
             ClientRequest::HcodeSettingsRead { params, .. } => {
                 self.hcode_settings_processor.settings_read(params).await

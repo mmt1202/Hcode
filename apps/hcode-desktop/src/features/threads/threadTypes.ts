@@ -1,6 +1,8 @@
 export type TranscriptItem =
   | { type: "userMessage"; id: string; text: string; createdAt: number; pending?: boolean }
   | { type: "agentMessage"; id: string; text: string; createdAt: number }
+  | { type: "reasoning"; id: string; text: string; createdAt: number }
+  | { type: "plan"; id: string; text: string; createdAt: number }
   | {
       type: "commandExecution";
       id: string;
@@ -8,6 +10,19 @@ export type TranscriptItem =
       status: "queued" | "running" | "completed" | "failed";
       output: string;
       createdAt: number;
+      cwd?: string;
+      durationMs?: number | null;
+      exitCode?: number | null;
+    }
+  | {
+      type: "toolCall";
+      id: string;
+      name: string;
+      status: "queued" | "running" | "completed" | "failed";
+      input: string;
+      output: string;
+      createdAt: number;
+      durationMs?: number | null;
     }
   | {
       type: "approvalRequest";
@@ -17,7 +32,15 @@ export type TranscriptItem =
       status: "pending" | "approved" | "denied";
       createdAt: number;
     }
-  | { type: "diff"; id: string; filePath: string; hunks: string[]; createdAt: number };
+  | { type: "diff"; id: string; filePath: string; hunks: string[]; createdAt: number; status?: string }
+  | {
+      type: "event";
+      id: string;
+      title: string;
+      description: string;
+      status: string;
+      createdAt: number;
+    };
 
 export interface ApprovalRequestState {
   id: string | number;

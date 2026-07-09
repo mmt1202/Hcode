@@ -26,6 +26,10 @@ codex-hcode-provider = { workspace = true }
 codex-hcode-skills = { workspace = true }
 codex-hcode-tools = { workspace = true }
 codex-keyring-store = { workspace = true }
+crossterm = { workspace = true }
+reqwest = { workspace = true, features = ["blocking", "json"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
 toml = { workspace = true }
 
 [dev-dependencies]

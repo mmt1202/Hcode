@@ -142,11 +142,11 @@
 
 - 工具目录: `hvigor`、`ohpm`、`hdc`、`hilog`。
 - 候选命令: Windows wrapper 和裸命令名称，例如 `hvigorw.bat` / `hvigor`。
-- 检测输入: 已知可执行路径列表，第一版不扫描系统 PATH，不执行真实工具。
+- 检测输入: 已知可执行路径列表和 app-server/CLI 调用提供的候选路径；检测不执行真实工具。
 - 检测输出: `ToolDetectionSummary`、`ToolDetectionReport`、`DetectedTool`、`DetectionStatus`。
 - 中文摘要: 工具总数、已发现、缺失、每个工具的命令、路径和候选命令。
 
-P2 第一版边界:
+P2 当前执行边界:
 
 - 不执行 `hvigor build`、`ohpm install`、`hdc` 或 `hilog`。
 - 不绕过 Codex execpolicy / approval。
@@ -198,7 +198,7 @@ P3 Skill / Knowledge 基础入口:
 - `HcodeSkillRouter` 当前也支持把 `MigrationRisk` 路由到 `hcode-migration` / `hcode-arkui-state` 和 migration knowledge。
 - P3 当前仍是基础知识与技能入口，不执行真实 patch 自动验证，也不绕过 Codex approval。
 
-P5 迁移复刻第一版:
+P5 迁移复刻当前实现:
 
 - 新增 `codex-hcode-migration` crate，建模源项目技术栈、迁移特征、迁移映射、迁移任务、风险等级和迁移报告。
 - `SourceProjectDetector` 静态识别 Android、React Native、Flutter、小程序、Web/H5 源项目，不执行源项目。
@@ -207,7 +207,7 @@ P5 迁移复刻第一版:
 - 新增 `hcode-migration` skill 和 migration knowledge，支持后续迁移任务路由。
 - 本轮使用 Context7 查询 React Native、Flutter、Android 官方/高信誉文档，确认静态检测所使用的入口和项目配置文件信号。
 
-P4 模型供应商配置第一版:
+P4 模型供应商配置当前实现:
 
 - 新增 `codex-hcode-provider` crate，承载 HCode 的 provider profile、任务策略和配置校验。
 - `HcodeProviderProfile` 支持 `openAiCompatible`、`deepSeek`、`qwen`、`local`、`enterpriseGateway` 五类 provider。
@@ -276,7 +276,7 @@ fixtures 覆盖 10 类场景:
 - `hcode-migration/src/lib.rs` 内置单元测试: React Native 迁移计划、Flutter 页面/状态识别、小程序中文迁移摘要、源项目识别摘要。
 - `hcode-cli/src/lib.rs` 新增迁移入口测试: `migration detect`、`migration plan`、`skills route-migration`。
 - `hcode-skills/src/lib.rs` 新增迁移风险路由测试。
-- P3/P5 skills 已通过 `quick_validate.py` 结构验证，后续仍需要用真实 ArkTS 错误样本和迁移样本做前向验证。
+- P3/P5 skills 已通过 `quick_validate.py` 结构验证，继续使用真实 ArkTS 错误样本和迁移样本做前向验证。
 
 ## 执行命令与结果
 
@@ -467,13 +467,13 @@ fixtures 覆盖 10 类场景:
 - `git diff --check`: 退出码 0，仅 Windows LF/CRLF 提示。
 - `just bazel-lock-update`: 失败，当前环境缺少 `bazel` 命令，`MODULE.bazel.lock` 尚未更新。
 
-### P4 provider request path 第一版
+### P4 provider request path
 
 - `codex-rs/app-server/src/request_processors/hcode_provider_runtime.rs`: 新增 HCode provider runtime overlay，识别 `modelProvider = "hcode:<providerId>"`，读取 `CODEX_HOME/hcode/providers.toml`，校验后将 profile 转成 Codex `ModelProviderInfo` 并临时注入 `model_providers` 配置层。
 - `codex-rs/app-server/src/request_processors/thread_processor.rs`: 在 `thread/start`、cold `thread/resume`、`thread/fork` 加入 HCode provider overlay，未显式指定 `model` 时使用 profile 的 `default_model`。
 - `codex-rs/app-server/src/request_processors/hcode_provider_runtime_tests.rs`: 覆盖 runtime overlay 中 null 字段清理，避免可选字段被 JSON->TOML 转成空字符串。
 - `codex-rs/app-server/tests/suite/v2/thread_start.rs`: 新增 `thread_start_accepts_hcode_provider_profile_without_codex_auth` 和 `hcode_provider_threads_can_resume_and_fork_after_materialization`，验证 HCode provider 启动、物化后恢复、fork，以及不创建 `auth.json`。
-- 当前 request path 第一版只支持可直接转换的 profile，即 `env_key` 远程供应商和 local provider；未解析的 `secret_ref` 仍会被拒绝，等待 HCode secrets 层实现。
+- 当前 request path 支持 `env_key` 远程供应商、local provider，以及通过 HCode 本机加密 secrets 解析的 `secret_ref`。
 
 ### P4 provider request path 验证
 
@@ -486,12 +486,13 @@ fixtures 覆盖 10 类场景:
 
 ### P9 HCode Desktop client implementation
 
-- 新增 `apps/hcode-desktop` React/Vite/TypeScript workspace package，并注册 root scripts：`hcode-desktop:dev/build/test/typecheck/sync-schema`。
+- 新增 `apps/hcode-desktop` Electron Desktop renderer workspace package，并注册 root scripts：`hcode-desktop:desktop:*`、`hcode-desktop:runtime:*`、`hcode-desktop:sync-schema`。React/Vite 仅作为 renderer 工程实现，不作为产品交付形态。
 - 新增 `scripts/sync-app-server-schema.mjs`，从 `codex-rs/app-server-protocol/schema/typescript` 同步完整 TypeScript schema 到前端，保留 `v2` 文件对上层公共类型的相对引用。
-- 新增 app-server JSON-RPC client、mock transport、HCode workflow client，覆盖 `hcodeProvider/config/read`、`hcodeProvider/config/write`、`hcodeDocs/search`、`hcodeProject/analyze`、`hcodeDiagnostics/summarize`、`hcodeMigration/plan`。
+- 新增 app-server JSON-RPC client 和 HCode workflow client。产品运行期通过 Electron 启动/连接真实 `hcode app-server`，renderer WebSocket 消费真实 RPC；测试桩只保留在 `src/test`。
 - 新增 thread reducer、usage selectors、composer trigger parser；`/`、`@`、`$` 触发按光标位置解析，不要求输入框为空或触发符在开头。
 - 新增 Codex-like 主壳：左侧轻导航、中间任务 transcript、底部浮动 composer、右侧 context/HCode inspector、底部 token/cache/cost/status bar。
 - 新增完整设置中心：个人、集成、编码、HCode、归档、关于；覆盖模型与供应商、密钥与安全、知识与记忆、MCP、Plugins、Skills、Bot、权限、沙箱/网络相关入口、Git、环境、工作树、Harmony 工具链、OpenHarmony 文档、迁移复刻、AppGallery、数据、更新、许可证、版本、遥测。
+- 当前 Desktop 已接真实 `thread/list`、`thread/read`、`thread/start`、`turn/start`、`turn/steer`、审批通知、token usage 通知、`hcodeProvider/*`、`hcodeDocs/*`、`hcodeProject/analyze`、`hcodeDiagnostics/summarize`、`hcodeMigration/plan`、`hcodeMigration/generate`、`hcodeTools/detect`、`hcodeTools/buildCommand`、`hcodeSecrets/*`、`hcodeBot/config/*`、`hcodeSettings/read`、`mcpServer*`、`plugin*`、`skills*` 的前端调用链。
 - `pnpm install` 首次因 pnpm strict build policy 要求显式处理 `esbuild` 构建脚本而失败；已将 `pnpm-workspace.yaml` 的 `allowBuilds.esbuild` 设置为 `true`，第二次安装通过，保持 strict 策略不关闭。
 
 ### P9 HCode Desktop 验证
@@ -517,22 +518,21 @@ Reasonix LICENSE 为 MIT。本轮未复制 Reasonix 源码。
 
 ## 当前风险
 
-- 当前 detector/analyzer/summary 仍是第一版结构识别与报告模型，已实现本地 CLI 入口，尚未实现 app-server/Desktop 接入。
+- detector/analyzer/summary 已有 app-server/Desktop 接入点；仍需继续用真实项目和真实日志样本提升识别深度。
 - JSON5 内容识别为轻量文本 sniffing，足够覆盖第一阶段类型判断，但后续复杂配置分析需要结构化解析或更明确的 parser 策略。
-- 本轮已接入本地 `hcode` CLI；provider 与 OpenHarmony docs 已接入 app-server v2 只读 API，其他 detector/analyzer/migration 能力尚未接入 app-server/Desktop。
-- P4 provider 已提供本地 CLI、数据模型、app-server 读写 API，并已接入 thread start/resume/fork request path；尚未接入 Desktop 配置界面，`secret_ref` 仍缺 HCode secrets 层解析。P7 docs API 已提供 indexJson 只读摘要与搜索，但尚未接入 Desktop 文档检索界面。
-- P8 workflow API 已提供项目分析、日志诊断、迁移规划只读入口，但尚未接入 Desktop 工作台，也尚未把真实 Harmony 工具执行接到 approval/execpolicy 链路。
+- 本轮已接入本地 `hcode` CLI；provider、OpenHarmony docs、project analyze、diagnostics、migration plan/generate、tool detection/build-command 已接入 app-server v2 和 Desktop。
+- P4 provider 已提供本地 CLI、数据模型、app-server 读写 API，并已接入 thread start/resume/fork request path 和 Desktop 配置界面；`secret_ref` 已通过 HCode 本机加密 secrets 解析为运行时凭据。
+- P8 workflow API 已提供项目分析、日志诊断、迁移规划/骨架生成入口并接入 Desktop；Harmony 工具执行由 `hcodeTools/buildCommand` 生成 argv，并通过 `command/exec` 走真实 app-server 执行。
 - 安装了本地开发工具 `pwsh`、`cargo-nextest`、`dotslash`，属于仓库工作流依赖，不改变项目源码逻辑。
 
-- P2 当前实现了工具可用性检测模型、命令请求模型、命令结果结构和第一批 hvigor/ohpm/hdc/hilog diagnostics 解析，尚未接入真实命令执行器与 app-server/CLI 调用入口。
-- P2.5 本地 `hcode` CLI 入口已通过本轮统一测试/check/fix，但尚未接入 app-server/Desktop。
+- P2 当前实现了工具可用性检测模型、命令请求模型、命令结果结构和第一批 hvigor/ohpm/hdc/hilog diagnostics 解析；Desktop 已接 `hcodeTools/detect`、`hcodeTools/buildCommand` 和 `command/exec`。
+- P2.5 本地 `hcode` CLI 入口已通过本轮统一测试/check/fix，并作为 Desktop app-server 启动优先入口接入。
 - P3 skills/knowledge 基础入口与 `hcode-skills` 路由模型已通过 Rust 测试和 skill validator；仍缺真实 ArkTS 错误样本前向验证。
-- P5 迁移复刻 IR、CLI 规划入口、skill/knowledge 和路由模型已通过 Rust 测试和 skill validator；仍缺真实迁移样本前向验证，尚未生成/写入目标工程 skeleton。
-- `just bazel-lock-update` 因本机缺少 `bazel` 失败，新增 workspace crate 后仍需要在 Bazel 可用环境同步 `MODULE.bazel.lock`。
-## 下一轮建议自动执行
+- P5 迁移复刻 IR、CLI 规划入口、skill/knowledge 和路由模型已通过 Rust 测试和 skill validator；Desktop 已接 skeleton 生成，写入目标工程仍需经过文件修改审批链。
+- `just bazel-lock-update` 因本机缺少 `bazel` 失败；`MODULE.bazel.lock` 需要在 Bazel 可用环境同步。
+## 当前继续推进事项
 
-1. 接入 Desktop 第一版 HCode 工作台，消费 provider/docs/workflow 只读 API。
-2. 为 P2 `hcode-tools` 增加真实命令执行器，并通过 Codex execpolicy / approval 接入。
-3. 用真实 hvigor/ohpm/hdc/hilog 日志样本继续扩展 diagnostics 规则库与 Skill 路由。
-4. 设计 HCode secrets 层，让 `secret_ref` 能安全解析为运行时凭据引用。
-5. 安装或配置 Bazel 后重新运行 `just bazel-lock-update`，同步 `MODULE.bazel.lock`。
+1. 完善 Desktop usage/cost 聚合、Provider billing 和 Bot gateway runtime。
+2. 用真实 hvigor/ohpm/hdc/hilog 日志样本继续扩展 diagnostics 规则库与 Skill 路由。
+3. 继续完善 Desktop 命令执行结果、诊断摘要和修复建议之间的真实数据联动。
+4. 安装或配置 Bazel 后重新运行 `just bazel-lock-update`，同步 `MODULE.bazel.lock`。

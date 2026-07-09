@@ -13,11 +13,21 @@ export function findComposerTrigger(
 ): ComposerTrigger | null {
   const safeCursor = Math.max(0, Math.min(cursor, value.length));
   const left = value.slice(0, safeCursor);
-  const tokenStart =
-    Math.max(left.lastIndexOf(" "), left.lastIndexOf("\n"), left.lastIndexOf("\t")) +
-    1;
-  const token = value.slice(tokenStart, safeCursor);
-  const trigger = token[0];
+  const triggerStart = Math.max(
+    left.lastIndexOf("/"),
+    left.lastIndexOf("@"),
+    left.lastIndexOf("$"),
+  );
+  if (triggerStart === -1) {
+    return null;
+  }
+
+  const query = value.slice(triggerStart + 1, safeCursor);
+  if (/\s/.test(query)) {
+    return null;
+  }
+
+  const trigger = value[triggerStart];
 
   if (!triggerChars.has(trigger)) {
     return null;
@@ -25,8 +35,8 @@ export function findComposerTrigger(
 
   return {
     end: safeCursor,
-    query: token.slice(1),
-    start: tokenStart,
+    query,
+    start: triggerStart,
     trigger: trigger as ComposerTrigger["trigger"],
   };
 }

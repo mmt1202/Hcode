@@ -1,0 +1,10 @@
+---
+source: tui/src/chatwidget/tests/slash_commands.rs
+expression: popup
+---
+▌ DeepSeek API Key
+▌ The key is stored in the local HCode keyring.
+▌
+▌ Paste API key and press Enter
+
+Press enter to confirm or esc to go back

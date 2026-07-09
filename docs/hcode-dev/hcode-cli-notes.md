@@ -2,9 +2,9 @@
 
 ## 当前定位
 
-`codex-rs/hcode-cli` 是 HCode 的本地可调用入口第一版。
+`codex-rs/hcode-cli` 是 HCode 的本地可调用入口。
 
-目标不是替换 Codex 主 CLI，也不是直接接入 app-server，而是先把已经完成的 HCode Harmony 能力变成一个可独立调用的薄入口，便于后续：
+目标是提供与 Codex CLI 接近的 HCode 启动入口，并承载 Desktop 启动 app-server、Harmony 工具链能力和后续自动任务流：
 
 - 接桌面端。
 - 接 app-server API。

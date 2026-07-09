@@ -8,6 +8,51 @@ use crate::HcodeProviderProfile;
 
 const DEFAULT_RELAY_CONTEXT_WINDOW: u32 = 1_000_000;
 
+const ZHIPU_GLM_MODELS: &[ModelTemplate<'_>] = &[
+    model("glm-4.5", "GLM-4.5", 128_000),
+    model("glm-4.5-air", "GLM-4.5 Air", 128_000),
+    model("glm-4-plus", "GLM-4 Plus", 128_000),
+];
+
+const MOONSHOT_KIMI_MODELS: &[ModelTemplate<'_>] = &[
+    model("kimi-k2-0711-preview", "Kimi K2", 128_000),
+    model("moonshot-v1-128k", "Moonshot V1 128K", 128_000),
+    model("moonshot-v1-32k", "Moonshot V1 32K", 32_000),
+];
+
+const STEPFUN_MODELS: &[ModelTemplate<'_>] = &[
+    model("step-2-16k", "Step 2 16K", 16_000),
+    model("step-2-mini", "Step 2 Mini", 16_000),
+    model("step-1-256k", "Step 1 256K", 256_000),
+];
+
+const MINIMAX_MODELS: &[ModelTemplate<'_>] = &[
+    model("MiniMax-Text-01", "MiniMax Text 01", 1_000_000),
+    model("MiniMax-M1", "MiniMax M1", 1_000_000),
+    model("abab6.5s-chat", "ABAB 6.5s Chat", 245_000),
+];
+
+const VOLCENGINE_ARK_MODELS: &[ModelTemplate<'_>] = &[
+    model("doubao-seed-1-6", "Doubao Seed 1.6", 256_000),
+    model(
+        "doubao-seed-1-6-thinking",
+        "Doubao Seed 1.6 Thinking",
+        256_000,
+    ),
+    model("doubao-1-5-pro-32k", "Doubao 1.5 Pro 32K", 32_000),
+];
+
+const BAIDU_QIANFAN_MODELS: &[ModelTemplate<'_>] = &[
+    model("ernie-4.5-turbo-vl", "ERNIE 4.5 Turbo VL", 128_000),
+    model("ernie-4.5-turbo-128k", "ERNIE 4.5 Turbo 128K", 128_000),
+    model("ernie-x1-turbo-32k", "ERNIE X1 Turbo 32K", 32_000),
+];
+
+const XIAOMI_MIMO_MODELS: &[ModelTemplate<'_>] = &[
+    model("mimo-v1", "MiMo V1", 128_000),
+    model("mimo-v1-thinking", "MiMo V1 Thinking", 128_000),
+];
+
 pub fn built_in_provider_catalog() -> HcodeProviderCatalog {
     HcodeProviderCatalog {
         providers: built_in_provider_templates(),
@@ -44,10 +89,10 @@ pub fn built_in_provider_templates() -> Vec<HcodeProviderProfile> {
             access_method: HcodeProviderAccessMethod::OfficialApi,
             base_url: Some("https://api.deepseek.com/v1"),
             env_key: Some("HCODE_DEEPSEEK_API_KEY"),
-            default_model: Some("deepseek-chat"),
+            default_model: Some("deepseek-v4-pro"),
             models: &[
-                model("deepseek-chat", "DeepSeek Chat", 128_000),
-                model("deepseek-reasoner", "DeepSeek Reasoner", 128_000),
+                model("deepseek-v4-pro", "DeepSeek V4 Pro", 128_000),
+                model("deepseek-v4-flash", "DeepSeek V4 Flash", 128_000),
             ],
             capabilities: &[
                 HcodeModelCapability::Reasoning,
@@ -101,76 +146,69 @@ pub fn built_in_provider_templates() -> Vec<HcodeProviderProfile> {
             priority: 31,
             usage_notes: &["百炼 OpenAI 兼容接入，适合 Qwen Coder 系列"],
         }),
-        china_official(
-            "zhipu-glm",
-            "智谱 GLM",
-            HcodeProviderKind::ZhipuGlm,
-            "https://open.bigmodel.cn/api/paas/v4",
-            "HCODE_ZHIPU_API_KEY",
-            "glm-4.5",
-            "GLM-4.5",
-            128_000,
-        ),
-        china_official(
-            "moonshot-kimi",
-            "Kimi / Moonshot",
-            HcodeProviderKind::MoonshotKimi,
-            "https://api.moonshot.cn/v1",
-            "HCODE_KIMI_API_KEY",
-            "kimi-k2-0711-preview",
-            "Kimi K2",
-            128_000,
-        ),
-        china_official(
-            "stepfun",
-            "阶跃星辰 StepFun",
-            HcodeProviderKind::StepFun,
-            "https://api.stepfun.com/v1",
-            "HCODE_STEPFUN_API_KEY",
-            "step-2-16k",
-            "Step 2",
-            64_000,
-        ),
-        china_official(
-            "minimax",
-            "MiniMax",
-            HcodeProviderKind::MiniMax,
-            "https://api.minimax.chat/v1",
-            "HCODE_MINIMAX_API_KEY",
-            "MiniMax-Text-01",
-            "MiniMax Text",
-            1_000_000,
-        ),
-        china_official(
-            "volcengine-ark",
-            "火山引擎 Ark",
-            HcodeProviderKind::VolcengineArk,
-            "https://ark.cn-beijing.volces.com/api/v3",
-            "HCODE_ARK_API_KEY",
-            "doubao-seed-1-6",
-            "Doubao Seed",
-            256_000,
-        ),
-        china_official(
-            "baidu-qianfan",
-            "百度千帆",
-            HcodeProviderKind::BaiduQianfan,
-            "https://qianfan.baidubce.com/v2",
-            "HCODE_QIANFAN_API_KEY",
-            "ernie-4.5-turbo-vl",
-            "ERNIE 4.5",
-            128_000,
-        ),
-        china_official(
-            "xiaomi-mimo",
-            "小米 MiMo",
-            HcodeProviderKind::XiaomiMimo,
-            "https://api.mimo.xiaomi.com/v1",
-            "HCODE_MIMO_API_KEY",
-            "mimo-v1",
-            "MiMo",
-            128_000,
-        ),
+        china_official(ChinaOfficialTemplate {
+            id: "zhipu-glm",
+            name: "智谱 GLM",
+            kind: HcodeProviderKind::ZhipuGlm,
+            base_url: "https://open.bigmodel.cn/api/paas/v4",
+            env_key: "HCODE_ZHIPU_API_KEY",
+            default_model: "glm-4.5",
+            models: ZHIPU_GLM_MODELS,
+        }),
+        china_official(ChinaOfficialTemplate {
+            id: "moonshot-kimi",
+            name: "Kimi / Moonshot",
+            kind: HcodeProviderKind::MoonshotKimi,
+            base_url: "https://api.moonshot.cn/v1",
+            env_key: "HCODE_KIMI_API_KEY",
+            default_model: "kimi-k2-0711-preview",
+            models: MOONSHOT_KIMI_MODELS,
+        }),
+        china_official(ChinaOfficialTemplate {
+            id: "stepfun",
+            name: "阶跃星辰 StepFun",
+            kind: HcodeProviderKind::StepFun,
+            base_url: "https://api.stepfun.com/v1",
+            env_key: "HCODE_STEPFUN_API_KEY",
+            default_model: "step-2-16k",
+            models: STEPFUN_MODELS,
+        }),
+        china_official(ChinaOfficialTemplate {
+            id: "minimax",
+            name: "MiniMax",
+            kind: HcodeProviderKind::MiniMax,
+            base_url: "https://api.minimax.chat/v1",
+            env_key: "HCODE_MINIMAX_API_KEY",
+            default_model: "MiniMax-Text-01",
+            models: MINIMAX_MODELS,
+        }),
+        china_official(ChinaOfficialTemplate {
+            id: "volcengine-ark",
+            name: "火山引擎 Ark",
+            kind: HcodeProviderKind::VolcengineArk,
+            base_url: "https://ark.cn-beijing.volces.com/api/v3",
+            env_key: "HCODE_ARK_API_KEY",
+            default_model: "doubao-seed-1-6",
+            models: VOLCENGINE_ARK_MODELS,
+        }),
+        china_official(ChinaOfficialTemplate {
+            id: "baidu-qianfan",
+            name: "百度千帆",
+            kind: HcodeProviderKind::BaiduQianfan,
+            base_url: "https://qianfan.baidubce.com/v2",
+            env_key: "HCODE_QIANFAN_API_KEY",
+            default_model: "ernie-4.5-turbo-vl",
+            models: BAIDU_QIANFAN_MODELS,
+        }),
+        china_official(ChinaOfficialTemplate {
+            id: "xiaomi-mimo",
+            name: "小米 MiMo",
+            kind: HcodeProviderKind::XiaomiMimo,
+            base_url: "https://api.mimo.xiaomi.com/v1",
+            env_key: "HCODE_MIMO_API_KEY",
+            default_model: "mimo-v1",
+            models: XIAOMI_MIMO_MODELS,
+        }),
         profile(ProviderTemplate {
             id: "modelscope",
             name: "ModelScope 魔搭",
@@ -194,13 +232,55 @@ pub fn built_in_provider_templates() -> Vec<HcodeProviderProfile> {
             priority: 38,
             usage_notes: &["适合接入魔搭上的开源代码模型"],
         }),
-        relay("siliconflow", "SiliconFlow", "https://api.siliconflow.cn/v1", "HCODE_SILICONFLOW_API_KEY", "Qwen/Qwen3-Coder-480B-A35B-Instruct"),
-        relay("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "HCODE_OPENROUTER_API_KEY", "anthropic/claude-sonnet-4"),
-        relay("runapi", "RunAPI", "https://api.runapi.com/v1", "HCODE_RUNAPI_API_KEY", "qwen/qwen3-coder"),
-        relay("apikey-fun", "APIKEY.FUN", "https://api.apikey.fun/v1", "HCODE_APIKEY_FUN_API_KEY", "qwen/qwen3-coder"),
-        relay("novita", "Novita AI", "https://api.novita.ai/v3/openai", "HCODE_NOVITA_API_KEY", "qwen/qwen3-coder"),
-        relay("jojo-code", "JOJO Code", "https://api.jojo-code.com/v1", "HCODE_JOJO_CODE_API_KEY", "hcode-coder-1m"),
-        relay("custom-relay", "自定义中转 / 聚合网关", "https://relay.example.com/v1", "HCODE_RELAY_API_KEY", "hcode-coder-1m"),
+        relay(
+            "siliconflow",
+            "SiliconFlow",
+            "https://api.siliconflow.cn/v1",
+            "HCODE_SILICONFLOW_API_KEY",
+            "Qwen/Qwen3-Coder-480B-A35B-Instruct",
+        ),
+        relay(
+            "openrouter",
+            "OpenRouter",
+            "https://openrouter.ai/api/v1",
+            "HCODE_OPENROUTER_API_KEY",
+            "anthropic/claude-sonnet-4",
+        ),
+        relay(
+            "runapi",
+            "RunAPI",
+            "https://api.runapi.com/v1",
+            "HCODE_RUNAPI_API_KEY",
+            "qwen/qwen3-coder",
+        ),
+        relay(
+            "apikey-fun",
+            "APIKEY.FUN",
+            "https://api.apikey.fun/v1",
+            "HCODE_APIKEY_FUN_API_KEY",
+            "qwen/qwen3-coder",
+        ),
+        relay(
+            "novita",
+            "Novita AI",
+            "https://api.novita.ai/v3/openai",
+            "HCODE_NOVITA_API_KEY",
+            "qwen/qwen3-coder",
+        ),
+        relay(
+            "jojo-code",
+            "JOJO Code",
+            "https://api.jojo-code.com/v1",
+            "HCODE_JOJO_CODE_API_KEY",
+            "hcode-coder-1m",
+        ),
+        relay(
+            "custom-relay",
+            "自定义中转 / 聚合网关",
+            "https://relay.example.com/v1",
+            "HCODE_RELAY_API_KEY",
+            "hcode-coder-1m",
+        ),
         profile(ProviderTemplate {
             id: "azure-openai",
             name: "Azure OpenAI",
@@ -248,7 +328,11 @@ pub fn built_in_provider_templates() -> Vec<HcodeProviderProfile> {
             base_url: Some("https://models.example.com/v1"),
             env_key: Some("HCODE_ENTERPRISE_MODEL_KEY"),
             default_model: Some("hcode-enterprise-coder"),
-            models: &[model("hcode-enterprise-coder", "HCode Enterprise Coder", 1_000_000)],
+            models: &[model(
+                "hcode-enterprise-coder",
+                "HCode Enterprise Coder",
+                1_000_000,
+            )],
             capabilities: &[
                 HcodeModelCapability::Reasoning,
                 HcodeModelCapability::Code,
@@ -284,26 +368,27 @@ struct ModelTemplate<'a> {
     context_window: u32,
 }
 
-fn china_official(
+struct ChinaOfficialTemplate {
     id: &'static str,
     name: &'static str,
     kind: HcodeProviderKind,
     base_url: &'static str,
     env_key: &'static str,
     default_model: &'static str,
-    model_name: &'static str,
-    context_window: u32,
-) -> HcodeProviderProfile {
+    models: &'static [ModelTemplate<'static>],
+}
+
+fn china_official(template: ChinaOfficialTemplate) -> HcodeProviderProfile {
     profile(ProviderTemplate {
-        id,
-        name,
-        kind,
+        id: template.id,
+        name: template.name,
+        kind: template.kind,
         category: HcodeProviderCategory::ChinaOfficial,
         access_method: HcodeProviderAccessMethod::OfficialApi,
-        base_url: Some(base_url),
-        env_key: Some(env_key),
-        default_model: Some(default_model),
-        models: &[model(default_model, model_name, context_window)],
+        base_url: Some(template.base_url),
+        env_key: Some(template.env_key),
+        default_model: Some(template.default_model),
+        models: template.models,
         capabilities: &[
             HcodeModelCapability::Reasoning,
             HcodeModelCapability::Code,
@@ -333,7 +418,11 @@ fn relay(
         default_model: Some(default_model),
         models: &[
             model(default_model, default_model, DEFAULT_RELAY_CONTEXT_WINDOW),
-            model("custom-model-id", "自定义模型 ID", DEFAULT_RELAY_CONTEXT_WINDOW),
+            model(
+                "custom-model-id",
+                "自定义模型 ID",
+                DEFAULT_RELAY_CONTEXT_WINDOW,
+            ),
         ],
         capabilities: &[
             HcodeModelCapability::Reasoning,
@@ -366,7 +455,9 @@ fn profile(template: ProviderTemplate<'_>) -> HcodeProviderProfile {
             capabilities: Vec::new(),
         })
         .collect::<Vec<_>>();
-    let models = if models.is_empty() && let Some(default_model) = template.default_model {
+    let models = if models.is_empty()
+        && let Some(default_model) = template.default_model
+    {
         vec![HcodeProviderModelProfile {
             id: default_model.to_owned(),
             name: Some(default_model.to_owned()),

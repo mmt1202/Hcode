@@ -1,17 +1,30 @@
 import { useEffect, useMemo, useState } from "react";
 import type { HcodeProviderProfile } from "../../generated/app-server/v2/HcodeProviderProfile";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+import { selectBotPlatformStats } from "../bots/botIntegrationModels";
+import { desktopRuntimeSummary } from "../hcode/desktopRuntimeLabels";
+import { WindowControls } from "../layout/WindowControls";
+
+function providerSecretRef(provider: HcodeProviderProfile) {
+  return `secret::hcode::${provider.id}`;
+}
+
+function quoteList(values: string[]) {
+  return `[${values.map((value) => `"${value}"`).join(", ")}]`;
+}
 
 function buildProviderToml(provider: HcodeProviderProfile) {
-  const envKey = provider.envKey
-    ?? `${provider.id.toUpperCase().replace(/[^A-Z0-9]/g, "_")}_API_KEY`;
   const lines = [
-    `[providers.${provider.id}]`,
+    "[[providers]]",
+    `id = "${provider.id}"`,
+    `name = "${provider.name}"`,
+    `kind = "${provider.kind}"`,
     `base_url = "${provider.baseUrl ?? ""}"`,
     `default_model = "${provider.defaultModel ?? ""}"`,
-    `env_key = "${envKey}"`,
+    provider.kind === "local" ? "" : `secret_ref = "${providerSecretRef(provider)}"`,
+    provider.capabilities.length ? `capabilities = ${quoteList(provider.capabilities)}` : "",
   ];
-  return lines.join("\n");
+  return lines.filter(Boolean).join("\n");
 }
 
 export function ProviderOnboarding({
@@ -21,6 +34,7 @@ export function ProviderOnboarding({
   onContinue: () => void;
   runtime: AppServerRuntimeController;
 }) {
+  const botStats = selectBotPlatformStats(runtime.botStatus?.connections);
   const providers = runtime.providerDefaults?.data ?? [];
   const fallbackProvider = providers[0] ?? null;
   const [selectedProviderId, setSelectedProviderId] = useState(fallbackProvider?.id ?? "");
@@ -36,17 +50,26 @@ export function ProviderOnboarding({
     },
     {
       label: "CodexCLI runtime",
-      status: runtime.connection.userAgent ?? "等待 app-server 握手",
+      status: runtime.connection.desktopRuntime
+        ? `${desktopRuntimeSummary(runtime.connection.desktopRuntime)} · ${runtime.connection.desktopRuntime.runtimeCommand}`
+        : runtime.connection.userAgent ?? "未完成 app-server 握手",
       ok: Boolean(runtime.connection.userAgent),
     },
     {
+      label: "Desktop shell",
+      status: runtime.connection.desktopRuntime
+        ? desktopRuntimeSummary(runtime.connection.desktopRuntime)
+        : "未检测到 Electron preload bridge",
+      ok: Boolean(runtime.connection.desktopRuntime),
+    },
+    {
       label: "Provider presets",
-      status: providers.length > 0 ? `${providers.length} 个厂商配置` : runtime.errors["hcodeProvider/defaults/list"] ?? "等待服务端返回",
+      status: providers.length > 0 ? `${providers.length} 个厂商配置` : runtime.errors["hcodeProvider/defaults/list"] ?? "未返回 provider presets",
       ok: providers.length > 0,
     },
     {
       label: "MCP / Skills / Plugins",
-      status: runtime.mcpServers || runtime.skills || runtime.plugins ? "读取真实配置" : "等待 app-server 返回",
+      status: runtime.mcpServers || runtime.skills || runtime.plugins ? "读取真实配置" : "未返回扩展配置",
       ok: Boolean(runtime.mcpServers || runtime.skills || runtime.plugins),
     },
     {
@@ -56,11 +79,16 @@ export function ProviderOnboarding({
     },
     {
       label: "机器人接入",
-      status: runtime.botConfig?.exists ? `${runtime.botConfig.connectionCount} 个连接配置` : "可在设置中心配置",
-      ok: Boolean(runtime.botConfig?.exists),
+      status: runtime.botStatus
+        ? `${botStats.readyPlatforms}/${botStats.totalPlatforms} 就绪 · ${botStats.configuredCredentials}/${botStats.totalPlatforms} 凭据`
+        : runtime.botConfig?.exists
+          ? `${runtime.botConfig.connectionCount} 个连接配置`
+          : "可在设置中心配置",
+      ok: runtime.botStatus ? botStats.configuredCredentials > 0 : Boolean(runtime.botConfig?.exists),
     },
   ];
   const [configToml, setConfigToml] = useState(selectedProvider ? buildProviderToml(selectedProvider) : "");
+  const [apiKey, setApiKey] = useState("");
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -70,8 +98,25 @@ export function ProviderOnboarding({
   }, [selectedProvider]);
 
   async function saveAndContinue() {
-    setStatus("正在保存 provider 配置...");
+    setStatus("正在保存 provider 配置和本机加密 API Key...");
     try {
+      if (!selectedProvider) {
+        setStatus("请选择模型服务商");
+        return;
+      }
+
+      if (selectedProvider.kind !== "local") {
+        if (!apiKey.trim()) {
+          setStatus("API Key 不能为空");
+          return;
+        }
+        await runtime.saveSecretValue({
+          key: selectedProvider.id,
+          namespace: "hcode",
+          value: apiKey.trim(),
+        });
+      }
+
       const response = await runtime.saveProviderConfig(configToml);
       if (!response.valid) {
         setStatus(`配置未通过校验：${response.issues.length} 个问题`);
@@ -88,14 +133,10 @@ export function ProviderOnboarding({
   return (
     <section className="onboarding-window" aria-label="HCode 首次模型接入">
       <header className="app-titlebar">
-        <div className="window-controls" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="app-title">HCode Desktop - First run setup</div>
+        <WindowControls />
+        <div className="app-title">HCode 首次接入</div>
         <div className="titlebar-status">
-          <span>no Codex login required</span>
+          <span>使用你自己的模型 Key</span>
         </div>
       </header>
       <div className="onboarding-shell">
@@ -103,7 +144,7 @@ export function ProviderOnboarding({
           <div className="side-rail-mark">HC</div>
           <h1>像使用 Codex 一样使用 HCode</h1>
           <p>
-            首次启动只需要选择模型厂商并填写自己的 API Key 引用。后续所有会话都通过 HCode
+            首次启动只需要选择模型厂商并填写自己的 API Key。后续所有会话都通过 HCode
             自己的配置和 app-server 连接真实 CodexCLI 能力。
           </p>
           <ol>
@@ -121,7 +162,7 @@ export function ProviderOnboarding({
           <header className="settings-page-header-inline">
             <div>
               <h2>接入你的模型服务商</h2>
-              <p>内置常用厂商配置；用户只需要选厂商、填 Key、保存后开始会话。</p>
+              <p>内置常用厂商配置；用户选择厂商、填写 Key、保存后开始会话。</p>
             </div>
             <button type="button" onClick={runtime.refresh}>刷新</button>
           </header>
@@ -159,7 +200,7 @@ export function ProviderOnboarding({
                     <strong>{check.label}</strong>
                     <p>{check.status}</p>
                   </div>
-                  <span>{check.ok ? "可用" : "待接入"}</span>
+                  <span>{check.ok ? "可用" : "未就绪"}</span>
                 </article>
               ))}
             </div>
@@ -174,6 +215,17 @@ export function ProviderOnboarding({
                 保存并进入 HCode
               </button>
             </header>
+            <div className="settings-inline-form single">
+              <label>
+                <span>API Key</span>
+                <input
+                  autoComplete="off"
+                  type="password"
+                  value={apiKey}
+                  onChange={(event) => setApiKey(event.target.value)}
+                />
+              </label>
+            </div>
             <textarea
               aria-label="首次接入 provider TOML"
               className="settings-toml-editor"

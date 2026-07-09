@@ -198,6 +198,7 @@ pub(super) fn apply_accepted_model_migration(
         target_default_effort.clone(),
     )));
     app_event_tx.send(AppEvent::PersistModelSelection {
+        provider: None,
         model: target_model,
         effort: Some(target_default_effort),
     });

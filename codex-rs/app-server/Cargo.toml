@@ -52,6 +52,7 @@ codex-hcode-provider = { workspace = true }
 codex-hcode-secrets = { workspace = true }
 codex-hcode-tools = { workspace = true }
 codex-git-utils = { workspace = true }
+codex-secrets = { workspace = true }
 codex-file-watcher = { workspace = true }
 codex-hooks = { workspace = true }
 codex-otel = { workspace = true }

@@ -1,0 +1,9 @@
+{
+  "arch": "x64",
+  "binaries": [
+    "hcode.exe",
+    "codex.exe"
+  ],
+  "platform": "win32",
+  "profile": "debug"
+}

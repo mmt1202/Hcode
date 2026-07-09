@@ -10,6 +10,7 @@ use serde_json::Value as JsonValue;
 use serde_json::json;
 
 use super::JSONRPCErrorError;
+use super::hcode_secrets_processor::resolve_hcode_secret_ref;
 use super::invalid_request;
 
 const HCODE_PROVIDER_PREFIX: &str = "hcode:";
@@ -26,10 +27,26 @@ pub(crate) async fn apply_hcode_provider_overrides(
         return Ok(());
     };
     let profile = read_hcode_provider_profile(codex_home, profile_id).await?;
-    let provider_info = profile.to_codex_model_provider_info().map_err(|message| {
-        invalid_request(format!("invalid HCode provider `{profile_id}`: {message}"))
-    })?;
-    let model = profile.default_model;
+    let secret_value = match profile.secret_ref.as_deref() {
+        Some(secret_ref) if !secret_ref.trim().is_empty() => {
+            Some(resolve_hcode_secret_ref(codex_home, secret_ref)?)
+        }
+        Some(_) | None => None,
+    };
+    let mut runtime_profile = profile.clone();
+    if secret_value.is_some() && runtime_profile.env_key.is_none() {
+        runtime_profile.env_key = Some("HCODE_RUNTIME_MANAGED_SECRET".to_owned());
+    }
+    let mut provider_info = runtime_profile
+        .to_codex_model_provider_info()
+        .map_err(|message| {
+            invalid_request(format!("invalid HCode provider `{profile_id}`: {message}"))
+        })?;
+    if let Some(secret_value) = secret_value {
+        provider_info.env_key = None;
+        provider_info.experimental_bearer_token = Some(secret_value);
+    }
+    let model = runtime_profile.default_model;
     let mut provider_json = serde_json::to_value(provider_info).map_err(|err| {
         invalid_request(format!(
             "failed to serialize HCode provider `{provider_name}`: {err}"

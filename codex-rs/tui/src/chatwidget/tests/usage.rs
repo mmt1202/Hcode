@@ -450,7 +450,11 @@ async fn rate_limit_reset_redemption_allows_ctrl_c_to_quit_while_in_flight() {
 
     chat.show_rate_limit_reset_consuming_popup();
     chat.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
+    assert_matches!(rx.try_recv(), Err(TryRecvError::Empty));
+    assert!(chat.bottom_pane.quit_shortcut_hint_visible());
+    assert!(render_bottom_popup(&chat, /*width*/ 80).contains("Using a reset..."));
 
+    chat.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
     assert_matches!(rx.try_recv(), Ok(AppEvent::Exit(ExitMode::ShutdownFirst)));
     assert!(render_bottom_popup(&chat, /*width*/ 80).contains("Using a reset..."));
 }

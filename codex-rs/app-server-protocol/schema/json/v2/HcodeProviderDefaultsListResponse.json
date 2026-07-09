@@ -15,18 +15,100 @@
       ],
       "type": "string"
     },
+    "HcodeProviderAccessMethod": {
+      "enum": [
+        "officialApi",
+        "openAiCompatible",
+        "relayGateway",
+        "azureOpenAi",
+        "localOpenAiCompatible",
+        "enterpriseGateway"
+      ],
+      "type": "string"
+    },
+    "HcodeProviderCategory": {
+      "enum": [
+        "official",
+        "chinaOfficial",
+        "aggregatorRelay",
+        "thirdParty",
+        "local",
+        "enterprise"
+      ],
+      "type": "string"
+    },
     "HcodeProviderKind": {
       "enum": [
         "openAiCompatible",
         "deepSeek",
         "qwen",
+        "zhipuGlm",
+        "moonshotKimi",
+        "stepFun",
+        "miniMax",
+        "volcengineArk",
+        "baiduQianfan",
+        "xiaomiMimo",
+        "modelScope",
+        "aggregatorRelay",
+        "azureOpenAi",
         "local",
         "enterpriseGateway"
       ],
       "type": "string"
     },
+    "HcodeProviderModelProfile": {
+      "properties": {
+        "capabilities": {
+          "items": {
+            "$ref": "#/definitions/HcodeModelCapability"
+          },
+          "type": "array"
+        },
+        "contextQuota": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "contextWindow": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "capabilities",
+        "id"
+      ],
+      "type": "object"
+    },
     "HcodeProviderProfile": {
       "properties": {
+        "accessMethod": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HcodeProviderAccessMethod"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "baseUrl": {
           "type": [
             "string",
@@ -38,6 +120,32 @@
             "$ref": "#/definitions/HcodeModelCapability"
           },
           "type": "array"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HcodeProviderCategory"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contextQuota": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "defaultContextWindow": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "defaultModel": {
           "type": [
@@ -56,6 +164,12 @@
         },
         "kind": {
           "$ref": "#/definitions/HcodeProviderKind"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/definitions/HcodeProviderModelProfile"
+          },
+          "type": "array"
         },
         "name": {
           "type": "string"
@@ -79,12 +193,19 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "userAgent": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
         "capabilities",
         "id",
         "kind",
+        "models",
         "name",
         "usageNotes"
       ],

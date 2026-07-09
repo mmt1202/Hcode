@@ -713,6 +713,9 @@ pub(crate) enum AppEvent {
     /// Update the current model slug in the running app and widget.
     UpdateModel(String),
 
+    /// Update the current model provider id in the running app and widget.
+    UpdateModelProvider(String),
+
     /// Update the current personality in the running app and widget.
     UpdatePersonality(Personality),
 
@@ -723,6 +726,7 @@ pub(crate) enum AppEvent {
 
     /// Persist the selected model and reasoning effort to the appropriate config.
     PersistModelSelection {
+        provider: Option<String>,
         model: String,
         effort: Option<ReasoningEffort>,
     },
@@ -744,6 +748,7 @@ pub(crate) enum AppEvent {
 
     /// Open the Plan-mode reasoning scope prompt for the selected model/effort.
     OpenPlanReasoningScopePrompt {
+        provider: Option<String>,
         model: String,
         effort: Option<ReasoningEffort>,
     },
@@ -751,6 +756,22 @@ pub(crate) enum AppEvent {
     /// Open the full model picker (non-auto models).
     OpenAllModelsPopup {
         models: Vec<ModelPreset>,
+    },
+
+    /// Open the HCode provider add picker.
+    OpenHcodeModelProviderAddPicker,
+
+    /// Open the HCode provider add flow for a provider template.
+    OpenHcodeModelProviderAddPrompt {
+        provider_id: String,
+    },
+
+    /// Open the API key prompt for the HCode provider add flow.
+    OpenHcodeModelProviderApiKeyPrompt {
+        provider_id: String,
+        provider_name: Option<String>,
+        base_url: Option<String>,
+        user_agent: Option<String>,
     },
 
     /// Open the confirmation prompt before enabling full access mode.

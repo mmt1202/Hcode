@@ -1,0 +1,12 @@
+---
+source: tui/src/chatwidget/tests/slash_commands.rs
+expression: popup
+---
+▌ Custom relay settings
+▌ Edit values, then press Enter
+▌
+▌ Name: 自 定 义 中 转  / 聚 合 网 关
+▌ Base URL: https://relay.example.com/v1
+▌ User-Agent: HCode/1.0
+
+Press enter to confirm or esc to go back

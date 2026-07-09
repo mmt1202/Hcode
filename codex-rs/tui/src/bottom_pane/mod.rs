@@ -162,11 +162,7 @@ pub(crate) const QUIT_SHORTCUT_TIMEOUT: Duration = Duration::from_secs(1);
 const APPROVAL_PROMPT_TYPING_IDLE_DELAY: Duration = Duration::from_secs(1);
 
 /// Whether Ctrl+C/Ctrl+D require a second press to quit.
-///
-/// This UX experiment was enabled by default, but requiring a double press to quit feels janky in
-/// practice (especially for users accustomed to shells and other TUIs). Disable it for now while we
-/// rethink a better quit/interrupt design.
-pub(crate) const DOUBLE_PRESS_QUIT_SHORTCUT_ENABLED: bool = false;
+pub(crate) const DOUBLE_PRESS_QUIT_SHORTCUT_ENABLED: bool = true;
 
 /// The result of offering a cancellation key to a bottom-pane surface.
 ///
@@ -1990,7 +1986,7 @@ mod tests {
     }
 
     #[test]
-    fn ctrl_c_on_modal_consumes_without_showing_quit_hint() {
+    fn ctrl_c_on_modal_consumes_and_shows_quit_hint() {
         let (tx_raw, _rx) = unbounded_channel::<AppEvent>();
         let tx = AppEventSender::new(tx_raw);
         let features = Features::with_defaults();
@@ -2006,7 +2002,7 @@ mod tests {
         });
         pane.push_approval_request(exec_request(), &features);
         assert_eq!(CancellationEvent::Handled, pane.on_ctrl_c());
-        assert!(!pane.quit_shortcut_hint_visible());
+        assert!(pane.quit_shortcut_hint_visible());
         assert_eq!(CancellationEvent::NotHandled, pane.on_ctrl_c());
     }
 

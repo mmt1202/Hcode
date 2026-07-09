@@ -91,6 +91,13 @@ impl TooltipHistoryCell {
             cwd: cwd.to_path_buf(),
         }
     }
+
+    fn is_hcode_compatible_tip(tip: &str) -> bool {
+        let lower = tip.to_ascii_lowercase();
+        !["codex", "openai", "chatgpt", "gpt-"]
+            .iter()
+            .any(|needle| lower.contains(needle))
+    }
 }
 
 impl HistoryCell for TooltipHistoryCell {
@@ -199,6 +206,7 @@ pub(crate) fn new_session_info(
         if config.show_tooltips
             && let Some(tooltips) = tooltip_override
                 .or_else(|| tooltips::get_tooltip(auth_plan, show_fast_status))
+                .filter(|tip| TooltipHistoryCell::is_hcode_compatible_tip(tip))
                 .map(|tip| TooltipHistoryCell::new(tip, &config.cwd))
         {
             parts.push(Box::new(tooltips));
@@ -332,10 +340,10 @@ impl HistoryCell for SessionHeaderHistoryCell {
 
         let make_row = |spans: Vec<Span<'static>>| Line::from(spans);
 
-        // Title line rendered inside the box: ">_ OpenAI Codex (vX)"
+        // Title line rendered inside the box: ">_ HCode (vX)"
         let title_spans: Vec<Span<'static>> = vec![
             Span::from(">_ ").dim(),
-            Span::from("OpenAI Codex").bold(),
+            Span::from("HCode").bold(),
             Span::from(" ").dim(),
             Span::from(format!("(v{})", self.version)).dim(),
         ];
@@ -402,7 +410,7 @@ impl HistoryCell for SessionHeaderHistoryCell {
 
     fn raw_lines(&self) -> Vec<Line<'static>> {
         let mut lines = vec![
-            Line::from(format!("OpenAI Codex (v{})", self.version)),
+            Line::from(format!("HCode (v{})", self.version)),
             Line::from(format!(
                 "model: {}{}",
                 self.model,

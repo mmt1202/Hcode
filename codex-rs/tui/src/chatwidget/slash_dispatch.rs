@@ -677,6 +677,9 @@ impl ChatWidget {
                     }
                 }
             }
+            SlashCommand::Model => {
+                self.dispatch_model_slash_args(trimmed);
+            }
             SlashCommand::Ide => {
                 self.handle_ide_command_args(trimmed);
             }

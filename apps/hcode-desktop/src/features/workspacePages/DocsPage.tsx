@@ -36,7 +36,7 @@ export function DocsPage({ runtime }: { runtime: AppServerRuntimeController }) {
           <p>官方文档索引摘要、source commit 和 @docs 注入状态，全部读取真实 hcodeDocs/index/summary / hcodeDocs/search。</p>
         </div>
         <div className="workspace-page-actions">
-          <span className="settings-state-pill">{docs ? `${docs.documentCount} docs` : "not indexed"}</span>
+          <span className="settings-state-pill">{docs ? `${docs.documentCount} docs` : "索引未就绪"}</span>
         </div>
       </header>
 
@@ -60,7 +60,7 @@ export function DocsPage({ runtime }: { runtime: AppServerRuntimeController }) {
             meta: docs.sourceRepository,
             status: `${docs.documentCount} documents`,
             details: [
-              `Source commit: ${docs.sourceCommit ?? "not returned"}`,
+              `Source commit: ${docs.sourceCommit ?? "未返回"}`,
               "Search method: hcodeDocs/search",
             ],
             badges: ["docs", "@docs"],

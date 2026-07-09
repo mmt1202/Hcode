@@ -720,7 +720,8 @@ fn format_exit_messages(exit_info: AppExitInfo, color_enabled: bool) -> Vec<Stri
         } else {
             resume_cmd
         };
-        lines.push(format!("To continue this session, run {command}"));
+        lines.push("Resume this session with:".to_string());
+        lines.push(command);
     } else if is_fatal && let Some(conversation_id) = conversation_id {
         lines.push(format!("Session ID: {conversation_id}"));
     }
@@ -3164,8 +3165,8 @@ mod tests {
             lines,
             vec![
                 "Token usage: total=2 input=0 output=2".to_string(),
-                "To continue this session, run codex resume 123e4567-e89b-12d3-a456-426614174000"
-                    .to_string(),
+                "Resume this session with:".to_string(),
+                "hcode --resume 123e4567-e89b-12d3-a456-426614174000".to_string(),
             ]
         );
     }
@@ -3181,8 +3182,8 @@ mod tests {
             lines,
             vec![
                 "Token usage: total=2 input=0 output=2".to_string(),
-                "To continue this session, run codex resume 123e4567-e89b-12d3-a456-426614174000"
-                    .to_string(),
+                "Resume this session with:".to_string(),
+                "hcode --resume 123e4567-e89b-12d3-a456-426614174000".to_string(),
             ]
         );
     }
@@ -3194,8 +3195,8 @@ mod tests {
             /*thread_name*/ None,
         );
         let lines = format_exit_messages(exit_info, /*color_enabled*/ true);
-        assert_eq!(lines.len(), 2);
-        assert!(lines[1].contains("\u{1b}[36m"));
+        assert_eq!(lines.len(), 3);
+        assert!(lines[2].contains("\u{1b}[36m"));
     }
 
     #[test]
@@ -3209,7 +3210,8 @@ mod tests {
             lines,
             vec![
                 "Token usage: total=2 input=0 output=2".to_string(),
-                "To continue this session, run codex resume, then select my-thread (123e4567-e89b-12d3-a456-426614174000)".to_string(),
+                "Resume this session with:".to_string(),
+                "hcode --resume 123e4567-e89b-12d3-a456-426614174000".to_string(),
             ]
         );
     }

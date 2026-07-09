@@ -1,24 +1,123 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, shell, type MenuItemConstructorOptions } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+const HCODE_APP_ID = "dev.hcode.desktop";
+const HCODE_PROTOCOL = "hcode";
+const HCODE_MENU_CHANNEL = "hcode:menuCommand";
+const HCODE_OPEN_FILE_CHANNEL = "hcode:openFile";
 const DEFAULT_APP_SERVER_WS_URL = "ws://127.0.0.1:4222";
-const appServerWsUrl = process.env.HCODE_APP_SERVER_WS_URL
+const configuredAppServerWsUrl = process.env.HCODE_APP_SERVER_WS_URL
   ?? process.env.VITE_HCODE_APP_SERVER_WS_URL
-  ?? DEFAULT_APP_SERVER_WS_URL;
+  ?? null;
+const appServerWsUrl = configuredAppServerWsUrl ?? DEFAULT_APP_SERVER_WS_URL;
 const rendererDevUrl = process.env.HCODE_DESKTOP_RENDERER_URL;
-const shouldManageAppServer = process.env.HCODE_DESKTOP_MANAGE_APP_SERVER !== "0";
+const shouldManageAppServer = process.env.HCODE_DESKTOP_MANAGE_APP_SERVER === undefined
+  ? configuredAppServerWsUrl === null
+  : process.env.HCODE_DESKTOP_MANAGE_APP_SERVER !== "0";
 
 let appServerProcess: ChildProcess | null = null;
 let mainWindow: BrowserWindow | null = null;
+let protocolRegistered = false;
+let pendingDeepLinks: string[] = [];
+let pendingWorkspaceFiles: string[] = [];
 
-function appServerCommand() {
-  return process.env.HCODE_CODEX_CLI ?? "codex";
+const singleInstanceLock = app.requestSingleInstanceLock();
+
+if (!singleInstanceLock) {
+  app.quit();
+}
+
+function shouldStartDesktop() {
+  return singleInstanceLock;
+}
+
+type HCodeRuntimeCommandSource = "env" | "packaged" | "development" | "path";
+
+type HCodeRuntimeCommandInfo = {
+  command: string;
+  source: HCodeRuntimeCommandSource;
+};
+
+type HCodeRuntimeManifest = {
+  arch: string;
+  binaries: string[];
+  platform: string;
+  profile: string;
+};
+
+function hcodeExecutableName() {
+  return process.platform === "win32" ? "hcode.exe" : "hcode";
+}
+
+function platformRuntimeDir() {
+  return `${process.platform}-${process.arch}`;
+}
+
+function packagedHcodeRuntimePath() {
+  return join(process.resourcesPath, "bin", platformRuntimeDir(), hcodeExecutableName());
+}
+
+function packagedRuntimeManifestPath() {
+  return join(process.resourcesPath, "bin", "runtime-manifest.json");
+}
+
+function developmentHcodeRuntimePath() {
+  return join(__dirname, "..", "resources", "bin", platformRuntimeDir(), hcodeExecutableName());
+}
+
+function developmentRuntimeManifestPath() {
+  return join(__dirname, "..", "resources", "bin", "runtime-manifest.json");
+}
+
+function rendererDistPath() {
+  return join(__dirname, "..", "dist");
+}
+
+function rendererIndexPath() {
+  return join(rendererDistPath(), "index.html");
+}
+
+function runtimeManifestPath() {
+  return app.isPackaged ? packagedRuntimeManifestPath() : developmentRuntimeManifestPath();
+}
+
+function readRuntimeManifest(): HCodeRuntimeManifest | null {
+  const manifestPath = runtimeManifestPath();
+  if (!existsSync(manifestPath)) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(readFileSync(manifestPath, "utf8")) as HCodeRuntimeManifest;
+  } catch (error) {
+    console.error(`[hcode-desktop] failed to read runtime manifest: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+}
+
+function appServerCommand(): HCodeRuntimeCommandInfo {
+  const configured = process.env.HCODE_CLI ?? process.env.HCODE_CODEX_CLI;
+  if (configured) {
+    return { command: configured, source: "env" };
+  }
+
+  const packaged = packagedHcodeRuntimePath();
+  if (app.isPackaged && existsSync(packaged)) {
+    return { command: packaged, source: "packaged" };
+  }
+
+  const development = developmentHcodeRuntimePath();
+  if (!app.isPackaged && existsSync(development)) {
+    return { command: development, source: "development" };
+  }
+
+  return { command: "hcode", source: "path" };
 }
 
 function startAppServer() {
@@ -26,9 +125,10 @@ function startAppServer() {
     return;
   }
 
-  appServerProcess = spawn(appServerCommand(), ["app-server", "--listen", appServerWsUrl], {
+  const runtimeCommand = appServerCommand();
+  appServerProcess = spawn(runtimeCommand.command, ["app-server", "--listen", appServerWsUrl], {
     env: process.env,
-    shell: process.platform === "win32",
+    shell: process.platform === "win32" && !existsSync(runtimeCommand.command),
     stdio: "ignore",
     windowsHide: true,
   });
@@ -58,12 +158,297 @@ async function loadRenderer(window: BrowserWindow) {
     return;
   }
 
-  const rendererIndex = join(__dirname, "..", "dist", "index.html");
+  const rendererIndex = rendererIndexPath();
   if (!existsSync(rendererIndex)) {
     throw new Error(`Renderer build not found at ${rendererIndex}. Run pnpm --filter @hcode/desktop desktop:build first.`);
   }
 
   await window.loadFile(rendererIndex);
+}
+
+function openExternalIfAllowed(url: string) {
+  try {
+    const parsed = new URL(url);
+    if (["http:", "https:", "mailto:"].includes(parsed.protocol)) {
+      void shell.openExternal(url);
+    }
+  } catch {
+    // Ignore malformed external navigation requests.
+  }
+}
+
+function isRendererNavigationAllowed(url: string) {
+  try {
+    const parsed = new URL(url);
+    if (rendererDevUrl) {
+      return parsed.origin === new URL(rendererDevUrl).origin;
+    }
+
+    if (parsed.protocol !== "file:") {
+      return false;
+    }
+
+    const rendererDistUrl = pathToFileURL(rendererDistPath()).href;
+    return parsed.href.startsWith(rendererDistUrl);
+  } catch {
+    return false;
+  }
+}
+
+function attachWindowNavigationGuards(window: BrowserWindow) {
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalIfAllowed(url);
+    return { action: "deny" };
+  });
+
+  window.webContents.on("will-navigate", (event, url) => {
+    if (isRendererNavigationAllowed(url)) {
+      return;
+    }
+
+    event.preventDefault();
+    openExternalIfAllowed(url);
+  });
+}
+
+function focusMainWindow() {
+  if (!mainWindow) {
+    return;
+  }
+
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  mainWindow.focus();
+}
+
+function normalizeLaunchArg(value: string) {
+  return value.trim().replace(/^"(.*)"$/, "$1");
+}
+
+function collectDeepLinks(argv: string[]) {
+  return argv
+    .map(normalizeLaunchArg)
+    .filter((value) => value.startsWith(`${HCODE_PROTOCOL}://`));
+}
+
+function collectWorkspaceFiles(argv: string[]) {
+  return argv
+    .map(normalizeLaunchArg)
+    .filter((value) => value.toLowerCase().endsWith(".hcode"));
+}
+
+function uniqueRecentDeepLinks(links: string[]) {
+  const unique: string[] = [];
+  for (const link of links) {
+    const normalized = link.trim();
+    if (!normalized) {
+      continue;
+    }
+
+    const existingIndex = unique.indexOf(normalized);
+    if (existingIndex !== -1) {
+      unique.splice(existingIndex, 1);
+    }
+    unique.push(normalized);
+  }
+  return unique.slice(-20);
+}
+
+function recordDeepLinks(links: string[]) {
+  const nextLinks = uniqueRecentDeepLinks(links);
+  if (nextLinks.length === 0) {
+    return;
+  }
+
+  pendingDeepLinks = uniqueRecentDeepLinks([...pendingDeepLinks, ...nextLinks]);
+  if (mainWindow && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send("hcode:deepLink", nextLinks);
+  }
+}
+
+function urlFromWorkspaceFileJson(value: unknown) {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const record = value as Record<string, unknown>;
+  if (typeof record.url === "string" && record.url.startsWith(`${HCODE_PROTOCOL}://`)) {
+    return record.url;
+  }
+
+  if (typeof record.threadId === "string" && record.threadId.trim()) {
+    return `${HCODE_PROTOCOL}://thread/${encodeURIComponent(record.threadId.trim())}`;
+  }
+
+  const cwd = typeof record.cwd === "string" ? record.cwd.trim() : "";
+  const workspace = typeof record.workspace === "string" ? record.workspace.trim() : "";
+  const view = typeof record.view === "string" ? record.view.trim() : "";
+  if (!cwd && !workspace && !view) {
+    return null;
+  }
+
+  const params = new URLSearchParams();
+  if (cwd || workspace) {
+    params.set("cwd", cwd || workspace);
+  }
+  if (view) {
+    params.set("view", view);
+  }
+  return `${HCODE_PROTOCOL}://workspace?${params.toString()}`;
+}
+
+function deepLinkFromWorkspaceFile(filePath: string) {
+  if (!existsSync(filePath)) {
+    return null;
+  }
+
+  try {
+    const content = readFileSync(filePath, "utf8").slice(0, 64 * 1024).trim();
+    const directLink = content.match(/hcode:\/\/[^\s"'<>]+/)?.[0] ?? null;
+    if (directLink) {
+      return directLink;
+    }
+
+    return urlFromWorkspaceFileJson(JSON.parse(content));
+  } catch (error) {
+    console.error(`[hcode-desktop] failed to read workspace link ${filePath}: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+}
+
+function recordWorkspaceFiles(paths: string[]) {
+  const nextPaths = uniqueRecentDeepLinks(paths);
+  if (nextPaths.length === 0) {
+    return;
+  }
+
+  pendingWorkspaceFiles = uniqueRecentDeepLinks([...pendingWorkspaceFiles, ...nextPaths]);
+  if (mainWindow && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send(HCODE_OPEN_FILE_CHANNEL, nextPaths);
+  }
+
+  const fileDeepLinks = nextPaths
+    .map(deepLinkFromWorkspaceFile)
+    .filter((link): link is string => Boolean(link));
+  if (fileDeepLinks.length > 0) {
+    recordDeepLinks(fileDeepLinks);
+  }
+}
+
+function sendMenuCommand(command: string) {
+  if (!mainWindow || mainWindow.webContents.isDestroyed()) {
+    return;
+  }
+
+  mainWindow.webContents.send(HCODE_MENU_CHANNEL, command);
+}
+
+async function selectWorkspaceDirectory() {
+  const result = await dialog.showOpenDialog(mainWindow ?? undefined, {
+    buttonLabel: "打开工作区",
+    properties: ["openDirectory"],
+    title: "选择 HCode 工作区",
+  });
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return null;
+  }
+
+  return result.filePaths[0] ?? null;
+}
+
+async function openWorkspaceDirectoryFromMenu() {
+  const workspacePath = await selectWorkspaceDirectory();
+  if (!workspacePath) {
+    return;
+  }
+
+  const params = new URLSearchParams({ cwd: workspacePath, view: "projects" });
+  recordDeepLinks([`${HCODE_PROTOCOL}://workspace?${params.toString()}`]);
+  focusMainWindow();
+}
+
+function showNativeNotification(options: { body?: string; title?: string }) {
+  const title = options.title?.trim() || "HCode";
+  const body = options.body?.trim() || undefined;
+  if (!Notification.isSupported()) {
+    return { shown: false, supported: false };
+  }
+
+  new Notification({ body, title }).show();
+  return { shown: true, supported: true };
+}
+
+function installApplicationMenu() {
+  const template: MenuItemConstructorOptions[] = [
+    ...(process.platform === "darwin"
+      ? [{
+          label: app.getName(),
+          submenu: [
+            { role: "about" as const },
+            { type: "separator" as const },
+            { role: "services" as const },
+            { type: "separator" as const },
+            { role: "hide" as const },
+            { role: "hideOthers" as const },
+            { role: "unhide" as const },
+            { type: "separator" as const },
+            { role: "quit" as const },
+          ],
+        }]
+      : []),
+    {
+      label: "HCode",
+      submenu: [
+        { accelerator: "CmdOrCtrl+N", click: () => sendMenuCommand("newThread"), label: "新建会话" },
+        { accelerator: "CmdOrCtrl+O", click: () => void openWorkspaceDirectoryFromMenu(), label: "打开工作区..." },
+        { accelerator: "CmdOrCtrl+R", click: () => sendMenuCommand("refreshRuntime"), label: "刷新运行状态" },
+        { type: "separator" },
+        { accelerator: "CmdOrCtrl+Comma", click: () => sendMenuCommand("openSettings"), label: "设置" },
+        { click: () => sendMenuCommand("openWorkspace"), label: "返回工作区" },
+      ],
+    },
+    {
+      label: "视图",
+      submenu: [
+        { accelerator: "CmdOrCtrl+1", click: () => sendMenuCommand("view:transcript"), label: "对话" },
+        { accelerator: "CmdOrCtrl+2", click: () => sendMenuCommand("view:search"), label: "搜索" },
+        { accelerator: "CmdOrCtrl+3", click: () => sendMenuCommand("view:files"), label: "文件" },
+        { accelerator: "CmdOrCtrl+4", click: () => sendMenuCommand("view:docs"), label: "文档" },
+        { accelerator: "CmdOrCtrl+5", click: () => sendMenuCommand("view:usage"), label: "统计" },
+        { accelerator: "CmdOrCtrl+6", click: () => sendMenuCommand("view:bots"), label: "机器人" },
+        { type: "separator" },
+        { role: "toggleDevTools" },
+        { role: "resetZoom" },
+        { role: "zoomIn" },
+        { role: "zoomOut" },
+      ],
+    },
+    {
+      label: "窗口",
+      submenu: [
+        { role: "minimize" },
+        { role: "zoom" },
+        { type: "separator" },
+        { role: "front" },
+      ],
+    },
+  ];
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function registerAppProtocol() {
+  if (app.isPackaged) {
+    return app.setAsDefaultProtocolClient(HCODE_PROTOCOL);
+  }
+
+  if (process.platform === "win32") {
+    return app.setAsDefaultProtocolClient(HCODE_PROTOCOL, process.execPath, process.argv.slice(1));
+  }
+
+  return false;
 }
 
 function createWindow() {
@@ -79,13 +464,24 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       preload: join(__dirname, "preload.js"),
-      sandbox: false,
+      sandbox: true,
     },
     width: 1440,
   });
 
+  attachWindowNavigationGuards(mainWindow);
+
   mainWindow.once("ready-to-show", () => {
     mainWindow?.show();
+  });
+
+  mainWindow.webContents.once("did-finish-load", () => {
+    if (pendingDeepLinks.length > 0 && mainWindow && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send("hcode:deepLink", pendingDeepLinks);
+    }
+    if (pendingWorkspaceFiles.length > 0 && mainWindow && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send(HCODE_OPEN_FILE_CHANNEL, pendingWorkspaceFiles);
+    }
   });
 
   mainWindow.on("closed", () => {
@@ -98,13 +494,96 @@ function createWindow() {
 }
 
 ipcMain.handle("hcode:getAppServerWsUrl", () => appServerWsUrl);
-ipcMain.handle("hcode:getRuntimeInfo", () => ({
-  appServerManaged: shouldManageAppServer,
-  appServerWsUrl,
-  platform: process.platform,
-}));
+ipcMain.handle("hcode:selectWorkspaceDirectory", async () => selectWorkspaceDirectory());
+ipcMain.handle("hcode:notify", (_event, options: { body?: string; title?: string }) => showNativeNotification(options));
+ipcMain.handle("hcode:windowControl", (_event, action: "close" | "maximize" | "minimize") => {
+  const window = BrowserWindow.getFocusedWindow() ?? mainWindow;
+  if (!window) {
+    return { handled: false, maximized: false };
+  }
+
+  if (action === "close") {
+    window.close();
+    return { handled: true, maximized: false };
+  }
+
+  if (action === "minimize") {
+    window.minimize();
+    return { handled: true, maximized: window.isMaximized() };
+  }
+
+  if (window.isMaximized()) {
+    window.unmaximize();
+  } else {
+    window.maximize();
+  }
+
+  return { handled: true, maximized: window.isMaximized() };
+});
+ipcMain.handle("hcode:getRuntimeInfo", () => {
+  const runtimeCommand = appServerCommand();
+  const runtimeManifest = readRuntimeManifest();
+  const expectedRuntimePath = app.isPackaged ? packagedHcodeRuntimePath() : developmentHcodeRuntimePath();
+  return {
+    appId: HCODE_APP_ID,
+    appName: app.getName(),
+    appVersion: app.getVersion(),
+    appServerManaged: shouldManageAppServer,
+    appServerWsUrl,
+    appServerProcessId: appServerProcess?.pid ?? null,
+    documentsPath: app.getPath("documents"),
+    exePath: app.getPath("exe"),
+    expectedRuntimePath,
+    homePath: app.getPath("home"),
+    isPackaged: app.isPackaged,
+    logsPath: app.getPath("logs"),
+    pendingDeepLinks,
+    pendingWorkspaceFiles,
+    platform: process.platform,
+    processId: process.pid,
+    protocol: HCODE_PROTOCOL,
+    protocolRegistered,
+    runtimeExists: existsSync(expectedRuntimePath),
+    runtimeCommand: runtimeCommand.command,
+    runtimeCommandSource: runtimeCommand.source,
+    runtimeManifest,
+    runtimeManifestPath: runtimeManifestPath(),
+    runtimePlatformDir: platformRuntimeDir(),
+    userDataPath: app.getPath("userData"),
+    rendererMode: rendererDevUrl ? "development-url" : "packaged-file",
+  };
+});
+
+if (shouldStartDesktop()) {
+  app.on("second-instance", (_event, argv) => {
+    recordDeepLinks(collectDeepLinks(argv));
+    recordWorkspaceFiles(collectWorkspaceFiles(argv));
+    focusMainWindow();
+  });
+
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    recordDeepLinks([url]);
+    focusMainWindow();
+  });
+
+  app.on("open-file", (event, filePath) => {
+    event.preventDefault();
+    recordWorkspaceFiles([filePath]);
+    focusMainWindow();
+  });
+}
 
 app.whenReady().then(() => {
+  if (!shouldStartDesktop()) return;
+  app.setName("HCode");
+  if (process.platform === "win32") {
+    app.setAppUserModelId(HCODE_APP_ID);
+  }
+  protocolRegistered = registerAppProtocol();
+  installApplicationMenu();
+  recordDeepLinks(collectDeepLinks(process.argv));
+  recordWorkspaceFiles(collectWorkspaceFiles(process.argv));
   startAppServer();
   createWindow();
 

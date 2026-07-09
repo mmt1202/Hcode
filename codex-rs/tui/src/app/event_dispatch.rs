@@ -189,11 +189,8 @@ impl App {
                                             lines.push(usage_line.into());
                                         }
                                         if let Some(command) = summary.resume_hint {
-                                            let spans = vec![
-                                                "To continue this session, run ".into(),
-                                                command.cyan(),
-                                            ];
-                                            lines.push(spans.into());
+                                            lines.push("Resume this session with:".into());
+                                            lines.push(command.cyan().into());
                                         }
                                         self.chat_widget.add_plain_history_lines(lines);
                                     }
@@ -1001,6 +998,12 @@ impl App {
                 self.sync_active_thread_service_tier_to_cached_session()
                     .await;
             }
+            AppEvent::UpdateModelProvider(provider) => {
+                self.config.model_provider_id = provider.clone();
+                self.chat_widget.set_model_provider(&provider);
+                self.sync_active_thread_model_provider_setting(app_server, provider)
+                    .await;
+            }
             AppEvent::UpdatePersonality(personality) => {
                 self.on_update_personality(personality);
                 self.sync_active_thread_personality_setting(app_server, personality)
@@ -1019,12 +1022,36 @@ impl App {
             AppEvent::OpenReasoningPopup { model } => {
                 self.chat_widget.open_reasoning_popup(model);
             }
-            AppEvent::OpenPlanReasoningScopePrompt { model, effort } => {
+            AppEvent::OpenPlanReasoningScopePrompt {
+                provider,
+                model,
+                effort,
+            } => {
                 self.chat_widget
-                    .open_plan_reasoning_scope_prompt(model, effort);
+                    .open_plan_reasoning_scope_prompt(provider, model, effort);
             }
             AppEvent::OpenAllModelsPopup { models } => {
                 self.chat_widget.open_all_models_popup(models);
+            }
+            AppEvent::OpenHcodeModelProviderAddPicker => {
+                self.chat_widget.open_hcode_model_provider_add_picker();
+            }
+            AppEvent::OpenHcodeModelProviderAddPrompt { provider_id } => {
+                self.chat_widget
+                    .open_hcode_model_provider_add_prompt(provider_id);
+            }
+            AppEvent::OpenHcodeModelProviderApiKeyPrompt {
+                provider_id,
+                provider_name,
+                base_url,
+                user_agent,
+            } => {
+                self.chat_widget.open_hcode_model_provider_api_key_prompt(
+                    provider_id,
+                    provider_name,
+                    base_url,
+                    user_agent,
+                );
             }
             AppEvent::OpenFullAccessConfirmation {
                 preset,
@@ -1476,7 +1503,7 @@ impl App {
                                     Line::from(vec!["• ".dim(), "Sandbox ready".into()]),
                                     Line::from(vec![
                                         "  ".into(),
-                                        "Codex can now safely edit files and execute commands in your computer"
+                                        "HCode can now safely edit files and execute commands in your computer"
                                             .dark_gray(),
                                     ]),
                                 ]);
@@ -1509,7 +1536,7 @@ impl App {
                                     Line::from(vec!["• ".dim(), "Sandbox ready".into()]),
                                     Line::from(vec![
                                         "  ".into(),
-                                        "Codex can now safely edit files and execute commands in your computer"
+                                        "HCode can now safely edit files and execute commands in your computer"
                                             .dark_gray(),
                                     ]),
                                 ]);
@@ -1531,10 +1558,15 @@ impl App {
                     let _ = (preset, mode, profile_selection);
                 }
             }
-            AppEvent::PersistModelSelection { model, effort } => {
+            AppEvent::PersistModelSelection {
+                provider,
+                model,
+                effort,
+            } => {
                 match crate::config_update::write_config_batch(
                     app_server.request_handle(),
                     crate::config_update::build_model_selection_edits(
+                        provider.as_deref(),
                         model.as_str(),
                         effort.as_ref(),
                     ),

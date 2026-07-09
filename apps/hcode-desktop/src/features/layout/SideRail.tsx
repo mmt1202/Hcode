@@ -3,6 +3,7 @@ import {
   BookOpen,
   Bot,
   Bug,
+  Folder,
   FolderKanban,
   GitPullRequestArrow,
   ListChecks,
@@ -22,6 +23,7 @@ export type WorkspaceView =
   | "approvals"
   | "usage"
   | "scheduled"
+  | "files"
   | "extensions"
   | "projects"
   | "analysis"
@@ -31,6 +33,28 @@ export type WorkspaceView =
   | "appgallery"
   | "webviewVideo"
   | "bots";
+
+const workspaceViews: WorkspaceView[] = [
+  "transcript",
+  "search",
+  "approvals",
+  "usage",
+  "scheduled",
+  "files",
+  "extensions",
+  "projects",
+  "analysis",
+  "diagnostics",
+  "docs",
+  "migration",
+  "appgallery",
+  "webviewVideo",
+  "bots",
+];
+
+export function isWorkspaceView(value: string | null | undefined): value is WorkspaceView {
+  return Boolean(value && workspaceViews.includes(value as WorkspaceView));
+}
 
 const navGroups: Array<{
   id: string;
@@ -45,6 +69,7 @@ const navGroups: Array<{
       { label: "对话", icon: MessageSquare, view: "transcript" },
       { label: "搜索", icon: Search, view: "search" },
       { label: "审批", icon: GitPullRequestArrow, view: "approvals" },
+      { label: "文件", icon: Folder, view: "files" },
       { label: "已安排", icon: Archive, view: "scheduled" },
       { label: "插件", icon: Puzzle, view: "extensions" },
     ],

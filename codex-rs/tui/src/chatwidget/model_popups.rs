@@ -4,6 +4,10 @@
 //! into another, especially while Plan mode is active.
 
 use super::*;
+use codex_hcode_provider::HcodeProviderConfig;
+use codex_hcode_provider::HcodeProviderProfile;
+use codex_protocol::openai_models::ReasoningEffortPreset;
+use codex_protocol::openai_models::default_input_modalities;
 
 impl ChatWidget {
     /// Open a popup to choose a quick auto model. Selecting "All models"
@@ -17,7 +21,7 @@ impl ChatWidget {
             return;
         }
 
-        let presets: Vec<ModelPreset> = match self.model_catalog.try_list_models() {
+        let presets: Vec<ModelPreset> = match self.model_presets_for_picker() {
             Ok(models) => models,
             Err(_) => {
                 self.add_info_message(
@@ -28,6 +32,129 @@ impl ChatWidget {
             }
         };
         self.open_model_popup_with_presets(presets);
+    }
+
+    fn model_presets_for_picker(&self) -> Result<Vec<ModelPreset>, std::convert::Infallible> {
+        if self.config.model_provider_id.starts_with("hcode:") {
+            return Ok(self.hcode_model_presets());
+        }
+        self.model_catalog.try_list_models()
+    }
+
+    fn hcode_model_presets(&self) -> Vec<ModelPreset> {
+        let mut presets = self
+            .read_hcode_provider_models_from_disk()
+            .unwrap_or_default();
+        if presets.is_empty() {
+            presets.push(self.fallback_current_model_preset());
+        }
+        presets
+    }
+
+    fn read_hcode_provider_models_from_disk(&self) -> Option<Vec<ModelPreset>> {
+        let path = self
+            .config
+            .codex_home
+            .join("hcode")
+            .join("providers.toml")
+            .into_path_buf();
+        let raw = std::fs::read_to_string(path).ok()?;
+        let config = toml::from_str::<HcodeProviderConfig>(&raw).ok()?;
+        let current_model = self.current_model();
+        let mut presets = config
+            .providers
+            .iter()
+            .flat_map(|provider| {
+                provider.models.iter().filter_map(|model| {
+                    let trimmed = model.id.trim();
+                    (!trimmed.is_empty()).then(|| {
+                        Self::hcode_model_preset(
+                            trimmed,
+                            trimmed == current_model
+                                && self.config.model_provider_id
+                                    == hcode_provider_runtime_id(provider.id.as_str()),
+                            provider.default_model.as_deref() == Some(trimmed),
+                            Some(provider),
+                        )
+                    })
+                })
+            })
+            .collect::<Vec<_>>();
+
+        if !presets.iter().any(|preset| preset.model == current_model) {
+            presets.insert(0, self.fallback_current_model_preset());
+        }
+        Some(presets)
+    }
+
+    fn fallback_current_model_preset(&self) -> ModelPreset {
+        Self::hcode_model_preset(
+            self.current_model(),
+            /*is_current*/ true,
+            /*is_default*/ true,
+            /*provider*/ None,
+        )
+    }
+
+    fn hcode_model_preset(
+        model: &str,
+        is_current: bool,
+        is_default: bool,
+        provider: Option<&HcodeProviderProfile>,
+    ) -> ModelPreset {
+        let display_name = model.to_string();
+        let description = match provider {
+            Some(provider) => provider.name.clone(),
+            None if is_current => "Current HCode provider model".to_string(),
+            None => "Configured in HCode provider".to_string(),
+        };
+        ModelPreset {
+            id: provider.map_or_else(
+                || model.to_string(),
+                |provider| format!("{}::{model}", hcode_provider_runtime_id(&provider.id)),
+            ),
+            model: model.to_string(),
+            display_name,
+            description,
+            default_reasoning_effort: ReasoningEffortConfig::Medium,
+            supported_reasoning_efforts: Self::hcode_reasoning_effort_presets(),
+            supports_personality: false,
+            additional_speed_tiers: Vec::new(),
+            service_tiers: Vec::new(),
+            default_service_tier: None,
+            is_default,
+            upgrade: None,
+            show_in_picker: true,
+            availability_nux: None,
+            supported_in_api: true,
+            input_modalities: default_input_modalities(),
+        }
+    }
+
+    fn hcode_reasoning_effort_presets() -> Vec<ReasoningEffortPreset> {
+        vec![
+            ReasoningEffortPreset {
+                effort: ReasoningEffortConfig::Low,
+                description: "Fast responses with lighter reasoning".to_string(),
+            },
+            ReasoningEffortPreset {
+                effort: ReasoningEffortConfig::Medium,
+                description: "Balances speed and reasoning depth for everyday tasks".to_string(),
+            },
+            ReasoningEffortPreset {
+                effort: ReasoningEffortConfig::High,
+                description: "Greater reasoning depth for complex problems".to_string(),
+            },
+            ReasoningEffortPreset {
+                effort: ReasoningEffortConfig::XHigh,
+                description: "Extra high reasoning depth for complex problems".to_string(),
+            },
+        ]
+    }
+
+    fn hcode_provider_for_preset_id(preset_id: &str) -> Option<String> {
+        let (provider, _) = preset_id.split_once("::")?;
+        provider.starts_with("hcode:").then(|| provider.to_string())
     }
 
     fn model_menu_header(&self, title: &str, subtitle: &str) -> Box<dyn Renderable> {
@@ -98,11 +225,13 @@ impl ChatWidget {
                 let description =
                     (!preset.description.is_empty()).then_some(preset.description.clone());
                 let model = preset.model.clone();
+                let provider = Self::hcode_provider_for_preset_id(&preset.id);
                 let should_prompt_plan_mode_scope = self.should_prompt_plan_mode_reasoning_scope(
                     model.as_str(),
                     Some(preset.default_reasoning_effort.clone()),
                 );
                 let actions = Self::model_selection_actions(
+                    provider,
                     model.clone(),
                     Some(preset.default_reasoning_effort.clone()),
                     should_prompt_plan_mode_scope,
@@ -201,9 +330,17 @@ impl ChatWidget {
             });
         }
 
+        if self.config.model_provider_id.starts_with("hcode:") {
+            items.push(Self::hcode_add_model_provider_item());
+        }
+
         let header = self.model_menu_header(
             "Select Model and Effort",
-            "Access legacy models by running codex -m <model_name> or in your config.toml",
+            if self.config.model_provider_id.starts_with("hcode:") {
+                "Available models come from configured HCode providers."
+            } else {
+                "Access legacy models by running codex -m <model_name> or in your config.toml"
+            },
         );
         self.bottom_pane.show_selection_view(SelectionViewParams {
             footer_hint: Some(self.bottom_pane.standard_popup_hint_line()),
@@ -213,7 +350,23 @@ impl ChatWidget {
         });
     }
 
+    fn hcode_add_model_provider_item() -> SelectionItem {
+        SelectionItem {
+            name: "Add model provider".to_string(),
+            description: Some(
+                "Add DeepSeek, Qwen, GLM, custom relay, or another provider".to_string(),
+            ),
+            actions: vec![Box::new(|tx| {
+                tx.send(AppEvent::OpenHcodeModelProviderAddPicker);
+            })],
+            dismiss_on_select: true,
+            search_value: Some("add model provider hcode deepseek qwen glm relay".to_string()),
+            ..Default::default()
+        }
+    }
+
     fn model_selection_actions(
+        provider_for_action: Option<String>,
         model_for_action: String,
         effort_for_action: Option<ReasoningEffortConfig>,
         should_prompt_plan_mode_scope: bool,
@@ -221,15 +374,20 @@ impl ChatWidget {
         vec![Box::new(move |tx| {
             if should_prompt_plan_mode_scope {
                 tx.send(AppEvent::OpenPlanReasoningScopePrompt {
+                    provider: provider_for_action.clone(),
                     model: model_for_action.clone(),
                     effort: effort_for_action.clone(),
                 });
                 return;
             }
 
+            if let Some(provider) = provider_for_action.clone() {
+                tx.send(AppEvent::UpdateModelProvider(provider));
+            }
             tx.send(AppEvent::UpdateModel(model_for_action.clone()));
             tx.send(AppEvent::UpdateReasoningEffort(effort_for_action.clone()));
             tx.send(AppEvent::PersistModelSelection {
+                provider: provider_for_action.clone(),
                 model: model_for_action.clone(),
                 effort: effort_for_action.clone(),
             });
@@ -258,6 +416,7 @@ impl ChatWidget {
 
     pub(crate) fn open_plan_reasoning_scope_prompt(
         &mut self,
+        provider: Option<String>,
         model: String,
         effort: Option<ReasoningEffortConfig>,
     ) {
@@ -303,18 +462,26 @@ impl ChatWidget {
         let plan_only_actions: Vec<SelectionAction> = vec![Box::new({
             let model = model.clone();
             let effort = effort.clone();
+            let provider = provider.clone();
             move |tx| {
+                if let Some(provider) = provider.clone() {
+                    tx.send(AppEvent::UpdateModelProvider(provider));
+                }
                 tx.send(AppEvent::UpdateModel(model.clone()));
                 tx.send(AppEvent::UpdatePlanModeReasoningEffort(effort.clone()));
                 tx.send(AppEvent::PersistPlanModeReasoningEffort(effort.clone()));
             }
         })];
         let all_modes_actions: Vec<SelectionAction> = vec![Box::new(move |tx| {
+            if let Some(provider) = provider.clone() {
+                tx.send(AppEvent::UpdateModelProvider(provider));
+            }
             tx.send(AppEvent::UpdateModel(model.clone()));
             tx.send(AppEvent::UpdateReasoningEffort(effort.clone()));
             tx.send(AppEvent::UpdatePlanModeReasoningEffort(effort.clone()));
             tx.send(AppEvent::PersistPlanModeReasoningEffort(effort.clone()));
             tx.send(AppEvent::PersistModelSelection {
+                provider: provider.clone(),
                 model: model.clone(),
                 effort: effort.clone(),
             });
@@ -386,16 +553,18 @@ impl ChatWidget {
         if choices.len() == 1 {
             let selected_effort = choices.first().cloned();
             let selected_model = preset.model;
+            let selected_provider = Self::hcode_provider_for_preset_id(&preset.id);
             if self
                 .should_prompt_plan_mode_reasoning_scope(&selected_model, selected_effort.clone())
             {
                 self.app_event_tx
                     .send(AppEvent::OpenPlanReasoningScopePrompt {
+                        provider: selected_provider,
                         model: selected_model,
                         effort: selected_effort,
                     });
             } else {
-                self.apply_model_and_effort(selected_model, selected_effort);
+                self.apply_model_and_effort(selected_provider, selected_model, selected_effort);
             }
             return;
         }
@@ -407,6 +576,7 @@ impl ChatWidget {
             .or(Some(default_effort));
 
         let model_slug = preset.model.to_string();
+        let provider_for_model = Self::hcode_provider_for_preset_id(&preset.id);
         let is_current_model = self.current_model() == preset.model.as_str();
         let highlight_choice = if is_current_model {
             if in_plan_mode {
@@ -451,6 +621,7 @@ impl ChatWidget {
             };
 
             let model_for_action = model_slug.clone();
+            let provider_for_action = provider_for_model.clone();
             let choice_effort = Some(effort);
             let should_prompt_plan_mode_scope = self.should_prompt_plan_mode_reasoning_scope(
                 model_slug.as_str(),
@@ -459,13 +630,18 @@ impl ChatWidget {
             let actions: Vec<SelectionAction> = vec![Box::new(move |tx| {
                 if should_prompt_plan_mode_scope {
                     tx.send(AppEvent::OpenPlanReasoningScopePrompt {
+                        provider: provider_for_action.clone(),
                         model: model_for_action.clone(),
                         effort: choice_effort.clone(),
                     });
                 } else {
+                    if let Some(provider) = provider_for_action.clone() {
+                        tx.send(AppEvent::UpdateModelProvider(provider));
+                    }
                     tx.send(AppEvent::UpdateModel(model_for_action.clone()));
                     tx.send(AppEvent::UpdateReasoningEffort(choice_effort.clone()));
                     tx.send(AppEvent::PersistModelSelection {
+                        provider: provider_for_action.clone(),
                         model: model_for_action.clone(),
                         effort: choice_effort.clone(),
                     });
@@ -528,9 +704,25 @@ impl ChatWidget {
             .send(AppEvent::UpdateReasoningEffort(effort));
     }
 
-    fn apply_model_and_effort(&self, model: String, effort: Option<ReasoningEffortConfig>) {
+    fn apply_model_and_effort(
+        &self,
+        provider: Option<String>,
+        model: String,
+        effort: Option<ReasoningEffortConfig>,
+    ) {
+        if let Some(provider) = provider.clone() {
+            self.app_event_tx
+                .send(AppEvent::UpdateModelProvider(provider));
+        }
         self.apply_model_and_effort_without_persist(model.clone(), effort.clone());
-        self.app_event_tx
-            .send(AppEvent::PersistModelSelection { model, effort });
+        self.app_event_tx.send(AppEvent::PersistModelSelection {
+            provider,
+            model,
+            effort,
+        });
     }
+}
+
+fn hcode_provider_runtime_id(provider_id: &str) -> String {
+    format!("hcode:{provider_id}")
 }

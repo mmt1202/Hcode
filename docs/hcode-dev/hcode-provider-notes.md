@@ -4,7 +4,7 @@
 
 HCode provider 模块用于承接“用户自配模型供应商 key/base URL”的产品方向。
 
-第一阶段不重写 Codex `model-provider`，也不接管 Codex 登录流程。新增的 `codex-hcode-provider` 只负责:
+当前实现不重写 Codex `model-provider`，也不接管 Codex 登录流程。`codex-hcode-provider` 负责:
 
 - 描述 HCode 可识别的供应商配置。
 - 校验配置里不能出现明文 API key。
@@ -17,7 +17,7 @@ HCode provider 模块用于承接“用户自配模型供应商 key/base URL”�
 HCode provider 配置允许:
 
 - `env_key`: 环境变量名，例如 `DEEPSEEK_API_KEY`。
-- `secret_ref`: 后续接入本地密钥管理或企业密钥系统的引用。
+- `secret_ref`: 本地密钥管理或企业密钥系统的引用。
 
 HCode provider 配置禁止:
 
@@ -96,11 +96,11 @@ documentation = ["local", "enterprise"]
 
 边界:
 
-- app-server 不读取用户真实环境变量值。
+- app-server 不回显用户真实密钥值；`secret_ref` 通过本机加密 secrets 解析为运行时凭据。
 - app-server 不读取任意 provider 配置文件路径；持久化只使用 `CODEX_HOME/hcode/providers.toml`。
 - app-server 不写 `.codex` auth/config，也不写 `auth.json`。
 - app-server 不触发 Codex/OpenAI 登录流程。
-- request path 第一阶段只支持可直接转换为 Codex provider 的 profile；未解析的 `secret_ref` 会被拒绝，等 HCode secrets 层把它解析为 `env_key` 后再接入。
+- request path 支持 `env_key`、`env:` 引用和 `secret::namespace::key` / `namespace/key` 形式的 `secret_ref`；明文 key 不写入 provider 配置。
 
 ## 验证状态
 
@@ -114,9 +114,9 @@ documentation = ["local", "enterprise"]
 - app-server provider request path 本轮新增，目标覆盖 `modelProvider = "hcode:<providerId>"` 的 thread start/resume/fork runtime overlay；验证结果见执行报告最新追加章节。
 - `just bazel-lock-update` 仍因本机缺少 `bazel` 失败，`MODULE.bazel.lock` 未更新。
 
-## 后续接入
+## 正式接入路径
 
-后续应把该模块接入:
+该模块的正式客户端接入面:
 
 - HCode Desktop: 模型配置页面、任务模板默认模型选择。
 - Secrets: 将 `secret_ref` 映射到本地或企业密钥系统。

@@ -191,9 +191,8 @@ impl HcodeProviderProfile {
 
         let http_headers = self.user_agent.as_ref().and_then(|user_agent| {
             let user_agent = user_agent.trim();
-            (!user_agent.is_empty()).then(|| {
-                HashMap::from([("User-Agent".to_owned(), user_agent.to_owned())])
-            })
+            (!user_agent.is_empty())
+                .then(|| HashMap::from([("User-Agent".to_owned(), user_agent.to_owned())]))
         });
 
         Ok(ModelProviderInfo {
@@ -204,7 +203,7 @@ impl HcodeProviderProfile {
             experimental_bearer_token: None,
             auth: None,
             aws: None,
-            wire_api: WireApi::Responses,
+            wire_api: WireApi::ChatCompletions,
             query_params: None,
             http_headers,
             env_http_headers: None,
@@ -344,10 +343,23 @@ fn validate_provider_profile(provider: &HcodeProviderProfile) -> Vec<HcodeProvid
         ));
     }
 
-    reject_empty_optional_string(&mut issues, provider_id.clone(), "default_model", &provider.default_model);
-    reject_empty_optional_string(&mut issues, provider_id.clone(), "user_agent", &provider.user_agent);
+    reject_empty_optional_string(
+        &mut issues,
+        provider_id.clone(),
+        "default_model",
+        &provider.default_model,
+    );
+    reject_empty_optional_string(
+        &mut issues,
+        provider_id.clone(),
+        "user_agent",
+        &provider.user_agent,
+    );
 
-    if provider.default_context_window.is_some_and(|value| value == 0) {
+    if provider
+        .default_context_window
+        .is_some_and(|value| value == 0)
+    {
         issues.push(issue(
             provider_id.clone(),
             "default_context_window",
@@ -470,7 +482,10 @@ fn validate_provider_models(
 
     if let Some(default_model) = &provider.default_model
         && !provider.models.is_empty()
-        && !provider.models.iter().any(|model| model.id == *default_model)
+        && !provider
+            .models
+            .iter()
+            .any(|model| model.id == *default_model)
     {
         issues.push(issue(
             provider_id,

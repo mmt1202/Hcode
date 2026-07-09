@@ -11,7 +11,7 @@ path = "src/lib.rs"
 doctest = false
 
 [[bin]]
-name = "codex-windows-sandbox-setup"
+name = "hcode-windows-sandbox-setup"
 path = "src/bin/setup_main/main.rs"
 
 [[bin]]

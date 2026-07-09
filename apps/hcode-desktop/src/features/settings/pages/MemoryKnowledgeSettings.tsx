@@ -1,5 +1,10 @@
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
+import { useState } from "react";
+import type { ConversationSummary } from "../../../generated/app-server/ConversationSummary";
+import type { HcodeDocsSearchResponse } from "../../../generated/app-server/v2/HcodeDocsSearchResponse";
 import { SettingsDataList } from "./SettingsDataList";
+
+const defaultDocsIndex = "knowledge/openharmony-docs-index.json";
 
 export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntimeController }) {
   const docsSummary = runtime.docsSummary;
@@ -8,7 +13,46 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
     0,
   ) ?? 0;
   const secretCount = runtime.hcodeSettings?.secretCount ?? runtime.secrets?.secrets.length ?? 0;
-  const toolchainRoot = runtime.hcodeSettings?.toolchainWorkspaceRoot ?? runtime.selectedThread?.cwd ?? "not returned";
+  const toolchainRoot = runtime.hcodeSettings?.toolchainWorkspaceRoot ?? runtime.selectedThread?.cwd ?? "未返回";
+  const [docsQuery, setDocsQuery] = useState("ArkTS");
+  const [docsResult, setDocsResult] = useState<HcodeDocsSearchResponse | null>(null);
+  const [summary, setSummary] = useState<ConversationSummary | null>(null);
+  const [operationState, setOperationState] = useState<string | null>(null);
+
+  async function searchDocs() {
+    const query = docsQuery.trim();
+    if (!query) {
+      setOperationState("请输入文档搜索关键词");
+      return;
+    }
+
+    setOperationState("正在搜索知识库...");
+    try {
+      const response = await runtime.searchDocs({ indexJson: defaultDocsIndex, limit: 8, query });
+      setDocsResult(response);
+      setOperationState(`已返回 ${response.results.length} 条真实文档结果`);
+    } catch (error) {
+      setDocsResult(null);
+      setOperationState(error instanceof Error ? error.message : "文档搜索失败");
+    }
+  }
+
+  async function readConversationSummary() {
+    if (!runtime.selectedThreadId) {
+      setOperationState("请先选择真实线程");
+      return;
+    }
+
+    setOperationState("正在读取会话摘要...");
+    try {
+      const response = await runtime.readConversationSummary({ conversationId: runtime.selectedThreadId });
+      setSummary(response.summary);
+      setOperationState("会话摘要已返回");
+    } catch (error) {
+      setSummary(null);
+      setOperationState(error instanceof Error ? error.message : "会话摘要读取失败");
+    }
+  }
 
   return (
     <div className="settings-form-surface">
@@ -29,12 +73,34 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
           </div>
           <div>
             <span>Workspace</span>
-            <strong>{runtime.hcodeSettings ? "ready" : "pending"}</strong>
+            <strong>{runtime.hcodeSettings ? "ready" : "未返回"}</strong>
           </div>
         </div>
         {runtime.errors["hcodeDocs/index/summary"] ? (
           <p className="integration-note">{runtime.errors["hcodeDocs/index/summary"]}</p>
         ) : null}
+        {operationState ? <p className="integration-note">{operationState}</p> : null}
+      </section>
+
+      <section className="settings-field-group">
+        <header className="settings-card-header">
+          <div>
+            <h2>Knowledge actions</h2>
+            <p>从真实 docs index 和当前线程读取知识上下文，不使用静态条目。</p>
+          </div>
+          <button type="button" onClick={() => void readConversationSummary()}>
+            读取会话摘要
+          </button>
+        </header>
+        <div className="settings-inline-form single">
+          <label>
+            <span>Docs query</span>
+            <input value={docsQuery} onChange={(event) => setDocsQuery(event.target.value)} />
+          </label>
+          <button type="button" onClick={() => void searchDocs()}>
+            搜索 docs
+          </button>
+        </div>
       </section>
 
       <SettingsDataList
@@ -47,7 +113,7 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
             meta: docsSummary.sourceRepository,
             status: `${docsSummary.documentCount} documents`,
             details: [
-              `Source commit: ${docsSummary.sourceCommit ?? "not returned"}`,
+              `Source commit: ${docsSummary.sourceCommit ?? "未返回"}`,
               `Search API: hcodeDocs/search`,
               `Summary API: hcodeDocs/index/summary`,
             ],
@@ -57,8 +123,48 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
       />
 
       <SettingsDataList
+        title="Docs search results"
+        emptyLabel="尚未执行真实 docs 搜索。"
+        items={(docsResult?.results ?? []).map((item) => ({
+          id: item.relativePath,
+          label: item.title,
+          meta: item.snippet,
+          status: item.score.toFixed(1),
+          details: [
+            `Path: ${item.relativePath}`,
+            `Headings: ${item.headings.join(", ") || "none"}`,
+            `Source URL: ${item.sourceUrl}`,
+          ],
+          badges: item.matchedTerms,
+        }))}
+      />
+
+      <SettingsDataList
+        title="Conversation summary"
+        emptyLabel="尚未读取当前线程会话摘要。"
+        items={summary ? [
+          {
+            id: String(summary.conversationId),
+            label: summary.preview || String(summary.conversationId),
+            meta: summary.cwd,
+            status: summary.modelProvider,
+            details: [
+              `Path: ${summary.path}`,
+              `Source: ${summary.source}`,
+              `CLI: ${summary.cliVersion}`,
+              `Timestamp: ${summary.timestamp ?? "--"}`,
+              `Updated: ${summary.updatedAt ?? "--"}`,
+              `Git branch: ${summary.gitInfo?.branch ?? "--"}`,
+              `Git sha: ${summary.gitInfo?.sha ?? "--"}`,
+            ],
+            badges: ["getConversationSummary"],
+          },
+        ] : []}
+      />
+
+      <SettingsDataList
         title="Knowledge context inputs"
-        emptyLabel="No knowledge context inputs returned."
+        emptyLabel="app-server 尚未返回知识上下文输入。"
         items={[
           {
             id: "workspace",
@@ -67,7 +173,7 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
             status: runtime.selectedThread?.status ?? runtime.connection.status,
             details: [
               `Selected thread: ${runtime.selectedThread?.threadId ?? "none"}`,
-              `Toolchain summary: ${runtime.hcodeSettings?.toolchainSummary ?? "not returned"}`,
+              `Toolchain summary: ${runtime.hcodeSettings?.toolchainSummary ?? "未返回"}`,
             ],
             badges: ["thread", "toolchain"],
           },
@@ -77,7 +183,7 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
             meta: `${skillCount} skills returned by skills/list`,
             status: skillCount > 0 ? "available" : "empty",
             details: [
-              `Roots: ${runtime.skills?.data.map((entry) => entry.cwd).join(", ") || "not returned"}`,
+              `Roots: ${runtime.skills?.data.map((entry) => entry.cwd).join(", ") || "未返回"}`,
             ],
             badges: ["skills"],
           },
@@ -85,10 +191,10 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
             id: "secrets",
             label: "Secret references",
             meta: `${secretCount} secret refs available to provider and bot config`,
-            status: runtime.secrets ? "read" : "pending",
+            status: runtime.secrets ? "已读取" : "未返回",
             details: [
-              `Provider config: ${runtime.hcodeSettings?.providerConfigExists ? "exists" : "not reported"}`,
-              `Bot config: ${runtime.hcodeSettings?.botConfigExists ? "exists" : "not reported"}`,
+              `Provider config: ${runtime.hcodeSettings?.providerConfigExists ? "exists" : "未返回"}`,
+              `Bot config: ${runtime.hcodeSettings?.botConfigExists ? "exists" : "未返回"}`,
             ],
             badges: ["provider", "bot"],
           },
@@ -96,32 +202,32 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
       />
 
       <SettingsDataList
-        title="Memory integration status"
-        emptyLabel="No memory integration status."
+        title="记忆集成状态"
+        emptyLabel="没有记忆集成状态。"
         items={[
           {
             id: "user-memory",
             label: "User memory",
-            meta: "No app-server memory/read API is exposed in the current runtime client.",
-            status: "pending API",
+            meta: "app-server 已暴露 thread/memoryMode/set 与 memory/reset；读取侧通过线程 item memoryCitation 展示。",
+            status: runtime.connection.status,
           },
           {
             id: "project-memory",
             label: "Project memory",
-            meta: "No app-server project-memory list/write API is exposed in the current runtime client.",
-            status: "pending API",
+            meta: `Workspace: ${toolchainRoot}`,
+            status: runtime.selectedThread ? "thread selected" : "waiting",
           },
           {
             id: "memory-compiler",
             label: "Memory compiler",
-            meta: "Context compilation must stay bounded before this is wired into model context.",
-            status: "pending API",
+            meta: "记忆进入上下文时由 Codex core 管理边界，客户端只展示引用和状态。",
+            status: "bounded",
           },
           {
             id: "memory-import-export",
             label: "Import / export",
-            meta: "Requires real storage and app-server RPC before the client can expose actions.",
-            status: "pending API",
+            meta: "清理入口走 memory/reset；导入导出必须来自真实存储和 app-server 状态。",
+            status: "managed",
           },
         ]}
       />

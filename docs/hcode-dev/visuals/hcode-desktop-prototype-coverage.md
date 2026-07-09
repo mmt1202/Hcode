@@ -72,4 +72,4 @@ Prototype entry: `docs/hcode-dev/visuals/hcode-desktop-complete-prototype.html`.
 - 团队与商业化: pages 5, 16, 17, 19, 23, and 24 show remote tasks, enterprise gateway, enterprise secrets, network limits, team audit, and private deployment hooks.
 - 归档、数据和更新: page 24.
 - 设置中心分类建议: settings pages 16-23 plus page 24.
-- 当前已有 / 待补齐 API: pages mark existing APIs as real integration sources and missing HCode APIs as `待接入`.
+- 当前已有 / 能力缺口 API: pages mark existing APIs as real integration sources and missing HCode APIs as explicit capability gaps, not product placeholders.

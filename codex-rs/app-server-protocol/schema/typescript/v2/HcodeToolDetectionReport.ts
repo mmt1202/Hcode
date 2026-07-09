@@ -5,4 +5,4 @@ import type { HcodeDetectedTool } from "./HcodeDetectedTool";
 import type { HcodeToolDetectionStatus } from "./HcodeToolDetectionStatus";
 import type { HcodeToolKind } from "./HcodeToolKind";
 
-export type HcodeToolDetectionReport = { tool: HcodeToolKind, status: HcodeToolDetectionStatus, detected?: HcodeDetectedTool | null, candidateCommands: Array<string>, };
+export type HcodeToolDetectionReport = { tool: HcodeToolKind, status: HcodeToolDetectionStatus, detected: HcodeDetectedTool | null, candidateCommands: Array<string>, };

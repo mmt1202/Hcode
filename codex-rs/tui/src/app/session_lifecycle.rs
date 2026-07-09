@@ -584,8 +584,8 @@ impl App {
                         lines.push(usage_line.into());
                     }
                     if let Some(command) = summary.resume_hint {
-                        let spans = vec!["To continue this session, run ".into(), command.cyan()];
-                        lines.push(spans.into());
+                        lines.push("Resume this session with:".into());
+                        lines.push(command.cyan().into());
                     }
                     self.chat_widget.add_plain_history_lines(lines);
                 }
@@ -815,9 +815,8 @@ impl App {
                                 lines.push(usage_line.into());
                             }
                             if let Some(command) = summary.resume_hint {
-                                let spans =
-                                    vec!["To continue this session, run ".into(), command.cyan()];
-                                lines.push(spans.into());
+                                lines.push("Resume this session with:".into());
+                                lines.push(command.cyan().into());
                             }
                             self.chat_widget.add_plain_history_lines(lines);
                         }

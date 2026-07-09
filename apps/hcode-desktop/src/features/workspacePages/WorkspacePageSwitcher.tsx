@@ -7,6 +7,7 @@ import { BotsControlPage } from "./BotsControlPage";
 import { DiagnosticsPage } from "./DiagnosticsPage";
 import { DocsPage } from "./DocsPage";
 import { ExtensionsPage } from "./ExtensionsPage";
+import { FilesPage } from "./FilesPage";
 import { MigrationPage } from "./MigrationPage";
 import { ProjectAnalysisPage } from "./ProjectAnalysisPage";
 import { ProjectsPage } from "./ProjectsPage";
@@ -40,6 +41,10 @@ export function WorkspacePageSwitcher({
 
   if (view === "extensions") {
     return <ExtensionsPage runtime={runtime} />;
+  }
+
+  if (view === "files") {
+    return <FilesPage runtime={runtime} />;
   }
 
   if (view === "projects") {

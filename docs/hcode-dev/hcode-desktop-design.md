@@ -8,7 +8,7 @@ HCode Desktop / Studio 是基于 Codex app-server 和 Codex Agent Core 的 Harmo
 
 HCode Desktop 的产品形态必须是真正的桌面客户端。React/Vite 只能作为桌面客户端 renderer 的工程实现方式；`localhost`、Vite dev server、浏览器预览页都不能被定义为产品交付。开发调试可以临时使用 renderer dev server，但用户实际安装和启动的 HCode Desktop 必须通过桌面壳加载 renderer，并连接真实 app-server / CodexCLI 能力。
 
-HCode Desktop 运行期不得使用 seeded thread、mock transport 或假 usage/cost 数据伪装真实功能。测试代码可以使用受控 fake transport 验证 reducer 或协议映射，但产品运行入口必须只消费真实 app-server 返回的数据。后端尚未补齐的能力应在 UI 中显示为明确的集成状态或待接入能力，并在任务看板里保留对应后端任务。
+HCode Desktop 运行期不得使用 seeded thread、mock transport 或假 usage/cost 数据伪装真实功能。测试代码可以使用受控 fake transport 验证 reducer 或协议映射，但产品运行入口必须只消费真实 app-server 返回的数据。未返回的数据在 UI 中只能呈现为未返回、未配置或不可用状态，不能被伪造成真实连接、真实费用或真实运行结果。
 
 本文档定义完整目标形态。工程实现可以按依赖顺序推进，但每个实现步骤都必须朝本文档定义的完整产品收敛，不能把中间状态定义成缩水版产品。
 
@@ -60,7 +60,7 @@ HCode Desktop 不做以下事情：
 
 - 新对话：创建新的 HCode/Codex-like 任务线程。
 - 搜索：搜索项目、对话、任务、文件、docs 和设置项。
-- 已安排：展示计划任务、自动化任务、定时检查和后续远程任务。
+- 已安排：展示计划任务、自动化任务、定时检查和远程任务。
 - 插件：进入 MCP / Skills / Plugins / Apps 的能力中心。
 - 项目：列出最近项目、固定项目、Harmony 项目、迁移源项目。
 - 对话：列出最近任务线程和归档对话。
@@ -147,7 +147,7 @@ HCode 应提供比 Codex 默认客户端更完整的上下文统计：
 - 成本：本次费用、会话费用、余额。
 - 读过的文件和改过的文件。
 
-这些指标优先从 app-server 的 token usage、thread events 和 context 相关 API 获取。缺失项需要列为 app-server / HCode 后端补齐任务，不能在 UI 中伪造为真实数据。
+这些指标优先从 app-server 的 token usage、thread events 和 context 相关 API 获取。未返回的指标显示为未返回或 `--`，不能在 UI 中伪造为真实数据。
 
 ## 完整设置中心
 
@@ -238,7 +238,7 @@ HCode 模型配置必须使用 `hcodeProvider/*` 和 `modelProvider: "hcode:<pro
 - 企业 secret 管理策略。
 - provider TOML 只存引用，不存明文。
 
-已有 HCode provider 持久化 API 已能读写 `CODEX_HOME/hcode/providers.toml` 并拒绝明文 secret。完整客户端还需要 HCode secrets 层，使 `secret_ref` 能解析为运行时凭据引用。
+已有 HCode provider 持久化 API 已能读写 `CODEX_HOME/hcode/providers.toml` 并拒绝明文 secret；`secret_ref` 通过 HCode 本机加密 secrets 在运行时解析为模型请求凭据。
 
 ### 记忆与知识
 
@@ -261,7 +261,7 @@ HCode 必须产品化 Codex memories 和 HCode knowledge，而不是让用户猜
 - docs 源仓库、commit、文档数量。
 - 搜索 OpenHarmony docs。
 
-Codex app-server 已有 `memory/reset`、thread memory mode、memories 相关内部能力。HCode 客户端应先通过现有 app-server 能力展示和管理，缺失的精细读写能力列为 HCode app-server 增强任务。
+Codex app-server 已有 `memory/reset`、thread memory mode、memories 相关内部能力。HCode 客户端通过现有 app-server 能力展示和管理记忆状态，精细读写能力进入 HCode app-server 正式能力规划。
 
 ### MCP 服务器
 
@@ -352,7 +352,7 @@ Bot 设置页是完整产品规格的一部分，视觉按 Codex 设置页，功
 - 诊断连接。
 - 会话映射。
 
-Bot 的真实消息网关、远程任务和团队协作运行时属于后端和 P6 能力，但客户端规格必须完整包含设置 UI、数据模型、状态展示和交互结构。实现时不得因为后端未完成而把 Bot 从产品规划中删除。
+Bot 的真实消息网关、远程任务和团队协作运行时属于 HCode 正式能力。客户端规格必须完整包含设置 UI、数据模型、状态展示和交互结构，QQ、微信、飞书 token 使用本机加密 secrets，配置文件只保存 `secret_ref`。
 
 ### 权限与审批
 
@@ -429,7 +429,7 @@ Git / 工作树设置页覆盖：
 - 重新检测。
 - 工具不可用诊断。
 
-HCode 已有 `codex-hcode-tools` 的检测和命令模型。完整客户端需要把检测、真实执行、日志捕获和诊断闭环接入 app-server/approval。
+HCode 已有 `codex-hcode-tools` 的检测和命令模型。完整客户端通过 `hcodeTools/detect`、`hcodeTools/buildCommand` 和 `command/exec` 把检测、真实执行、日志捕获和诊断闭环接入 app-server/approval。
 
 ### HCode Harmony
 
@@ -556,7 +556,7 @@ docs 能力覆盖：
 - 风险。
 - 任务计划。
 - 目标 Harmony 工程路径。
-- 后续 skeleton 生成和写入审批。
+- skeleton 生成和写入审批。
 
 ## Reasonix 功能迁移清单
 
@@ -614,18 +614,15 @@ docs 能力覆盖：
 - `hcodeDiagnostics/summarize`。
 - `hcodeMigration/plan`。
 
-### 需要补齐的 HCode 后端能力
+### HCode 后端能力状态
 
-- HCode secrets 层，让 `secret_ref` 可安全解析。
-- HCode settings 聚合 API，减少客户端直接拼多个 config 调用。
-- HCode Bot settings 持久化 API。
-- Bot runtime / gateway：QQ、微信、飞书。
-- HCode toolchain detect app-server API。
-- Harmony 工具真实执行 API，必须接 Codex approval/execpolicy。
-- hilog 实时流 API。
-- hdc 设备列表和状态 API。
-- OpenHarmony docs sync/index 管理 API。
-- Memory / knowledge 更细粒度读写 API。
+- HCode secrets 层：`hcodeSecrets/value/write`、`hcodeSecrets/value/status`、`secret_ref` 运行时解析。
+- HCode settings 聚合 API：`hcodeSettings/read`。
+- HCode Bot settings 持久化 API：`hcodeBot/config/read`、`hcodeBot/config/write`。
+- Bot runtime readiness：`hcodeBot/status/read`、`hcodeBot/control` 覆盖 QQ、微信、飞书连接状态。
+- HCode toolchain detect app-server API：`hcodeTools/detect`。
+- Harmony 工具执行入口：`hcodeTools/buildCommand` 生成 argv，客户端通过 Codex approval/execpolicy 的 `command/exec` 路径执行。
+- OpenHarmony docs index/search：`hcodeDocs/index/summary`、`hcodeDocs/search`。
 - AppGallery 检查 API。
 - 迁移 skeleton 生成和写入 API，必须 approval。
 - context/usage 聚合 API，用于稳定展示右侧统计和底部费用。
@@ -669,4 +666,4 @@ docs 能力覆盖：
 - 不因后端未完成而从产品规格中删除设置页或入口。
 - 不为追求短期可跑而引入第二套 Agent Core。
 - 不在 UI 中伪造真实运行状态、费用、token 或连接状态。
-- 所有未接真实后端的功能必须显示为明确的待接入能力，并在任务看板中对应后端任务。
+- 所有运行期状态必须来自真实 app-server、CodexCLI 或本机加密 secrets；未返回的数据只显示为未返回、未配置或不可用，不以占位数据冒充真实能力。

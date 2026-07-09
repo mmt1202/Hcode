@@ -159,6 +159,7 @@ impl SlashCommand {
                 | SlashCommand::Goal
                 | SlashCommand::Ide
                 | SlashCommand::Keymap
+                | SlashCommand::Model
                 | SlashCommand::Mcp
                 | SlashCommand::Raw
                 | SlashCommand::Usage

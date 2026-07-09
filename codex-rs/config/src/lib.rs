@@ -32,6 +32,33 @@ mod tui_keymap;
 pub mod types;
 
 pub const CONFIG_TOML_FILE: &str = "config.toml";
+pub const CODEX_PROJECT_CONFIG_DIR_ENV_VAR: &str = "CODEX_PROJECT_CONFIG_DIR";
+pub const DEFAULT_PROJECT_CONFIG_DIR: &str = ".codex";
+
+pub fn project_config_dir_name() -> String {
+    project_config_dir_name_from_env(std::env::var_os(CODEX_PROJECT_CONFIG_DIR_ENV_VAR))
+}
+
+pub fn project_config_dir_name_from_env(value: Option<std::ffi::OsString>) -> String {
+    let Some(value) = value else {
+        return DEFAULT_PROJECT_CONFIG_DIR.to_string();
+    };
+    let Some(value) = value.to_str() else {
+        return DEFAULT_PROJECT_CONFIG_DIR.to_string();
+    };
+    let value = value.trim();
+    if value.is_empty()
+        || value == "."
+        || value == ".."
+        || value.contains('/')
+        || value.contains('\\')
+        || value.contains(':')
+    {
+        DEFAULT_PROJECT_CONFIG_DIR.to_string()
+    } else {
+        value.to_string()
+    }
+}
 
 pub use cloud_config_bundle::CloudConfigBundle;
 pub use cloud_config_bundle::CloudConfigBundleLayers;
@@ -165,3 +192,33 @@ pub use thread_config::ThreadConfigLoaderFuture;
 pub use thread_config::ThreadConfigSource;
 pub use thread_config::UserThreadConfig;
 pub use toml::Value as TomlValue;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::OsString;
+
+    #[test]
+    fn project_config_dir_defaults_to_codex() {
+        assert_eq!(project_config_dir_name_from_env(None), ".codex");
+    }
+
+    #[test]
+    fn project_config_dir_accepts_single_directory_name() {
+        assert_eq!(
+            project_config_dir_name_from_env(Some(OsString::from(".hcode"))),
+            ".hcode"
+        );
+    }
+
+    #[test]
+    fn project_config_dir_rejects_paths() {
+        for value in ["", ".", "..", "nested/.hcode", "nested\\.hcode", "C:.hcode"] {
+            assert_eq!(
+                project_config_dir_name_from_env(Some(OsString::from(value))),
+                ".codex",
+                "unexpected project config dir for {value:?}"
+            );
+        }
+    }
+}

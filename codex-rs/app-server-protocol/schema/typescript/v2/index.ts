@@ -188,6 +188,8 @@ export type { HcodeMigrationSkeletonFile } from "./HcodeMigrationSkeletonFile";
 export type { HcodeModelCapability } from "./HcodeModelCapability";
 export type { HcodeProjectAnalyzeParams } from "./HcodeProjectAnalyzeParams";
 export type { HcodeProjectAnalyzeResponse } from "./HcodeProjectAnalyzeResponse";
+export type { HcodeProviderAccessMethod } from "./HcodeProviderAccessMethod";
+export type { HcodeProviderCategory } from "./HcodeProviderCategory";
 export type { HcodeProviderConfigReadParams } from "./HcodeProviderConfigReadParams";
 export type { HcodeProviderConfigReadResponse } from "./HcodeProviderConfigReadResponse";
 export type { HcodeProviderConfigValidateParams } from "./HcodeProviderConfigValidateParams";
@@ -197,6 +199,7 @@ export type { HcodeProviderConfigWriteResponse } from "./HcodeProviderConfigWrit
 export type { HcodeProviderDefaultsListParams } from "./HcodeProviderDefaultsListParams";
 export type { HcodeProviderDefaultsListResponse } from "./HcodeProviderDefaultsListResponse";
 export type { HcodeProviderKind } from "./HcodeProviderKind";
+export type { HcodeProviderModelProfile } from "./HcodeProviderModelProfile";
 export type { HcodeProviderProfile } from "./HcodeProviderProfile";
 export type { HcodeProviderRecommendParams } from "./HcodeProviderRecommendParams";
 export type { HcodeProviderRecommendResponse } from "./HcodeProviderRecommendResponse";

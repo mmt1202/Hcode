@@ -41,7 +41,7 @@
 
 读取 `openharmony-docs-index.json`，按查询词在 title/headings/keywords/snippet/path 中匹配并排序。
 
-当前搜索是轻量本地匹配，不依赖向量库或外部服务。后续如果接桌面端或 app-server，可以把它作为第一阶段召回，再做更精细的上下文裁剪。
+当前搜索是轻量本地匹配，不依赖向量库或外部服务。桌面端和 app-server 可直接把它作为正式召回层，再叠加更精细的上下文裁剪。
 
 ## app-server v2 API
 
@@ -50,7 +50,7 @@
 - `hcodeDocs/index/summary`: 接收 `indexJson`，返回来源仓库、commit 和文档数量。
 - `hcodeDocs/search`: 接收 `indexJson`、`query`、可选 `limit`，返回路径、标题、headings、snippet、来源 URL、分数和命中词。
 
-app-server API 不接收 index 路径，不执行 `git clone` / `git pull`，不触发 docs 同步。Desktop 后续可以通过已有 fs API 或本地文件读取能力拿到 `openharmony-docs-index.json` 文本，再调用 `hcodeDocs/*` API。
+app-server API 不接收 index 路径，不执行 `git clone` / `git pull`，不触发 docs 同步。Desktop 通过已有 fs API 或本地文件读取能力拿到 `openharmony-docs-index.json` 文本，再调用 `hcodeDocs/*` API。
 
 ## 当前边界
 

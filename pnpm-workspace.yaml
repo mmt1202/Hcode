@@ -17,4 +17,5 @@ trustPolicyIgnoreAfter: 10080
 trustPolicyExclude: []
 allowBuilds:
   electron: true
+  electron-winstaller: true
   esbuild: true

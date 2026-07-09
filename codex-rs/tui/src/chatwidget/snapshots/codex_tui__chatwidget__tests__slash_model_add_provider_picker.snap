@@ -1,0 +1,18 @@
+---
+source: tui/src/chatwidget/tests/slash_commands.rs
+expression: popup
+---
+  Add HCode model provider
+  Choose a provider, then enter its API key.
+
+  Search providers
+› OpenAI 兼 容 供 应 商   openai-compatible · OpenAI 兼 容
+  DeepSeek           deepseek · DeepSeek
+  Qwen               qwen · Qwen
+  阿 里 云 百 炼  Qwen    qwen-bailian · Qwen
+  智 谱  GLM           zhipu-glm · 智 谱  GLM
+  Kimi / Moonshot    moonshot-kimi · Kimi
+  阶 跃 星 辰  StepFun   stepfun · 阶 跃 星 辰  StepFun
+  MiniMax            minimax · MiniMax
+
+  Press enter to confirm or esc to go back

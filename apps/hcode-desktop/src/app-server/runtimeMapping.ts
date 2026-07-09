@@ -13,6 +13,23 @@ import type { TurnCompletedNotification } from "../generated/app-server/v2/TurnC
 import type { TurnStartedNotification } from "../generated/app-server/v2/TurnStartedNotification";
 import type { ThreadState, TranscriptItem, UsageStats } from "../features/threads/threadTypes";
 
+function stringifyJson(value: unknown) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function mapExecutionStatus(status: string, success?: boolean | null): "queued" | "running" | "completed" | "failed" {
+  if (status === "inProgress" || status === "running") return "running";
+  if (status === "completed") return success === false ? "failed" : "completed";
+  if (status === "queued" || status === "pending") return "queued";
+  return "failed";
+}
+
 function emptyUsage(): UsageStats {
   return {
     cacheReadTokens: 0,
@@ -40,25 +57,21 @@ function normalizeTextItem(item: ThreadItem, createdAt = 0): TranscriptItem | nu
     return {
       command: item.command,
       createdAt,
+      cwd: item.cwd,
+      durationMs: item.durationMs,
+      exitCode: item.exitCode,
       id: item.id,
       output: item.aggregatedOutput ?? "",
-      status:
-        item.status === "inProgress"
-          ? "running"
-          : item.status === "completed"
-            ? "completed"
-            : item.status === "declined"
-              ? "failed"
-            : "failed",
+      status: mapExecutionStatus(item.status),
       type: "commandExecution",
     };
   }
   if (item.type === "plan") {
-    return { createdAt, id: item.id, text: item.text, type: "agentMessage" };
+    return { createdAt, id: item.id, text: item.text, type: "plan" };
   }
   if (item.type === "reasoning") {
     const text = [...item.summary, ...item.content].join("\n");
-    return { createdAt, id: item.id, text: text || "Reasoning", type: "agentMessage" };
+    return { createdAt, id: item.id, text: text || "Reasoning", type: "reasoning" };
   }
   if (item.type === "fileChange") {
     return {
@@ -66,62 +79,108 @@ function normalizeTextItem(item: ThreadItem, createdAt = 0): TranscriptItem | nu
       filePath: item.changes[0]?.path ?? "文件变更",
       hunks: item.changes.map((change) => change.diff),
       id: item.id,
+      status: item.status,
       type: "diff",
     };
   }
   if (item.type === "mcpToolCall") {
     return {
-      command: `${item.server}.${item.tool}`,
       createdAt,
       id: item.id,
-      output: item.error ? JSON.stringify(item.error, null, 2) : JSON.stringify(item.result ?? item.arguments, null, 2),
-      status: item.status === "completed" ? "completed" : item.status === "failed" ? "failed" : "running",
-      type: "commandExecution",
+      input: stringifyJson(item.arguments),
+      name: `${item.server}.${item.tool}`,
+      output: stringifyJson(item.error ?? item.result),
+      status: mapExecutionStatus(item.status),
+      durationMs: item.durationMs,
+      type: "toolCall",
     };
   }
   if (item.type === "dynamicToolCall") {
     return {
-      command: item.namespace ? `${item.namespace}.${item.tool}` : item.tool,
       createdAt,
       id: item.id,
-      output: JSON.stringify(item.contentItems ?? item.arguments, null, 2),
-      status: item.status === "completed" ? "completed" : item.success === false ? "failed" : "running",
-      type: "commandExecution",
+      input: stringifyJson(item.arguments),
+      name: item.namespace ? `${item.namespace}.${item.tool}` : item.tool,
+      output: stringifyJson(item.contentItems),
+      status: mapExecutionStatus(item.status, item.success),
+      durationMs: item.durationMs,
+      type: "toolCall",
+    };
+  }
+  if (item.type === "collabAgentToolCall") {
+    return {
+      createdAt,
+      id: item.id,
+      input: item.prompt ?? "",
+      name: `collab.${item.tool}`,
+      output: stringifyJson({ agentsStates: item.agentsStates, receiverThreadIds: item.receiverThreadIds }),
+      status: mapExecutionStatus(item.status),
+      type: "toolCall",
+    };
+  }
+  if (item.type === "subAgentActivity") {
+    return {
+      createdAt,
+      description: `${item.agentPath} · ${item.agentThreadId}`,
+      id: item.id,
+      status: item.kind,
+      title: "Sub-agent activity",
+      type: "event",
     };
   }
   if (item.type === "webSearch") {
     return {
-      command: `web search: ${item.query}`,
       createdAt,
       id: item.id,
-      output: item.action ? JSON.stringify(item.action, null, 2) : "",
+      input: item.query,
+      name: "web.search",
+      output: stringifyJson(item.action),
       status: "completed",
-      type: "commandExecution",
+      type: "toolCall",
     };
   }
   if (item.type === "imageView") {
-    return { createdAt, id: item.id, text: `查看图片：${item.path}`, type: "agentMessage" };
+    return { createdAt, description: item.path, id: item.id, status: "view", title: "Image view", type: "event" };
   }
   if (item.type === "imageGeneration") {
     return {
       createdAt,
       id: item.id,
-      text: `图片生成 ${item.status}: ${item.savedPath ?? item.result}`,
-      type: "agentMessage",
+      description: item.savedPath ?? item.result,
+      status: item.status,
+      title: "Image generation",
+      type: "event",
     };
   }
   if (item.type === "sleep") {
     return {
-      command: `sleep ${item.durationMs}ms`,
       createdAt,
+      description: `${item.durationMs}ms`,
       id: item.id,
-      output: "",
       status: "completed",
-      type: "commandExecution",
+      title: "Sleep",
+      type: "event",
+    };
+  }
+  if (item.type === "enteredReviewMode" || item.type === "exitedReviewMode") {
+    return {
+      createdAt,
+      description: item.review,
+      id: item.id,
+      status: item.type === "enteredReviewMode" ? "entered" : "exited",
+      title: "Review mode",
+      type: "event",
     };
   }
   if (item.type === "contextCompaction") {
-    return { createdAt, id: item.id, text: "上下文已压缩", type: "agentMessage" };
+    return {
+      createdAt,
+      description: "Context compaction completed for this thread.",
+      id: item.id,
+      status: "completed",
+      title: "Context compaction",
+      type: "event",
+    };
   }
   if (item.type === "hookPrompt") {
     return {

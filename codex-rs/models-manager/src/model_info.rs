@@ -64,6 +64,10 @@ pub fn with_config_overrides(mut model: ModelInfo, config: &ModelsManagerConfig)
 
 /// Build a minimal fallback model descriptor for missing/unknown slugs.
 pub fn model_info_from_slug(slug: &str) -> ModelInfo {
+    if let Some(model_info) = hcode_model_info_from_slug(slug) {
+        return model_info;
+    }
+
     warn!("Unknown model {slug} is used. This will use fallback model metadata.");
     ModelInfo {
         slug: slug.to_string(),
@@ -106,6 +110,56 @@ pub fn model_info_from_slug(slug: &str) -> ModelInfo {
         tool_mode: None,
         multi_agent_version: None,
     }
+}
+
+fn hcode_model_info_from_slug(slug: &str) -> Option<ModelInfo> {
+    let (display_name, context_window, priority) = match slug {
+        "deepseek-v4-pro" => ("DeepSeek V4 Pro", 128_000, 40),
+        "deepseek-v4-flash" => ("DeepSeek V4 Flash", 128_000, 41),
+        _ => return None,
+    };
+
+    Some(ModelInfo {
+        slug: slug.to_string(),
+        display_name: display_name.to_string(),
+        description: Some("HCode DeepSeek OpenAI-compatible model".to_string()),
+        default_reasoning_level: None,
+        supported_reasoning_levels: Vec::new(),
+        shell_type: ConfigShellToolType::Default,
+        visibility: ModelVisibility::List,
+        supported_in_api: true,
+        priority,
+        additional_speed_tiers: Vec::new(),
+        service_tiers: Vec::new(),
+        default_service_tier: None,
+        availability_nux: None,
+        upgrade: None,
+        base_instructions: BASE_INSTRUCTIONS.to_string(),
+        model_messages: None,
+        include_skills_usage_instructions: false,
+        supports_reasoning_summaries: false,
+        default_reasoning_summary: ReasoningSummary::Auto,
+        support_verbosity: false,
+        default_verbosity: None,
+        apply_patch_tool_type: None,
+        web_search_tool_type: WebSearchToolType::Text,
+        truncation_policy: TruncationPolicyConfig::tokens(/*limit*/ 10_000),
+        supports_parallel_tool_calls: true,
+        supports_image_detail_original: false,
+        context_window: Some(context_window),
+        max_context_window: Some(context_window),
+        auto_compact_token_limit: None,
+        comp_hash: None,
+        effective_context_window_percent: 95,
+        experimental_supported_tools: Vec::new(),
+        input_modalities: default_input_modalities(),
+        used_fallback_model_metadata: false,
+        supports_search_tool: false,
+        use_responses_lite: false,
+        auto_review_model_override: None,
+        tool_mode: None,
+        multi_agent_version: None,
+    })
 }
 
 fn local_personality_messages_for_slug(slug: &str) -> Option<ModelMessages> {

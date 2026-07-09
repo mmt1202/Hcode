@@ -146,18 +146,18 @@ fn tool_command_name(tool: HarmonyToolKind) -> &'static str {
 
 fn action_description(action: &HarmonyToolAction) -> String {
     match action {
-        HarmonyToolAction::HvigorBuild { task } => format!("构建 Harmony 项目 ({})", task),
+        HarmonyToolAction::HvigorBuild { task } => format!("构建 Harmony 项目 ({task})"),
         HarmonyToolAction::OhpmInstall => "安装 Harmony 依赖".to_owned(),
         HarmonyToolAction::HdcListTargets => "列出 Harmony 设备".to_owned(),
         HarmonyToolAction::HdcInstall { package_path } => {
-            format!("安装 Harmony 应用 ({})", package_path)
+            format!("安装 Harmony 应用 ({package_path})")
         }
         HarmonyToolAction::HdcLaunch {
             bundle_name,
             ability_name,
-        } => format!("启动 Harmony 应用 ({}/{})", bundle_name, ability_name),
+        } => format!("启动 Harmony 应用 ({bundle_name}/{ability_name})"),
         HarmonyToolAction::HilogRead { lines } => match lines {
-            Some(n) => format!("读取 Harmony 日志 ({} 行)", n),
+            Some(n) => format!("读取 Harmony 日志 ({n} 行)"),
             None => "读取 Harmony 日志".to_owned(),
         },
     }
@@ -187,7 +187,7 @@ fn scan_path_env() -> Vec<PathBuf> {
                         .ok()
                         .into_iter()
                         .flatten()
-                        .filter_map(|entry| entry.ok())
+                        .filter_map(std::result::Result::ok)
                         .map(|entry| entry.path())
                 })
                 .collect()

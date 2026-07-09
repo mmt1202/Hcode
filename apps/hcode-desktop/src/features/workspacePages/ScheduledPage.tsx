@@ -1,21 +1,84 @@
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+import { useEffect, useState } from "react";
+import type { ThreadGoalStatus } from "../../generated/app-server/v2/ThreadGoalStatus";
+import { selectBotPlatformStats } from "../bots/botIntegrationModels";
 import { SettingsDataList } from "../settings/pages/SettingsDataList";
+import { selectThreadActivityStats } from "../threads/threadActivityStats";
 
 export function ScheduledPage({ runtime }: { runtime: AppServerRuntimeController }) {
-  const activeApprovals = runtime.pendingApprovals.length;
   const runningThreadCount = (runtime.threadList?.data ?? []).filter((thread) => thread.status.type === "active").length;
+  const goal = runtime.selectedThreadGoal;
+  const activityStats = selectThreadActivityStats(runtime.selectedThread, runtime.pendingApprovals);
+  const botStats = selectBotPlatformStats(runtime.botStatus?.connections);
+  const [objective, setObjective] = useState(goal?.objective ?? "");
+  const [tokenBudget, setTokenBudget] = useState(goal?.tokenBudget ? String(goal.tokenBudget) : "");
+  const [goalStatus, setGoalStatus] = useState<ThreadGoalStatus>(goal?.status ?? "active");
+  const [operationState, setOperationState] = useState<string | null>(null);
+
+  useEffect(() => {
+    setObjective(goal?.objective ?? "");
+    setTokenBudget(goal?.tokenBudget ? String(goal.tokenBudget) : "");
+    setGoalStatus(goal?.status ?? "active");
+  }, [goal]);
+
+  async function saveGoal() {
+    if (!runtime.selectedThreadId) {
+      setOperationState("请先选择真实线程");
+      return;
+    }
+
+    setOperationState("正在保存线程目标...");
+    try {
+      await runtime.setSelectedThreadGoal({
+        objective: objective.trim() || null,
+        status: goalStatus,
+        tokenBudget: tokenBudget.trim() ? Number(tokenBudget) : null,
+      });
+      setOperationState("线程目标已保存");
+    } catch (error) {
+      setOperationState(error instanceof Error ? error.message : "保存线程目标失败");
+    }
+  }
+
+  async function clearGoal() {
+    setOperationState("正在清除线程目标...");
+    try {
+      await runtime.clearSelectedThreadGoal();
+      setOperationState("线程目标已清除");
+    } catch (error) {
+      setOperationState(error instanceof Error ? error.message : "清除线程目标失败");
+    }
+  }
+
+  async function refreshBot() {
+    setOperationState("正在刷新 Bot 状态...");
+    try {
+      const response = await runtime.controlBot({ action: "refresh", platform: null });
+      setOperationState(response.message);
+    } catch (error) {
+      setOperationState(error instanceof Error ? error.message : "刷新 Bot 状态失败");
+    }
+  }
 
   return (
     <div className="workspace-page scheduled-page">
       <header className="workspace-page-header">
         <div>
           <h2>已安排任务</h2>
-          <p>展示当前 app-server 已返回的任务相关状态；定时任务和自动化队列需要后端提供正式 API 后接入。</p>
+          <p>展示当前 app-server 已返回的线程、审批、Bot readiness 和任务相关状态。</p>
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{runtime.connection.status}</span>
+          <button type="button" className="workspace-action-button" onClick={() => void runtime.refresh()}>
+            刷新
+          </button>
+          <button type="button" className="workspace-action-button" onClick={() => void refreshBot()}>
+            Bot 状态
+          </button>
         </div>
       </header>
+
+      {operationState ? <p className="integration-note">{operationState}</p> : null}
 
       <section className="workspace-metric-grid">
         <div>
@@ -28,11 +91,68 @@ export function ScheduledPage({ runtime }: { runtime: AppServerRuntimeController
         </div>
         <div>
           <span>Approvals</span>
-          <strong>{activeApprovals}</strong>
+          <strong>{activityStats.approvalCount}</strong>
         </div>
         <div>
-          <span>Bot queues</span>
-          <strong>{runtime.botConfig?.connectionCount ?? 0}</strong>
+          <span>Tool runs</span>
+          <strong>{activityStats.toolActivityCount}</strong>
+        </div>
+        <div>
+          <span>Goal tokens</span>
+          <strong>{goal ? `${goal.tokensUsed}/${goal.tokenBudget ?? "--"}` : "--"}</strong>
+        </div>
+      </section>
+
+      <SettingsDataList
+        title="Current thread goal"
+        emptyLabel="当前线程没有返回 goal。"
+        items={goal ? [
+          {
+            id: goal.threadId,
+            label: goal.objective,
+            meta: `${goal.tokensUsed} tokens · ${goal.timeUsedSeconds}s used`,
+            status: goal.status,
+            details: [
+              `tokenBudget: ${goal.tokenBudget ?? "--"}`,
+              `createdAt: ${new Date(goal.createdAt * 1000).toLocaleString("zh-CN")}`,
+              `updatedAt: ${new Date(goal.updatedAt * 1000).toLocaleString("zh-CN")}`,
+            ],
+            badges: ["thread/goal/get"],
+          },
+        ] : []}
+      />
+
+      <section className="settings-field-group">
+        <header className="settings-card-header">
+          <div>
+            <h2>Thread goal control</h2>
+            <p>通过真实 <code>thread/goal/set</code> 和 <code>thread/goal/clear</code> 管理当前线程目标。</p>
+          </div>
+          <div className="settings-button-row">
+            <button type="button" onClick={() => void saveGoal()}>保存目标</button>
+            <button type="button" onClick={() => void clearGoal()} disabled={!goal}>清除目标</button>
+          </div>
+        </header>
+        <div className="settings-inline-form">
+          <label>
+            <span>Objective</span>
+            <input value={objective} onChange={(event) => setObjective(event.target.value)} />
+          </label>
+          <label>
+            <span>Status</span>
+            <select value={goalStatus} onChange={(event) => setGoalStatus(event.target.value as ThreadGoalStatus)}>
+              <option value="active">active</option>
+              <option value="paused">paused</option>
+              <option value="blocked">blocked</option>
+              <option value="usageLimited">usage limited</option>
+              <option value="budgetLimited">budget limited</option>
+              <option value="complete">complete</option>
+            </select>
+          </label>
+          <label>
+            <span>Token budget</span>
+            <input inputMode="numeric" value={tokenBudget} onChange={(event) => setTokenBudget(event.target.value.replace(/[^\d]/g, ""))} />
+          </label>
         </div>
       </section>
 
@@ -58,26 +178,26 @@ export function ScheduledPage({ runtime }: { runtime: AppServerRuntimeController
       />
 
       <SettingsDataList
-        title="Pending automation APIs"
-        emptyLabel="当前没有待接入的自动化项。"
+        title="Automation sources"
+        emptyLabel="当前没有自动化来源。"
         items={[
           {
             id: "scheduled-jobs",
-            label: "定时任务 / follow-up",
-            meta: "需要 app-server 暴露 schedule/list、schedule/create、schedule/cancel 等 API。",
-            status: "待接入 API",
+            label: "Thread queue",
+            meta: `${runtime.threadList?.data.length ?? 0} threads returned by app-server`,
+            status: runtime.connection.status,
           },
           {
             id: "multi-agent-queue",
-            label: "多 Agent 队列",
-            meta: "需要真实任务队列和审计事件，不能用本地假任务填充。",
-            status: "待接入 API",
+            label: "Thread tool activity",
+            meta: `${activityStats.toolActivityCount} tool runs · ${activityStats.approvalCount} pending approvals · ${activityStats.traceCount} trace items`,
+            status: activityStats.toolActivityCount || activityStats.approvalCount ? "active" : "empty",
           },
           {
             id: "remote-tasks",
-            label: "远程任务 / 团队审计",
-            meta: "企业远程任务、团队审计和私有化控制面需要后端能力。",
-            status: "待接入 API",
+            label: "Bot control",
+            meta: runtime.botStatus ? `${botStats.readyPlatforms}/${botStats.totalPlatforms} 已就绪 · ${botStats.configuredCredentials}/${botStats.totalPlatforms} 凭证` : "Bot 状态未配置",
+            status: runtime.botStatus?.enabled ? "enabled" : "disabled",
           },
         ]}
       />

@@ -940,6 +940,21 @@ client_request_definitions! {
         serialization: None,
         response: v2::HcodeSecretsWriteResponse,
     },
+    HcodeSecretValueWrite => "hcodeSecrets/value/write" {
+        params: v2::HcodeSecretValueWriteParams,
+        serialization: None,
+        response: v2::HcodeSecretValueWriteResponse,
+    },
+    HcodeSecretValueDelete => "hcodeSecrets/value/delete" {
+        params: v2::HcodeSecretValueDeleteParams,
+        serialization: None,
+        response: v2::HcodeSecretValueDeleteResponse,
+    },
+    HcodeSecretValueStatus => "hcodeSecrets/value/status" {
+        params: v2::HcodeSecretValueStatusParams,
+        serialization: None,
+        response: v2::HcodeSecretValueStatusResponse,
+    },
     HcodeBotConfigRead => "hcodeBot/config/read" {
         params: v2::HcodeBotConfigReadParams,
         serialization: None,
@@ -949,6 +964,16 @@ client_request_definitions! {
         params: v2::HcodeBotConfigWriteParams,
         serialization: None,
         response: v2::HcodeBotConfigWriteResponse,
+    },
+    HcodeBotStatusRead => "hcodeBot/status/read" {
+        params: v2::HcodeBotStatusReadParams,
+        serialization: None,
+        response: v2::HcodeBotStatusReadResponse,
+    },
+    HcodeBotControl => "hcodeBot/control" {
+        params: v2::HcodeBotControlParams,
+        serialization: None,
+        response: v2::HcodeBotControlResponse,
     },
     HcodeSettingsRead => "hcodeSettings/read" {
         params: v2::HcodeSettingsReadParams,

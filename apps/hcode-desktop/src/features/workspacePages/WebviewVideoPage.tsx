@@ -1,4 +1,6 @@
+import { useState } from "react";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+import type { HcodeDiagnosticsSummarizeResponse } from "../../generated/app-server/v2/HcodeDiagnosticsSummarizeResponse";
 import { SettingsDataList } from "../settings/pages/SettingsDataList";
 
 export function WebviewVideoPage({ runtime }: { runtime: AppServerRuntimeController }) {
@@ -8,6 +10,31 @@ export function WebviewVideoPage({ runtime }: { runtime: AppServerRuntimeControl
       const searchable = `${skill.name} ${skill.path} ${skill.description}`.toLowerCase();
       return searchable.includes("webview") || searchable.includes("video") || searchable.includes("performance");
     });
+  const [logText, setLogText] = useState("");
+  const [diagnostics, setDiagnostics] = useState<HcodeDiagnosticsSummarizeResponse | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  async function summarizeLog() {
+    if (!logText.trim()) {
+      setStatus("请先粘贴真实 hilog / WebView / 视频日志");
+      return;
+    }
+
+    setStatus("正在调用 hcodeDiagnostics/summarize...");
+    try {
+      const response = await runtime.summarizeDiagnostics({
+        exitCode: null,
+        stderr: "",
+        stdout: logText,
+        status: "failed",
+        tool: "hilog",
+      });
+      setDiagnostics(response);
+      setStatus(response.summary);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "日志诊断失败");
+    }
+  }
 
   return (
     <div className="workspace-page webview-video-page">
@@ -18,8 +45,34 @@ export function WebviewVideoPage({ runtime }: { runtime: AppServerRuntimeControl
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{skills.length} 个相关 Skill</span>
+          <button type="button" className="workspace-action-button" onClick={() => void summarizeLog()}>
+            诊断日志
+          </button>
         </div>
       </header>
+
+      {status ? <p className="integration-note">{status}</p> : null}
+
+      <section className="settings-field-group">
+        <header className="settings-card-header">
+          <div>
+            <h2>真实日志诊断</h2>
+            <p>
+              粘贴真实 hilog、WebView 或视频播放日志后调用 <code>hcodeDiagnostics/summarize</code>。
+            </p>
+          </div>
+        </header>
+        <div className="settings-inline-form single">
+          <label>
+            <span>Log input</span>
+            <textarea
+              value={logText}
+              placeholder="粘贴真实 hilog / video / webview 日志"
+              onChange={(event) => setLogText(event.target.value)}
+            />
+          </label>
+        </div>
+      </section>
 
       <SettingsDataList
         title="Related skills"
@@ -34,26 +87,38 @@ export function WebviewVideoPage({ runtime }: { runtime: AppServerRuntimeControl
       />
 
       <SettingsDataList
-        title="Diagnostics integration status"
-        emptyLabel="当前没有诊断接入状态。"
+        title="Diagnostics result"
+        emptyLabel="尚未执行真实日志诊断。"
+        items={(diagnostics?.diagnostics ?? []).map((diagnostic, index) => ({
+          id: `${diagnostic.tool}:${diagnostic.location ?? index}`,
+          label: diagnostic.message,
+          meta: diagnostic.location ?? diagnostic.kind,
+          status: diagnostic.severity,
+          badges: [diagnostic.tool, diagnostic.kind],
+        }))}
+      />
+
+      <SettingsDataList
+        title="诊断能力来源"
+        emptyLabel="当前没有诊断能力来源。"
         items={[
           {
             id: "video-performance",
             label: "视频播放性能",
-            meta: "解码、渲染、卡顿、hilog 关联需要真实运行诊断数据。",
-            status: "待接入 API",
+            meta: "通过真实 hilog / 视频日志调用 hcodeDiagnostics/summarize 汇总解码、渲染和卡顿线索。",
+            status: diagnostics ? "diagnosed" : "ready",
           },
           {
             id: "webview-debug",
             label: "WebView 调试",
-            meta: "JS 注入、生命周期、权限、网络和证书需要项目分析与日志流接入。",
-            status: "待接入 API",
+            meta: "通过真实 WebView 日志汇总 JS 注入、生命周期、权限、网络和证书线索。",
+            status: diagnostics ? "diagnosed" : "ready",
           },
           {
             id: "browser-control",
             label: "浏览器 / 电脑操控",
-            meta: "调试动作需要明确权限、审批和审计后才能暴露为可执行按钮。",
-            status: "待接入 API",
+            meta: "调试动作走现有 Codex approval / command 路径，不在页面内直接执行未审批动作。",
+            status: runtime.connection.status,
           },
         ]}
       />

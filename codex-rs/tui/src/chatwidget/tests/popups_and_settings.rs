@@ -3149,6 +3149,242 @@ async fn model_picker_hides_show_in_picker_false_models_from_cache() {
 }
 
 #[tokio::test]
+async fn hcode_model_picker_uses_active_provider_models_not_gpt_catalog() -> anyhow::Result<()> {
+    let (mut chat, _rx, _op_rx) = make_chatwidget_manual(Some("deepseek-v4-pro")).await;
+    chat.thread_id = Some(ThreadId::new());
+    chat.config.model_provider_id = "hcode:deepseek".to_string();
+    let hcode_home = tempdir()?;
+    chat.config.codex_home = hcode_home.path().to_path_buf().abs();
+    std::fs::create_dir_all(chat.config.codex_home.join("hcode"))?;
+    std::fs::write(
+        chat.config.codex_home.join("hcode").join("providers.toml"),
+        r#"
+[[providers]]
+id = "deepseek"
+name = "DeepSeek"
+kind = "deepSeek"
+base_url = "https://api.deepseek.com/v1"
+default_model = "deepseek-v4-pro"
+
+[[providers.models]]
+id = "deepseek-v4-pro"
+
+[[providers.models]]
+id = "deepseek-v4-flash"
+"#,
+    )?;
+
+    chat.open_model_popup();
+    let popup = render_bottom_popup(&chat, /*width*/ 100);
+
+    assert!(
+        popup.contains("deepseek-v4-pro"),
+        "expected current HCode model:\n{popup}"
+    );
+    assert!(
+        popup.contains("deepseek-v4-flash"),
+        "expected configured HCode model:\n{popup}"
+    );
+    assert!(
+        popup.contains("Add model provider"),
+        "expected HCode add-provider entry:\n{popup}"
+    );
+    assert!(
+        !popup.contains("gpt-5.5"),
+        "did not expect GPT catalog in HCode picker:\n{popup}"
+    );
+    assert!(
+        !popup.contains("OpenAI"),
+        "did not expect OpenAI copy in HCode picker:\n{popup}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn hcode_model_picker_lists_all_configured_providers() -> anyhow::Result<()> {
+    let (mut chat, _rx, _op_rx) = make_chatwidget_manual(Some("deepseek-v4-pro")).await;
+    chat.thread_id = Some(ThreadId::new());
+    chat.config.model_provider_id = "hcode:deepseek".to_string();
+    let hcode_home = tempdir()?;
+    chat.config.codex_home = hcode_home.path().to_path_buf().abs();
+    std::fs::create_dir_all(chat.config.codex_home.join("hcode"))?;
+    std::fs::write(
+        chat.config.codex_home.join("hcode").join("providers.toml"),
+        r#"
+[[providers]]
+id = "deepseek"
+name = "DeepSeek"
+kind = "deepSeek"
+base_url = "https://api.deepseek.com/v1"
+default_model = "deepseek-v4-pro"
+
+[[providers.models]]
+id = "deepseek-v4-pro"
+
+[[providers]]
+id = "zhipu-glm"
+name = "智谱 GLM"
+kind = "zhipuGlm"
+base_url = "https://open.bigmodel.cn/api/paas/v4"
+default_model = "glm-4.5"
+
+[[providers.models]]
+id = "glm-4.5"
+"#,
+    )?;
+
+    chat.open_model_popup();
+    let popup = render_bottom_popup(&chat, /*width*/ 120);
+
+    assert!(
+        popup.contains("deepseek-v4-pro"),
+        "expected DeepSeek model:\n{popup}"
+    );
+    assert!(popup.contains("glm-4.5"), "expected GLM model:\n{popup}");
+    assert!(
+        popup.contains("DeepSeek"),
+        "expected DeepSeek provider label:\n{popup}"
+    );
+    assert!(
+        !popup.contains("https://"),
+        "provider base URL should not be shown in picker:\n{popup}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn hcode_model_picker_switches_provider_model_and_reasoning() -> anyhow::Result<()> {
+    let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(Some("deepseek-v4-pro")).await;
+    chat.thread_id = Some(ThreadId::new());
+    chat.config.model_provider_id = "hcode:deepseek".to_string();
+    let hcode_home = tempdir()?;
+    chat.config.codex_home = hcode_home.path().to_path_buf().abs();
+    std::fs::create_dir_all(chat.config.codex_home.join("hcode"))?;
+    std::fs::write(
+        chat.config.codex_home.join("hcode").join("providers.toml"),
+        r#"
+[[providers]]
+id = "deepseek"
+name = "DeepSeek"
+kind = "deepSeek"
+base_url = "https://api.deepseek.com/v1"
+default_model = "deepseek-v4-pro"
+
+[[providers.models]]
+id = "deepseek-v4-pro"
+
+[[providers]]
+id = "zhipu-glm"
+name = "智谱 GLM"
+kind = "zhipuGlm"
+base_url = "https://open.bigmodel.cn/api/paas/v4"
+default_model = "glm-4.5"
+
+[[providers.models]]
+id = "glm-4.5"
+"#,
+    )?;
+
+    chat.open_model_popup();
+    while rx.try_recv().is_ok() {}
+    chat.handle_key_event(KeyEvent::from(KeyCode::Down));
+    chat.handle_key_event(KeyEvent::from(KeyCode::Enter));
+
+    let AppEvent::OpenReasoningPopup { model } = rx.try_recv().expect("expected reasoning popup")
+    else {
+        panic!("expected OpenReasoningPopup event");
+    };
+    chat.open_reasoning_popup(model);
+    while rx.try_recv().is_ok() {}
+
+    chat.handle_key_event(KeyEvent::from(KeyCode::Enter));
+
+    let events = std::iter::from_fn(|| rx.try_recv().ok()).collect::<Vec<_>>();
+    assert!(
+        events.iter().any(|event| matches!(
+            event,
+            AppEvent::UpdateModelProvider(provider) if provider == "hcode:zhipu-glm"
+        )),
+        "expected provider switch event; events: {events:?}"
+    );
+    assert!(
+        events.iter().any(|event| matches!(
+            event,
+            AppEvent::UpdateModel(model) if model == "glm-4.5"
+        )),
+        "expected GLM model update event; events: {events:?}"
+    );
+    assert!(
+        events.iter().any(|event| matches!(
+            event,
+            AppEvent::UpdateReasoningEffort(Some(ReasoningEffortConfig::Medium))
+        )),
+        "expected reasoning update event; events: {events:?}"
+    );
+    assert!(
+        events.iter().any(|event| matches!(
+            event,
+            AppEvent::PersistModelSelection {
+                provider: Some(provider),
+                model,
+                effort: Some(ReasoningEffortConfig::Medium),
+            } if provider == "hcode:zhipu-glm" && model == "glm-4.5"
+        )),
+        "expected persisted provider/model/effort; events: {events:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn hcode_model_picker_opens_reasoning_popup_for_selected_model() -> anyhow::Result<()> {
+    let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(Some("deepseek-v4-pro")).await;
+    chat.thread_id = Some(ThreadId::new());
+    chat.config.model_provider_id = "hcode:deepseek".to_string();
+    let hcode_home = tempdir()?;
+    chat.config.codex_home = hcode_home.path().to_path_buf().abs();
+    std::fs::create_dir_all(chat.config.codex_home.join("hcode"))?;
+    std::fs::write(
+        chat.config.codex_home.join("hcode").join("providers.toml"),
+        r#"
+[[providers]]
+id = "deepseek"
+name = "DeepSeek"
+kind = "deepSeek"
+base_url = "https://api.deepseek.com/v1"
+default_model = "deepseek-v4-pro"
+
+[[providers.models]]
+id = "deepseek-v4-pro"
+
+[[providers.models]]
+id = "deepseek-v4-flash"
+"#,
+    )?;
+
+    chat.open_model_popup();
+    while rx.try_recv().is_ok() {}
+
+    chat.handle_key_event(KeyEvent::from(KeyCode::Enter));
+    let AppEvent::OpenReasoningPopup { model } = rx.try_recv().expect("expected reasoning popup")
+    else {
+        panic!("expected OpenReasoningPopup event");
+    };
+    chat.open_reasoning_popup(model);
+
+    let popup = render_bottom_popup(&chat, /*width*/ 100);
+    assert!(popup.contains("Select Reasoning Level for deepseek-v4-pro"));
+    assert!(popup.contains("Low"));
+    assert!(popup.contains("Medium"));
+    assert!(popup.contains("High"));
+    assert!(popup.contains("Extra high"));
+    assert!(
+        rx.try_recv().is_err(),
+        "did not expect model update before effort selection"
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn server_overloaded_error_does_not_switch_models() {
     let (mut chat, mut rx, mut op_rx) = make_chatwidget_manual(Some("gpt-5.3-codex")).await;
     chat.set_model("gpt-5.3-codex");
@@ -3223,7 +3459,11 @@ async fn model_reasoning_selection_popup_applies_custom_effort() {
     let selected_effort_events = std::iter::from_fn(|| rx.try_recv().ok())
         .filter_map(|event| match event {
             AppEvent::UpdateReasoningEffort(effort) => Some((None, effort)),
-            AppEvent::PersistModelSelection { model, effort } => Some((Some(model), effort)),
+            AppEvent::PersistModelSelection {
+                provider: None,
+                model,
+                effort,
+            } => Some((Some(model), effort)),
             _ => None,
         })
         .collect::<Vec<_>>();

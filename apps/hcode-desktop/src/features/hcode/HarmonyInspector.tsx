@@ -12,7 +12,7 @@ export function HarmonyInspector({ runtime }: { runtime: AppServerRuntimeControl
         <h3>Harmony 工具链</h3>
         <dl>
           <div><dt>Workspace</dt><dd>{runtime.hcodeSettings?.toolchainWorkspaceRoot ?? runtime.selectedThread?.cwd ?? "未返回"}</dd></div>
-          <div><dt>Summary</dt><dd>{runtime.hcodeSettings?.toolchainSummary ?? "等待 hcodeSettings/read"}</dd></div>
+          <div><dt>Summary</dt><dd>{runtime.hcodeSettings?.toolchainSummary ?? "未返回"}</dd></div>
         </dl>
         <div className="settings-data-list">
           {(runtime.hcodeSettings?.toolchainReports ?? []).map((report) => (
@@ -26,7 +26,7 @@ export function HarmonyInspector({ runtime }: { runtime: AppServerRuntimeControl
           ))}
         </div>
       </section>
-      <DiagnosticsPanel />
+      <DiagnosticsPanel runtime={runtime} />
       <DocsSearchPanel runtime={runtime} />
       <MigrationPanel />
     </div>

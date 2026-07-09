@@ -95,7 +95,7 @@
 | P4-009 | app-server API 文档与 JSON-RPC 测试 | 完成 | `codex-rs/app-server/README.md`、`tests/suite/v2/hcode_provider.rs`，`just test -p codex-app-server` 882/882 通过 |
 | P4-010 | app-server v2 provider 持久化 API | 完成 | `hcodeProvider/config/read`、`hcodeProvider/config/write`，存储到 `CODEX_HOME/hcode/providers.toml` |
 | P4-011 | provider 持久化安全回归测试 | 完成 | `read/write` 覆盖缺失文件、拒绝明文 key、不写 `auth.json`、污染文件不回显 secret |
-| P4-012 | provider 接入 Codex request path 第一版 | 完成 | `modelProvider = "hcode:<providerId>"` runtime overlay 覆盖 thread start/resume/fork；针对性测试 10/10 通过 |
+| P4-012 | provider 接入 Codex request path | 完成 | `modelProvider = "hcode:<providerId>"` runtime overlay 覆盖 thread start/resume/fork；针对性测试 10/10 通过 |
 
 ## P6 OpenHarmony 官方文档源
 
@@ -140,7 +140,7 @@
 2. P2 第三轮: 接入真实 Harmony 工具执行器，但执行必须经 Codex execpolicy / approval。
 3. P5 下一轮: 在 approval 边界内评估迁移 skeleton 生成和目标工程写入。
 4. P3 下一轮: 用真实 hvigor/ohpm/hdc/hilog 日志样本扩展 diagnostics 与 Skill 路由。
-5. P9 下一轮: 把 HCode Desktop 从 seed/mock 数据切到真实 app-server session lifecycle，并补充 settings 聚合 API、usage 聚合 API 和 Bot settings 持久化 API。
+5. P9 下一轮: 继续补齐 HCode Desktop 的 usage/cost 聚合、Bot gateway runtime、HCode secret value 安全写入和发行级打包验证；运行期已经切到真实 app-server session lifecycle。
 6. 安装或配置 Bazel 后重新运行 `just bazel-lock-update`，同步 `MODULE.bazel.lock`；当前本机缺少 `bazel` 命令。
 
 ## P9 HCode Desktop Client
@@ -148,13 +148,14 @@
 | ID | 任务 | 状态 | 证据 |
 |---|---|---|---|
 | P9-001 | 编写 Desktop 实现计划 | 完成 | `docs/superpowers/plans/2026-07-08-hcode-desktop-client.md` |
-| P9-002 | 新增 React/Vite/TypeScript workspace package | 完成 | `apps/hcode-desktop/package.json`、`pnpm-workspace.yaml`、root `hcode-desktop:*` scripts |
+| P9-002 | 新增 Electron Desktop renderer workspace package | 完成 | `apps/hcode-desktop/package.json`、`pnpm-workspace.yaml`、root `hcode-desktop:*` scripts；React/Vite 仅作为 renderer 工程实现，不作为产品交付形态 |
 | P9-003 | 同步 app-server TypeScript schema | 完成 | `scripts/sync-app-server-schema.mjs`、`apps/hcode-desktop/src/generated/app-server` |
 | P9-004 | app-server JSON-RPC client 与 HCode workflow client | 完成 | `src/app-server/*`、`src/features/hcode/providerClient.ts` |
-| P9-005 | Thread reducer、usage selectors、seed thread | 完成 | `src/features/threads/*`、`src/dev/seedThread.ts` |
+| P9-005 | Thread reducer、usage selectors、app-server thread mapping | 完成 | `src/features/threads/*`、`src/app-server/runtimeMapping.ts`；产品运行期不使用 seed thread |
 | P9-006 | Composer `/`、`@`、`$` 光标触发解析 | 完成 | `src/features/composer/triggers.ts`、`triggers.test.ts` |
 | P9-007 | Codex-like 主壳、transcript、右侧 inspector、底部状态栏 | 完成 | `src/features/layout/*`、`src/features/hcode/*` |
 | P9-008 | 完整设置中心和高优先级设置页 | 完成 | `src/features/settings/*`、models/secrets/memory/MCP/plugins/skills/Bot pages |
 | P9-009 | P9 前端统一验证 | 完成 | `pnpm --filter @hcode/desktop typecheck`、`test`、`build` 均通过 |
-| P9-010 | 切到真实 app-server session lifecycle | 未开始 | 当前客户端仍使用 seed/mock 数据 |
-| P9-011 | HCode secrets resolver / Bot runtime / usage 聚合等后端补齐 | 未开始 | 保持为后端缺口，不在 UI 中伪造真实状态 |
+| P9-010 | 切到真实 app-server session lifecycle | 完成 | Electron 启动 `hcode app-server`；renderer 通过 WebSocket 消费 `thread/list`、`thread/read`、`thread/start`、`turn/start`、`turn/steer` 和实时通知 |
+| P9-011 | 扩展设置中心真实 RPC 操作 | 进行中 | 已接 `hcodeProvider/recommend`、`hcodeSecrets/write`、`hcodeTools/detect`、`hcodeTools/buildCommand`、`hcodeMigration/generate`、`plugin/read/install/uninstall`、`skills/config/write`、`skills/extraRoots/set`、`mcpServer/oauth/login`、`mcpServer/resource/read`、`mcpServer/tool/call`、`config/mcpServer/reload` |
+| P9-012 | HCode secret value 安全写入 / Bot runtime / usage 聚合等后端补齐 | 未开始 | 当前后端 `hcodeSecrets/write` 只保存 env var 引用；usage/cost 聚合和 Bot gateway runtime 仍需真实 API，不在 UI 中伪造 |

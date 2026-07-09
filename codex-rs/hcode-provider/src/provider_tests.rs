@@ -11,7 +11,7 @@ name = "DeepSeek Main"
 kind = "deepSeek"
 base_url = "https://models.example.test/v1"
 env_key = "DEEPSEEK_API_KEY"
-default_model = "deepseek-chat"
+default_model = "deepseek-v4-pro"
 capabilities = ["reasoning", "code", "longContext", "toolCalling"]
 "#,
     )
@@ -30,6 +30,7 @@ capabilities = ["reasoning", "code", "longContext", "toolCalling"]
     );
     assert_eq!(codex_provider.env_key, Some("DEEPSEEK_API_KEY".to_owned()));
     assert_eq!(codex_provider.experimental_bearer_token, None);
+    assert_eq!(codex_provider.wire_api.to_string(), "chat_completions");
 }
 
 #[test]
@@ -68,8 +69,14 @@ context_quota = 256000
     let validation = validate_provider_config(&config);
 
     assert!(validation.is_valid());
-    assert_eq!(config.providers[0].category, Some(HcodeProviderCategory::AggregatorRelay));
-    assert_eq!(config.providers[0].access_method, Some(HcodeProviderAccessMethod::RelayGateway));
+    assert_eq!(
+        config.providers[0].category,
+        Some(HcodeProviderCategory::AggregatorRelay)
+    );
+    assert_eq!(
+        config.providers[0].access_method,
+        Some(HcodeProviderAccessMethod::RelayGateway)
+    );
     assert_eq!(config.providers[0].models.len(), 2);
     let codex_provider = config.providers[0]
         .to_codex_model_provider_info()
@@ -110,7 +117,10 @@ fn built_in_templates_include_china_relays_and_third_party_groups() {
         "azure-openai",
         "custom-relay",
     ] {
-        assert!(ids.contains(&expected), "missing provider template {expected}");
+        assert!(
+            ids.contains(&expected),
+            "missing provider template {expected}"
+        );
     }
 
     assert!(

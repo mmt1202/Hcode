@@ -21,6 +21,10 @@ export function collectActiveThreadItems(runtime: AppServerRuntimeController): T
   return [...thread.items, ...approvalItems];
 }
 
-export function formatCount(value: number) {
+export function formatCount(value: number | bigint) {
+  if (typeof value === "bigint") {
+    return value.toLocaleString("zh-CN");
+  }
+
   return new Intl.NumberFormat("zh-CN").format(value);
 }

@@ -111,7 +111,7 @@ name = "DeepSeek"
 kind = "deepSeek"
 base_url = "https://api.deepseek.com/v1"
 env_key = "HCODE_DEEPSEEK_API_KEY"
-default_model = "deepseek-chat"
+default_model = "deepseek-v4-pro"
 capabilities = ["code", "reasoning"]
 
 [[providers]]
@@ -276,8 +276,14 @@ async fn list_hcode_provider_defaults_exposes_relay_models_and_context_metadata(
         .find(|provider| provider.id == "custom-relay")
         .expect("custom relay template should be exposed");
 
-    assert_eq!(relay.category, Some(codex_app_server_protocol::HcodeProviderCategory::AggregatorRelay));
-    assert_eq!(relay.access_method, Some(codex_app_server_protocol::HcodeProviderAccessMethod::RelayGateway));
+    assert_eq!(
+        relay.category,
+        Some(codex_app_server_protocol::HcodeProviderCategory::AggregatorRelay)
+    );
+    assert_eq!(
+        relay.access_method,
+        Some(codex_app_server_protocol::HcodeProviderAccessMethod::RelayGateway)
+    );
     assert_eq!(relay.default_context_window, Some(1_000_000));
     assert_eq!(relay.context_quota, Some(1_000_000));
     assert_eq!(relay.models.len(), 2);

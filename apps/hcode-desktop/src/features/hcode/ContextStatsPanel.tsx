@@ -3,6 +3,7 @@ import {
   selectCacheHitPercent,
   selectContextLeftPercent,
 } from "../threads/threadSelectors";
+import { formatCount } from "../workspacePages/shared";
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("zh-CN").format(value);
@@ -10,6 +11,9 @@ function formatNumber(value: number) {
 
 export function ContextStatsPanel({ runtime }: { runtime: AppServerRuntimeController }) {
   const thread = runtime.selectedThread;
+  const goal = runtime.selectedThreadGoal;
+  const accountSummary = runtime.accountUsage?.summary;
+  const rateLimit = runtime.accountRateLimits?.rateLimits;
   if (!thread) {
     return (
       <section className="context-stats-panel">
@@ -17,7 +21,7 @@ export function ContextStatsPanel({ runtime }: { runtime: AppServerRuntimeContro
           <h2>上下文与成本</h2>
           <span>Reasonix 增强</span>
         </header>
-        <p className="integration-note">等待真实线程和 token usage 事件。</p>
+        <p className="integration-note">选择或创建线程后显示 token usage、缓存命中率和费用。</p>
       </section>
     );
   }
@@ -72,12 +76,28 @@ export function ContextStatsPanel({ runtime }: { runtime: AppServerRuntimeContro
           <dd>{formatNumber(cacheMiss)}</dd>
         </div>
         <div>
-          <dt>Session cost</dt>
-          <dd>${thread.usage.totalCostUsd.toFixed(3)}</dd>
+          <dt>Provider bill</dt>
+          <dd>{thread.usage.totalCostUsd > 0 ? `$${thread.usage.totalCostUsd.toFixed(3)}` : "--"}</dd>
+        </div>
+        <div>
+          <dt>Goal</dt>
+          <dd>{goal ? goal.status : "--"}</dd>
+        </div>
+        <div>
+          <dt>Goal tokens</dt>
+          <dd>{goal ? `${formatNumber(goal.tokensUsed)}/${goal.tokenBudget ?? "--"}` : "--"}</dd>
+        </div>
+        <div>
+          <dt>Lifetime</dt>
+          <dd>{accountSummary?.lifetimeTokens ? formatCount(accountSummary.lifetimeTokens) : "--"}</dd>
+        </div>
+        <div>
+          <dt>Rate limit</dt>
+          <dd>{rateLimit?.primary ? `${rateLimit.primary.usedPercent}%` : "--"}</dd>
         </div>
       </dl>
       <p className="integration-note">
-        当前显示来自真实 thread/tokenUsage 事件；费用、余额和来源拆分仍需要 app-server 聚合 API。
+        当前统计来自真实 thread/tokenUsage 事件；账单金额仅在 provider 返回可核算费用时展示。
       </p>
     </section>
   );

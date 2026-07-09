@@ -978,16 +978,19 @@ queued draft"
 }
 
 #[tokio::test]
-async fn ctrl_c_shutdown_works_with_caps_lock() {
+async fn ctrl_c_shutdown_requires_second_press_with_caps_lock() {
     let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
 
     chat.handle_key_event(KeyEvent::new(KeyCode::Char('C'), KeyModifiers::CONTROL));
+    assert_matches!(rx.try_recv(), Err(TryRecvError::Empty));
+    assert!(chat.bottom_pane.quit_shortcut_hint_visible());
 
+    chat.handle_key_event(KeyEvent::new(KeyCode::Char('C'), KeyModifiers::CONTROL));
     assert_matches!(rx.try_recv(), Ok(AppEvent::Exit(ExitMode::ShutdownFirst)));
 }
 
 #[tokio::test]
-async fn ctrl_c_interrupts_without_arming_quit_when_double_press_disabled() {
+async fn ctrl_c_interrupts_and_arms_quit_shortcut_before_second_press_exit() {
     let (mut chat, mut rx, mut op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     chat.bottom_pane.set_task_running(/*running*/ true);
 
@@ -995,13 +998,12 @@ async fn ctrl_c_interrupts_without_arming_quit_when_double_press_disabled() {
 
     next_interrupt_op(&mut op_rx);
     assert_matches!(rx.try_recv(), Err(TryRecvError::Empty));
-    assert!(!chat.bottom_pane.quit_shortcut_hint_visible());
+    assert!(chat.bottom_pane.quit_shortcut_hint_visible());
 
     chat.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
 
-    next_interrupt_op(&mut op_rx);
-    assert_matches!(rx.try_recv(), Err(TryRecvError::Empty));
-    assert!(!chat.bottom_pane.quit_shortcut_hint_visible());
+    assert_matches!(op_rx.try_recv(), Err(TryRecvError::Empty));
+    assert_matches!(rx.try_recv(), Ok(AppEvent::Exit(ExitMode::ShutdownFirst)));
 }
 
 #[tokio::test]
@@ -1020,7 +1022,7 @@ async fn ctrl_c_cleared_prompt_is_recoverable_via_history() {
     chat.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
     assert!(chat.bottom_pane.composer_text().is_empty());
     assert_matches!(op_rx.try_recv(), Err(TryRecvError::Empty));
-    assert!(!chat.bottom_pane.quit_shortcut_hint_visible());
+    assert!(chat.bottom_pane.quit_shortcut_hint_visible());
 
     chat.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
     let restored_text = chat.bottom_pane.composer_text();

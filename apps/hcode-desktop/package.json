@@ -1,20 +1,132 @@
 {
   "name": "@hcode/desktop",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "HCode desktop client for real app-server, CodexCLI runtime, provider-key model routing, and HCode project automation.",
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {
-    "build": "tsc -b && vite build",
+    "build": "pnpm desktop:build",
     "desktop:build": "tsc -p tsconfig.node.json && vite build",
-    "desktop:dev": "pnpm build:electron && electron .",
+    "desktop:dist": "pnpm runtime:build && pnpm runtime:verify && pnpm desktop:build && electron-builder --publish never",
+    "desktop:dist:linux": "pnpm runtime:build -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm runtime:verify -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm desktop:build && electron-builder --linux --x64 --publish never",
+    "desktop:dist:linux:arm64": "pnpm runtime:build -- --platform linux --arch arm64 --target aarch64-unknown-linux-gnu && pnpm runtime:verify -- --platform linux --arch arm64 --target aarch64-unknown-linux-gnu && pnpm desktop:build && electron-builder --linux --arm64 --publish never",
+    "desktop:dist:linux:x64": "pnpm runtime:build -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm runtime:verify -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm desktop:build && electron-builder --linux --x64 --publish never",
+    "desktop:dist:mac": "pnpm runtime:build -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm runtime:verify -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm desktop:build && electron-builder --mac --x64 --publish never",
+    "desktop:dist:mac:arm64": "pnpm runtime:build -- --platform darwin --arch arm64 --target aarch64-apple-darwin && pnpm runtime:verify -- --platform darwin --arch arm64 --target aarch64-apple-darwin && pnpm desktop:build && electron-builder --mac --arm64 --publish never",
+    "desktop:dist:mac:x64": "pnpm runtime:build -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm runtime:verify -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm desktop:build && electron-builder --mac --x64 --publish never",
+    "desktop:dist:win": "pnpm runtime:build -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm runtime:verify -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm desktop:build && electron-builder --win --x64 --publish never",
+    "desktop:dist:win:arm64": "pnpm runtime:build -- --platform win32 --arch arm64 --target aarch64-pc-windows-msvc && pnpm runtime:verify -- --platform win32 --arch arm64 --target aarch64-pc-windows-msvc && pnpm desktop:build && electron-builder --win --arm64 --publish never",
+    "desktop:dist:win:x64": "pnpm runtime:build -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm runtime:verify -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm desktop:build && electron-builder --win --x64 --publish never",
+    "desktop:dev": "pnpm desktop:build && electron .",
+    "desktop:pack": "pnpm runtime:build && pnpm runtime:verify && pnpm desktop:build && electron-builder --dir --publish never",
+    "desktop:pack:debug-runtime": "pnpm runtime:stage:debug && pnpm runtime:verify -- --profile debug && pnpm desktop:build && electron-builder --dir --publish never",
     "desktop:start": "pnpm desktop:build && electron .",
-    "dev": "vite",
+    "dev": "pnpm desktop:dev",
+    "renderer:dev:internal": "vite",
     "build:electron": "tsc -p tsconfig.node.json",
+    "runtime:build": "node scripts/build-hcode-runtime.mjs",
+    "runtime:stage": "node scripts/stage-hcode-runtime.mjs",
+    "runtime:stage:debug": "node scripts/stage-hcode-runtime.mjs --profile debug",
+    "runtime:verify": "node scripts/verify-hcode-runtime.mjs",
     "sync:schema": "node ../../scripts/sync-app-server-schema.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b --pretty false"
+  },
+  "build": {
+    "appId": "dev.hcode.desktop",
+    "productName": "HCode",
+    "artifactName": "HCode-${version}-${os}-${arch}.${ext}",
+    "asar": true,
+    "protocols": [
+      {
+        "name": "HCode Deep Link",
+        "schemes": [
+          "hcode"
+        ]
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "hcode"
+        ],
+        "name": "HCode Workspace Link",
+        "description": "HCode workspace or thread link",
+        "role": "Viewer"
+      }
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "npmRebuild": false,
+    "publish": null,
+    "win": {
+      "publisherName": "HCode",
+      "target": [
+        {
+          "target": "nsis"
+        },
+        {
+          "target": "zip"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "entitlements": "resources/entitlements.mac.plist",
+      "entitlementsInherit": "resources/entitlements.mac.plist",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "target": [
+        {
+          "target": "dmg"
+        },
+        {
+          "target": "zip"
+        }
+      ]
+    },
+    "linux": {
+      "category": "Development",
+      "desktop": {
+        "Name": "HCode",
+        "Comment": "HCode desktop client for provider-key powered coding agents",
+        "StartupWMClass": "HCode"
+      },
+      "target": [
+        {
+          "target": "AppImage"
+        },
+        {
+          "target": "deb"
+        },
+        {
+          "target": "rpm"
+        }
+      ]
+    }
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -31,6 +143,7 @@
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^5.0.2",
     "electron": "^28.0.0",
+    "electron-builder": "^26.15.3",
     "jsdom": "^26.1.0",
     "typescript": "^5.9.2",
     "vite": "^7.1.3",

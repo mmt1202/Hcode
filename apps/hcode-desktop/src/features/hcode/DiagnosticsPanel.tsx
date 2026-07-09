@@ -1,14 +1,25 @@
-export function DiagnosticsPanel() {
+import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+
+export function DiagnosticsPanel({ runtime }: { runtime: AppServerRuntimeController }) {
+  const reports = runtime.hcodeSettings?.toolchainReports ?? [];
+  const reportByTool = new Map(reports.map((report) => [report.tool, report]));
+  const tools = ["hvigor", "ohpm", "hdc", "hilog"];
+
   return (
     <section className="hcode-panel">
       <h3>构建诊断</h3>
       <ul>
-        <li>hvigor build：待接真实 exec / approval。</li>
-        <li>ohpm install：待接工具链检测 API。</li>
-        <li>hdc devices：待接设备列表 API。</li>
-        <li>hilog：待接实时日志流 API。</li>
+        {tools.map((tool) => {
+          const report = reportByTool.get(tool);
+          const path = report?.detected?.resolvedPath ?? report?.candidateCommands.join(", ") ?? "未返回";
+          return (
+            <li key={tool}>
+              {tool}: {report?.status ?? "未读取"} · {path}
+            </li>
+          );
+        })}
       </ul>
-      <p>当前面板展示分类和入口，不伪造真实运行状态。</p>
+      <p>{runtime.hcodeSettings?.toolchainSummary ?? runtime.errors["hcodeSettings/read"] ?? runtime.connection.status}</p>
     </section>
   );
 }

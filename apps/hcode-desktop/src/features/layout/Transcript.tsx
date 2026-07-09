@@ -25,7 +25,7 @@ export function Transcript({ runtime }: { runtime: AppServerRuntimeController })
       <div className="transcript-empty transcript-error">
         <h2>无法连接真实 app-server</h2>
         <p>{runtime.connection.errorMessage}</p>
-        <p>启动命令：<code>cargo run -p codex-cli --bin codex -- app-server --listen ws://127.0.0.1:4222</code></p>
+        <p>启动命令：<code>hcode app-server --listen ws://127.0.0.1:4222</code></p>
       </div>
     );
   }

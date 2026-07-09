@@ -1,6 +1,6 @@
 # Codex 源码模块映射
 
-本文件记录当前 HCode 项目中 Codex 主链路的真实源码入口，作为后续最小侵入改造的边界。
+本文件记录当前 HCode 项目中 Codex 主链路的真实源码入口，作为最小侵入改造和桌面客户端对接的边界。
 
 ## CLI / TUI
 
@@ -60,11 +60,19 @@
 - `D:\Hcode\codex-rs\memories\read\src\lib.rs`: memories read。
 - `D:\Hcode\codex-rs\memories\write\src\lib.rs`: memories write。
 
-## HCode 第一阶段新增
+## HCode 已落地新增模块
 
-- `D:\Hcode\codex-rs\hcode-harmony\src\lib.rs`: HarmonyOS/OpenHarmony Project Detector。
-- `D:\Hcode\codex-rs\hcode-harmony\tests\detector.rs`: detector 行为测试。
+- `D:\Hcode\codex-rs\hcode-harmony`: HarmonyOS/OpenHarmony 项目识别与分析。
+- `D:\Hcode\codex-rs\hcode-tools`: Harmony 工具链检测、命令模型和诊断摘要。
+- `D:\Hcode\codex-rs\hcode-cli`: `hcode` CLI 入口。
+- `D:\Hcode\codex-rs\hcode-skills`: HCode skill/knowledge 路由。
+- `D:\Hcode\codex-rs\hcode-migration`: 迁移复刻 IR、规划和骨架生成。
+- `D:\Hcode\codex-rs\hcode-provider`: HCode provider 配置、默认模板、推荐和安全校验。
+- `D:\Hcode\codex-rs\hcode-docs`: OpenHarmony docs 外部同步、索引和搜索。
+- `D:\Hcode\apps\hcode-desktop`: HCode 桌面客户端 renderer 与 app-server runtime 接入。
 
-## 第一阶段不深改模块
+## 主链路改造边界
 
-本轮没有修改 `codex-rs/core`、`codex-rs/protocol`、`codex-rs/apply-patch`、`codex-rs/exec`、`codex-rs/model-provider` 主流程。
+HCode 复用 Codex Agent Core、exec、approval、patch、sandbox、MCP 和 skills 能力。新增能力优先放在 HCode 专属 crate、app-server v2 API、desktop runtime client 和 settings/workspace 页面中。
+
+除非为了接入 `modelProvider: "hcode:<providerId>"`、HCode settings/secrets/bot/docs/workflow API 或桌面端真实 runtime 所必需，不深改 `codex-rs/core`、`codex-rs/protocol`、`codex-rs/apply-patch`、`codex-rs/exec`、`codex-rs/model-provider` 主流程。

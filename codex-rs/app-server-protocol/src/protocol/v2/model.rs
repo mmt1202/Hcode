@@ -575,7 +575,6 @@ pub struct HcodeDetectedTool {
 pub struct HcodeToolDetectionReport {
     pub tool: HcodeToolKind,
     pub status: HcodeToolDetectionStatus,
-    #[ts(optional = nullable)]
     pub detected: Option<HcodeDetectedTool>,
     pub candidate_commands: Vec<String>,
 }
@@ -673,7 +672,6 @@ pub struct HcodeSecretsWriteResponse {
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
 pub struct HcodeBotValidationIssue {
-    #[ts(optional = nullable)]
     pub platform: Option<String>,
     pub field: String,
     pub message: String,

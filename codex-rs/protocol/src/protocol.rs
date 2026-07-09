@@ -461,6 +461,9 @@ pub struct ThreadSettingsOverrides {
     /// Updated permissions profile for tool calls.
     pub permission_profile: Option<PermissionProfile>,
 
+    /// Updated model provider id.
+    pub model_provider: Option<String>,
+
     /// Named or built-in profile that produced `permission_profile`, if the
     /// update selected a profile rather than supplying raw permissions.
     pub active_permission_profile: Option<ActivePermissionProfile>,

@@ -121,6 +121,7 @@ import type { ThreadGoalSetParams } from "../generated/app-server/v2/ThreadGoalS
 import type { ThreadGoalSetResponse } from "../generated/app-server/v2/ThreadGoalSetResponse";
 import type { ThreadGoal } from "../generated/app-server/v2/ThreadGoal";
 import type { ThreadListResponse } from "../generated/app-server/v2/ThreadListResponse";
+import type { ThreadListParams } from "../generated/app-server/v2/ThreadListParams";
 import type { ThreadReadResponse } from "../generated/app-server/v2/ThreadReadResponse";
 import type { ThreadResumeResponse } from "../generated/app-server/v2/ThreadResumeResponse";
 import type { ThreadSetNameResponse } from "../generated/app-server/v2/ThreadSetNameResponse";
@@ -268,6 +269,8 @@ export interface AppServerRuntimeController extends AppServerRuntimeState {
   readAuthStatus(params: GetAuthStatusParams): Promise<GetAuthStatusResponse>;
   readConversationSummary(params: GetConversationSummaryParams): Promise<GetConversationSummaryResponse>;
   readGitDiffToRemote(params: GitDiffToRemoteParams): Promise<GitDiffToRemoteResponse>;
+  loadMoreThreads(): Promise<ThreadListResponse | null>;
+  listThreads(params: Omit<ThreadListParams, "cwd">): Promise<ThreadListResponse>;
   saveBotConfig(configToml: string): Promise<HcodeBotConfigWriteResponse>;
   validateProviderConfig(configToml: string): Promise<HcodeProviderConfigValidateResponse>;
   controlBot(params: HcodeBotControlParams): Promise<HcodeBotControlResponse>;

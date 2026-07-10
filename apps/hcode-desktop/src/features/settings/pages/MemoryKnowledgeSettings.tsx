@@ -13,7 +13,10 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
     0,
   ) ?? 0;
   const secretCount = runtime.hcodeSettings?.secretCount ?? runtime.secrets?.secrets.length ?? 0;
-  const toolchainRoot = runtime.hcodeSettings?.toolchainWorkspaceRoot ?? runtime.selectedThread?.cwd ?? "未返回";
+  const toolchainRoot = runtime.selectedThread?.cwd
+    ?? runtime.connection.workspaceRoot
+    ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
+    ?? "未返回";
   const [docsQuery, setDocsQuery] = useState("ArkTS");
   const [docsResult, setDocsResult] = useState<HcodeDocsSearchResponse | null>(null);
   const [summary, setSummary] = useState<ConversationSummary | null>(null);
@@ -220,7 +223,7 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
           {
             id: "memory-compiler",
             label: "Memory compiler",
-            meta: "记忆进入上下文时由 Codex core 管理边界，客户端只展示引用和状态。",
+            meta: "记忆进入上下文时由 HCode runtime 管理边界，客户端只展示引用和状态。",
             status: "bounded",
           },
           {

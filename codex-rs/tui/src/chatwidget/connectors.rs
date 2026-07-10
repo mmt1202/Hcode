@@ -186,9 +186,12 @@ impl ChatWidget {
             };
             let missing_label = format!("{status_label}. App link unavailable.");
             let instructions = if connector.is_accessible {
-                "Manage this app in your browser."
+                "Manage this app in your browser.".to_string()
             } else {
-                "Install this app in your browser, then reload Codex."
+                format!(
+                    "Install this app in your browser, then reload {}.",
+                    crate::branding::product_name()
+                )
             };
             if let Some(install_url) = connector.install_url.clone() {
                 let app_id = connector.id.clone();

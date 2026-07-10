@@ -21,7 +21,7 @@ export const settingsDefaultFields: Record<SettingsPageId, string[]> = {
   memory: [],
   migration: ["源项目识别", "页面映射", "组件映射", "API 映射", "状态映射", "资源映射", "目标 Harmony 工程路径", "写入审批"],
   models: [],
-  openharmonyDocs: ["Docs 源仓库", "本地 clone 路径", "Index 路径", "Source commit", "文档数量", "重新同步", "搜索 OpenHarmony docs"],
+  openharmonyDocs: ["Docs 源仓库", "本地配置目录", "Index 路径", "Source commit", "文档数量", "重新同步", "搜索 OpenHarmony docs"],
   permissions: ["默认审批模式", "自动审核", "Full access 运行策略", "Workspace-write", "Read-only", "Permission profiles", "文件系统 allow / ask / deny", "网络权限", "MCP tool approval", "Destructive tool 提示"],
   personalization: ["空状态", "引导", "偏好", "HCode 助手显示策略"],
   plugins: [],
@@ -30,6 +30,6 @@ export const settingsDefaultFields: Record<SettingsPageId, string[]> = {
   skills: [],
   telemetry: ["遥测开关", "聚合质量指标", "错误报告", "隐私策略"],
   updates: ["更新检查", "更新通道", "当前版本", "Release notes"],
-  version: ["客户端版本", "App-server 版本", "Codex core 版本", "HCode 组件版本"],
+  version: ["客户端版本", "App-server 版本", "智能体运行时版本", "HCode 组件版本"],
   worktrees: ["工作树列表", "新建工作树", "删除 / 清理工作树", "线程关联", "默认 checkout 策略"],
 };

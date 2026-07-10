@@ -4,6 +4,7 @@ import { Composer } from "../composer/Composer";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import type { ThreadGoalStatus } from "../../generated/app-server/v2/ThreadGoalStatus";
 import { EnvironmentCard } from "./EnvironmentCard";
+import { HCodeBrandMark } from "./HCodeBrandMark";
 import { Inspector } from "./Inspector";
 import { SideRail } from "./SideRail";
 import { StatusBar } from "./StatusBar";
@@ -21,11 +22,13 @@ export function AppShell({
   initialView,
   onOpenWorkspace,
   onOpenSettings,
+  recentWorkspaces,
   runtime,
 }: {
   initialView?: string | null;
   onOpenWorkspace: (cwd: string | null, view?: string) => void;
   onOpenSettings: () => void;
+  recentWorkspaces: string[];
   runtime: AppServerRuntimeController;
 }) {
   const [view, setView] = useState<WorkspaceView>(isWorkspaceView(initialView) ? initialView : "transcript");
@@ -45,8 +48,12 @@ export function AppShell({
     ?? "未配置 Provider";
   const thread = runtime.selectedThread;
   const workspaceTitle = thread?.title ?? "HCode 工作区";
+  const activeWorkspaceRoot = thread?.cwd
+    ?? runtime.connection.workspaceRoot
+    ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
+    ?? null;
   const workspaceSubtitle = [
-    thread?.cwd ?? runtime.connection.codexHome,
+    activeWorkspaceRoot ?? "未选择工作区",
     modelLabel,
     runtime.connection.status === "connected"
       ? desktopRuntime
@@ -59,6 +66,7 @@ export function AppShell({
   const hasThread = Boolean(runtime.selectedThreadId);
   const hasActiveTurn = Boolean(thread?.activeTurnId);
   const isConnected = runtime.connection.status === "connected";
+  const canStartThread = Boolean(activeWorkspaceRoot);
 
   useEffect(() => {
     setThreadName(thread?.title ?? "");
@@ -167,7 +175,10 @@ export function AppShell({
           <span>编辑</span>
           <span>视图</span>
         </div>
-        <div className="app-title"><span className="status-dot" />HCode</div>
+        <div className="app-title">
+          <HCodeBrandMark className="app-title-mark" decorative />
+          HCode
+        </div>
         <div className="titlebar-status">
           <span>
             {runtime.connection.status === "connected"
@@ -182,6 +193,7 @@ export function AppShell({
       <div className={`hcode-shell-body${isInspectorVisible ? "" : " inspector-hidden"}`}>
         <SideRail
           activeView={view}
+          canStartThread={canStartThread}
           onOpenSettings={onOpenSettings}
           onSelectView={setView}
           onStartThread={() => void runtime.startThread()}
@@ -191,6 +203,7 @@ export function AppShell({
             <div className="workspace-title-block">
               <h1>{workspaceTitle}</h1>
               <p>{workspaceSubtitle || "未返回工作区信息"}</p>
+              {!activeWorkspaceRoot ? <p className="workspace-action-status">未选择工作区</p> : null}
               {threadActionStatus ? <p className="workspace-action-status">{threadActionStatus}</p> : null}
             </div>
             <div className="workspace-toolbar">
@@ -372,7 +385,7 @@ export function AppShell({
             </div>
           </header>
           <div className="workspace-body">
-            <ThreadList runtime={runtime} />
+            <ThreadList onOpenWorkspace={onOpenWorkspace} recentWorkspaces={recentWorkspaces} runtime={runtime} />
             <main aria-label="任务对话" className="workspace-main">
               <WorkspacePageSwitcher runtime={runtime} view={view} />
             </main>

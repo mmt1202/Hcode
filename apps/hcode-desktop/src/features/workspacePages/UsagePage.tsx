@@ -7,9 +7,9 @@ import { formatCount } from "./shared";
 
 function selectWorkspacePath(runtime: AppServerRuntimeController) {
   return runtime.selectedThread?.cwd
+    ?? runtime.connection.workspaceRoot
     ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
-    ?? runtime.connection.codexHome
-    ?? "D:/Hcode";
+    ?? "";
 }
 
 export function UsagePage({ runtime }: { runtime: AppServerRuntimeController }) {
@@ -31,7 +31,9 @@ export function UsagePage({ runtime }: { runtime: AppServerRuntimeController }) 
       await Promise.all([
         runtime.refreshAccountState(),
         runtime.refreshCapabilityState(),
-        runtime.readGitDiffToRemote({ cwd: workspacePath }),
+        workspacePath
+          ? runtime.readGitDiffToRemote({ cwd: workspacePath })
+          : Promise.resolve(),
       ]);
       setRefreshState("统计已刷新");
     } catch (error) {

@@ -17,8 +17,10 @@ export function createRuntimeFixture(): AppServerRuntimeController {
         appServerManaged: true,
         appServerProcessId: 4222,
         appServerWsUrl: "ws://127.0.0.1:4222",
+        documentsPath: "D:/Users/Test/Documents",
         exePath: "D:/Hcode/release/HCode.exe",
         expectedRuntimePath: "D:/Hcode/resources/bin/win32-x64/hcode.exe",
+        homePath: "D:/Users/Test",
         isPackaged: true,
         logsPath: "D:/Hcode/.logs",
         pendingDeepLinks: [],
@@ -39,12 +41,14 @@ export function createRuntimeFixture(): AppServerRuntimeController {
         },
         runtimeManifestPath: "D:/Hcode/resources/bin/runtime-manifest.json",
         runtimePlatformDir: "win32-x64",
+        userDataPath: "D:/Users/Test/AppData/Roaming/HCode",
       },
       errorMessage: null,
       platformOs: "windows",
       status: "connected",
       url: "ws://127.0.0.1:4222",
       userAgent: "hcode-test",
+      workspaceRoot: "D:/Hcode",
     },
     docsSummary: null,
     errors: {},
@@ -143,6 +147,16 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     },
     async loginMcpServer() {
       return { authorizationUrl: "https://example.invalid/oauth" };
+    },
+    async listThreads() {
+      return {
+        backwardsCursor: null,
+        data: [],
+        nextCursor: null,
+      };
+    },
+    async loadMoreThreads() {
+      return null;
     },
     async readMcpResource() {
       return { contents: [] };

@@ -87,6 +87,7 @@ const HCODE_PROVIDER_CONFIG_FILE: &str = "providers.toml";
 const HCODE_KEYRING_SERVICE: &str = "hcode-provider-api-key";
 const HCODE_PROVIDER_PREFIX: &str = "hcode:";
 const HCODE_RUNTIME_WIRE_API: &str = "chat_completions";
+const HCODE_BRANDED_ENV: &str = "HCODE_BRANDED";
 const HCODE_RESUME_COMMAND_STYLE_ENV: &str = "HCODE_RESUME_COMMAND_STYLE";
 const HCODE_RESUME_COMMAND_STYLE_CARGO_RUN: &str = "cargo-run";
 const HCODE_MODEL_DISCOVERY_TIMEOUT_SECS: u64 = 10;
@@ -588,6 +589,7 @@ fn configure_hcode_child_command(command: &mut Command, hcode_home: &Path) {
     command.env("CODEX_HOME", hcode_home);
     command.env("HCODE_HOME", hcode_home);
     command.env("CODEX_PROJECT_CONFIG_DIR", ".hcode");
+    command.env(HCODE_BRANDED_ENV, "1");
 }
 
 fn normalize_hcode_client_args(args: &[OsString]) -> Vec<OsString> {
@@ -1776,7 +1778,7 @@ fn render_hcode_init_summary(
     output.push_str("- Provider: hcode:");
     output.push_str(&prepared.provider_id);
     output.push('\n');
-    output.push_str("- Codex/OpenAI 登录: 不使用\n");
+    output.push_str("- HCode 账号登录: 不使用\n");
     if let Some(env_key) = &prepared.env_key {
         output.push_str("- API Key env: ");
         output.push_str(env_key);
@@ -3027,6 +3029,11 @@ model = "deepseek-v4-pro"
             envs.get("CODEX_PROJECT_CONFIG_DIR")
                 .and_then(|value| value.as_deref()),
             Some(".hcode")
+        );
+        assert_eq!(
+            envs.get(HCODE_BRANDED_ENV)
+                .and_then(|value| value.as_deref()),
+            Some("1")
         );
     }
 

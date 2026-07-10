@@ -202,10 +202,25 @@ pub(crate) async fn handle_external_agent_config_migration_prompt(
     config: &Config,
 ) -> Result<ExternalAgentConfigMigrationFlowOutcome, String> {
     if app_server.uses_remote_workspace() {
-        return Err(EXTERNAL_AGENT_CONFIG_MIGRATION_REMOTE_UNAVAILABLE_MESSAGE.to_string());
+        return Err(if crate::branding::is_hcode_branded() {
+            format!(
+                "Import from Claude Code is unavailable in remote sessions. Start {} locally and run /import.",
+                crate::branding::product_name()
+            )
+        } else {
+            EXTERNAL_AGENT_CONFIG_MIGRATION_REMOTE_UNAVAILABLE_MESSAGE.to_string()
+        });
     }
     if !app_server.uses_embedded_app_server() {
-        return Err(EXTERNAL_AGENT_CONFIG_MIGRATION_DAEMON_UNAVAILABLE_MESSAGE.to_string());
+        return Err(if crate::branding::is_hcode_branded() {
+            format!(
+                "Import from Claude Code is unavailable while {} is connected to the local app-server daemon. Stop the daemon, restart {}, and run /import.",
+                crate::branding::product_name(),
+                crate::branding::product_name()
+            )
+        } else {
+            EXTERNAL_AGENT_CONFIG_MIGRATION_DAEMON_UNAVAILABLE_MESSAGE.to_string()
+        });
     }
     if app_server.external_agent_config_import_in_progress() {
         return Err(EXTERNAL_AGENT_CONFIG_IMPORT_IN_PROGRESS_MESSAGE.to_string());

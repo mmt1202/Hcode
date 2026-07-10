@@ -1,6 +1,7 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::widgets::WidgetRef;
+use std::borrow::Cow;
 
 use super::popup_consts::MAX_POPUP_ROWS;
 use super::scroll_state::ScrollState;
@@ -253,10 +254,10 @@ impl CommandItem {
         }
     }
 
-    fn description(&self) -> &str {
+    fn description(&self) -> Cow<'_, str> {
         match self {
             Self::Builtin(cmd) => cmd.description(),
-            Self::ServiceTier(command) => &command.description,
+            Self::ServiceTier(command) => Cow::Borrowed(&command.description),
         }
     }
 }

@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use strum::IntoEnumIterator;
 use strum_macros::AsRefStr;
 use strum_macros::EnumIter;
@@ -80,66 +82,105 @@ pub enum SlashCommand {
 
 impl SlashCommand {
     /// User-visible description shown in the popup.
-    pub fn description(self) -> &'static str {
+    pub fn description(self) -> Cow<'static, str> {
         match self {
-            SlashCommand::Feedback => "send logs to maintainers",
-            SlashCommand::New => "start a new chat during a conversation",
-            SlashCommand::Init => "create an AGENTS.md file with instructions for Codex",
-            SlashCommand::Compact => "summarize conversation to prevent hitting the context limit",
-            SlashCommand::Review => "review my current changes and find issues",
-            SlashCommand::Rename => "rename the current thread",
-            SlashCommand::Resume => "resume a saved chat",
-            SlashCommand::Archive => "archive this session and exit",
-            SlashCommand::Delete => "permanently delete this session and exit",
-            SlashCommand::Clear => "clear the terminal and start a new chat",
-            SlashCommand::Fork => "fork the current chat",
-            SlashCommand::App => "continue this session in Codex Desktop",
-            SlashCommand::Quit | SlashCommand::Exit => "exit Codex",
-            SlashCommand::Copy => "copy last response as markdown",
-            SlashCommand::Raw => "toggle raw scrollback mode for copy-friendly terminal selection",
-            SlashCommand::Diff => "show git diff (including untracked files)",
-            SlashCommand::Mention => "mention a file",
-            SlashCommand::Skills => "use skills to improve how Codex performs specific tasks",
-            SlashCommand::Import => "import setup, this project, and recent chats from Claude Code",
-            SlashCommand::Hooks => "view and manage lifecycle hooks",
-            SlashCommand::Status => "show current session configuration and token usage",
-            SlashCommand::Usage => "view account usage or use a usage limit reset",
-            SlashCommand::DebugConfig => "show config layers and requirement sources for debugging",
-            SlashCommand::Title => "configure which items appear in the terminal title",
-            SlashCommand::Statusline => "configure which items appear in the status line",
-            SlashCommand::Theme => "choose a syntax highlighting theme",
-            SlashCommand::Pets => "choose or hide the terminal pet",
-            SlashCommand::Ps => "list background terminals",
-            SlashCommand::Stop => "stop all background terminals",
-            SlashCommand::MemoryDrop => "DO NOT USE",
-            SlashCommand::MemoryUpdate => "DO NOT USE",
-            SlashCommand::Model => "choose what model and reasoning effort to use",
-            SlashCommand::Ide => {
-                "include current selection, open files, and other context from your IDE"
+            SlashCommand::Feedback => Cow::Borrowed("send logs to maintainers"),
+            SlashCommand::New => Cow::Borrowed("start a new chat during a conversation"),
+            SlashCommand::Init => Cow::Owned(format!(
+                "create an AGENTS.md file with instructions for {}",
+                crate::branding::product_name()
+            )),
+            SlashCommand::Compact => {
+                Cow::Borrowed("summarize conversation to prevent hitting the context limit")
             }
-            SlashCommand::Personality => "choose a communication style for Codex",
-            SlashCommand::Plan => "switch to Plan mode",
-            SlashCommand::Goal => "set or view the goal for a long-running task",
-            SlashCommand::Agent | SlashCommand::MultiAgents => "switch the active agent thread",
+            SlashCommand::Review => Cow::Borrowed("review my current changes and find issues"),
+            SlashCommand::Rename => Cow::Borrowed("rename the current thread"),
+            SlashCommand::Resume => Cow::Borrowed("resume a saved chat"),
+            SlashCommand::Archive => Cow::Borrowed("archive this session and exit"),
+            SlashCommand::Delete => Cow::Borrowed("permanently delete this session and exit"),
+            SlashCommand::Clear => Cow::Borrowed("clear the terminal and start a new chat"),
+            SlashCommand::Fork => Cow::Borrowed("fork the current chat"),
+            SlashCommand::App => Cow::Owned(format!(
+                "continue this session in {} Desktop",
+                crate::branding::product_name()
+            )),
+            SlashCommand::Quit | SlashCommand::Exit => {
+                Cow::Owned(format!("exit {}", crate::branding::product_name()))
+            }
+            SlashCommand::Copy => Cow::Borrowed("copy last response as markdown"),
+            SlashCommand::Raw => {
+                Cow::Borrowed("toggle raw scrollback mode for copy-friendly terminal selection")
+            }
+            SlashCommand::Diff => Cow::Borrowed("show git diff (including untracked files)"),
+            SlashCommand::Mention => Cow::Borrowed("mention a file"),
+            SlashCommand::Skills => Cow::Owned(format!(
+                "use skills to improve how {} performs specific tasks",
+                crate::branding::product_name()
+            )),
+            SlashCommand::Import => {
+                Cow::Borrowed("import setup, this project, and recent chats from Claude Code")
+            }
+            SlashCommand::Hooks => Cow::Borrowed("view and manage lifecycle hooks"),
+            SlashCommand::Status => {
+                Cow::Borrowed("show current session configuration and token usage")
+            }
+            SlashCommand::Usage => Cow::Borrowed("view account usage or use a usage limit reset"),
+            SlashCommand::DebugConfig => {
+                Cow::Borrowed("show config layers and requirement sources for debugging")
+            }
+            SlashCommand::Title => {
+                Cow::Borrowed("configure which items appear in the terminal title")
+            }
+            SlashCommand::Statusline => {
+                Cow::Borrowed("configure which items appear in the status line")
+            }
+            SlashCommand::Theme => Cow::Borrowed("choose a syntax highlighting theme"),
+            SlashCommand::Pets => Cow::Borrowed("choose or hide the terminal pet"),
+            SlashCommand::Ps => Cow::Borrowed("list background terminals"),
+            SlashCommand::Stop => Cow::Borrowed("stop all background terminals"),
+            SlashCommand::MemoryDrop => Cow::Borrowed("DO NOT USE"),
+            SlashCommand::MemoryUpdate => Cow::Borrowed("DO NOT USE"),
+            SlashCommand::Model => Cow::Borrowed("choose what model and reasoning effort to use"),
+            SlashCommand::Ide => Cow::Borrowed(
+                "include current selection, open files, and other context from your IDE",
+            ),
+            SlashCommand::Personality => Cow::Owned(format!(
+                "choose a communication style for {}",
+                crate::branding::product_name()
+            )),
+            SlashCommand::Plan => Cow::Borrowed("switch to Plan mode"),
+            SlashCommand::Goal => Cow::Borrowed("set or view the goal for a long-running task"),
+            SlashCommand::Agent | SlashCommand::MultiAgents => {
+                Cow::Borrowed("switch the active agent thread")
+            }
             SlashCommand::Side | SlashCommand::Btw => {
-                "start a side conversation in an ephemeral fork"
+                Cow::Borrowed("start a side conversation in an ephemeral fork")
             }
-            SlashCommand::Permissions => "choose what Codex is allowed to do",
-            SlashCommand::Keymap => "remap TUI shortcuts",
-            SlashCommand::Vim => "toggle Vim mode for the composer",
-            SlashCommand::ElevateSandbox => "set up elevated agent sandbox",
+            SlashCommand::Permissions => Cow::Owned(format!(
+                "choose what {} is allowed to do",
+                crate::branding::product_name()
+            )),
+            SlashCommand::Keymap => Cow::Borrowed("remap TUI shortcuts"),
+            SlashCommand::Vim => Cow::Borrowed("toggle Vim mode for the composer"),
+            SlashCommand::ElevateSandbox => Cow::Borrowed("set up elevated agent sandbox"),
             SlashCommand::SandboxReadRoot => {
-                "let sandbox read a directory: /sandbox-add-read-dir <absolute_path>"
+                Cow::Borrowed("let sandbox read a directory: /sandbox-add-read-dir <absolute_path>")
             }
-            SlashCommand::Experimental => "toggle experimental features",
-            SlashCommand::AutoReview => "approve one retry of a recent auto-review denial",
-            SlashCommand::Memories => "configure memory use and generation",
-            SlashCommand::Mcp => "list configured MCP tools; use /mcp verbose for details",
-            SlashCommand::Apps => "manage apps",
-            SlashCommand::Plugins => "browse plugins",
-            SlashCommand::Logout => "log out of Codex",
-            SlashCommand::Rollout => "print the rollout file path",
-            SlashCommand::TestApproval => "test approval request",
+            SlashCommand::Experimental => Cow::Borrowed("toggle experimental features"),
+            SlashCommand::AutoReview => {
+                Cow::Borrowed("approve one retry of a recent auto-review denial")
+            }
+            SlashCommand::Memories => Cow::Borrowed("configure memory use and generation"),
+            SlashCommand::Mcp => {
+                Cow::Borrowed("list configured MCP tools; use /mcp verbose for details")
+            }
+            SlashCommand::Apps => Cow::Borrowed("manage apps"),
+            SlashCommand::Plugins => Cow::Borrowed("browse plugins"),
+            SlashCommand::Logout => {
+                Cow::Owned(format!("log out of {}", crate::branding::product_name()))
+            }
+            SlashCommand::Rollout => Cow::Borrowed("print the rollout file path"),
+            SlashCommand::TestApproval => Cow::Borrowed("test approval request"),
         }
     }
 

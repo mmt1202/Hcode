@@ -20,9 +20,9 @@ type FilePreviewState =
 
 function selectWorkspacePath(runtime: AppServerRuntimeController) {
   return runtime.selectedThread?.cwd
+    ?? runtime.connection.workspaceRoot
     ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
-    ?? runtime.connection.codexHome
-    ?? "D:/Hcode";
+    ?? "";
 }
 
 function joinPath(parent: string, child: string) {
@@ -153,7 +153,7 @@ function summaryItems(summary: ConversationSummary | null) {
 
 export function FilesPage({ runtime }: { runtime: AppServerRuntimeController }) {
   const workspacePath = useMemo(() => selectWorkspacePath(runtime), [
-    runtime.connection.codexHome,
+    runtime.connection.workspaceRoot,
     runtime.hcodeSettings?.toolchainWorkspaceRoot,
     runtime.selectedThread?.cwd,
   ]);
@@ -171,6 +171,11 @@ export function FilesPage({ runtime }: { runtime: AppServerRuntimeController }) 
   const [activeWatchId, setActiveWatchId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!workspacePath) {
+      setEntries([]);
+      setStatus("请选择工作区后再浏览文件");
+      return;
+    }
     setDirectoryPath(workspacePath);
     setFilePath("");
     setSelectedPath(workspacePath);

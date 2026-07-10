@@ -67,15 +67,15 @@ function formatUnixMillis(value: number | bigint | null | undefined) {
 
 function selectWorkspacePath(runtime: AppServerRuntimeController) {
   return runtime.selectedThread?.cwd
+    ?? runtime.connection.workspaceRoot
     ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
-    ?? runtime.connection.codexHome
-    ?? "D:/Hcode";
+    ?? "";
 }
 
 function accountLabel(runtime: AppServerRuntimeController) {
   const account = runtime.account?.account;
-  if (!account) return runtime.account?.requiresOpenaiAuth ? "可选 OpenAI auth 未连接" : "未返回账户";
-  if (account.type === "chatgpt") return `${account.email ?? "ChatGPT"} · ${account.planType}`;
+  if (!account) return "未返回账户";
+  if (account.type === "chatgpt") return "HCode 不使用账号登录";
   if (account.type === "amazonBedrock") return `Amazon Bedrock · ${account.credentialSource}`;
   return "API key";
 }
@@ -84,8 +84,7 @@ function authStatusLabel(runtime: AppServerRuntimeController) {
   const status = runtime.authStatus;
   if (!status) return "未返回";
   const method = status.authMethod ?? "none";
-  const openaiRequirement = status.requiresOpenaiAuth ? "OpenAI auth optional" : "HCode provider key path";
-  return `${method} · ${openaiRequirement}`;
+  return `${method} · HCode provider key path`;
 }
 
 const configWritePages = new Set(["general", "appearance", "permissions", "environment", "profile"]);
@@ -181,7 +180,7 @@ function ConfigWritePanel({ runtime }: { runtime: AppServerRuntimeController }) 
         <div>
           <h2>配置写入</h2>
           <p>
-            通过真实 <code>config/value/write</code> 写入 Codex/HCode 配置，保存后重新读取
+            通过真实 <code>config/value/write</code> 写入 HCode 配置，保存后重新读取
             <code> config/read</code>。
           </p>
         </div>
@@ -579,10 +578,10 @@ function EnvironmentPanel({ runtime }: { runtime: AppServerRuntimeController }) 
             <p>读取真实 <code>windowsSandbox/readiness</code>，可从桌面端启动 setup。</p>
           </div>
           <div className="settings-button-row">
-            <button type="button" onClick={() => void runtime.startWindowsSandboxSetup({ cwd: runtime.selectedThread?.cwd ?? null, mode: "unelevated" })}>
+            <button type="button" onClick={() => void runtime.startWindowsSandboxSetup({ cwd: runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? null, mode: "unelevated" })}>
               普通设置
             </button>
-            <button type="button" onClick={() => void runtime.startWindowsSandboxSetup({ cwd: runtime.selectedThread?.cwd ?? null, mode: "elevated" })}>
+            <button type="button" onClick={() => void runtime.startWindowsSandboxSetup({ cwd: runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? null, mode: "elevated" })}>
               管理员设置
             </button>
           </div>
@@ -598,7 +597,7 @@ function EnvironmentPanel({ runtime }: { runtime: AppServerRuntimeController }) 
           </div>
           <div>
             <span>Workspace</span>
-            <strong>{runtime.selectedThread?.cwd ?? runtime.connection.codexHome ?? "未返回"}</strong>
+            <strong>{runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? "未选择工作区"}</strong>
           </div>
         </div>
       </section>
@@ -854,9 +853,14 @@ function DataImportPanel({ runtime }: { runtime: AppServerRuntimeController }) {
   const importStatus = runtime.externalAgentConfigImportStatus;
 
   async function detect() {
+    const workspacePath = selectWorkspacePath(runtime);
+    if (!workspacePath) {
+      setStatus("请选择工作区后再检测外部 AI 应用配置");
+      return;
+    }
     setStatus("正在检测外部 AI 应用配置...");
     try {
-      const response = await runtime.detectExternalAgentConfig({ cwds: [selectWorkspacePath(runtime)], includeHome: true });
+      const response = await runtime.detectExternalAgentConfig({ cwds: [workspacePath], includeHome: true });
       setStatus(`${response.items.length} 项可导入配置`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "检测失败");
@@ -942,6 +946,10 @@ function GitPanel({ runtime }: { runtime: AppServerRuntimeController }) {
 
   async function refreshDiff() {
     const cwd = selectWorkspacePath(runtime);
+    if (!cwd) {
+      setStatus("请选择工作区后再读取 Git diff");
+      return;
+    }
     setStatus("正在读取 Git diff...");
     try {
       const response = await runtime.readGitDiffToRemote({ cwd });
@@ -959,7 +967,7 @@ function GitPanel({ runtime }: { runtime: AppServerRuntimeController }) {
             <h2>Git diff</h2>
             <p>通过真实 <code>gitDiffToRemote</code> 读取当前工作区相对 remote 的 diff。</p>
           </div>
-          <button type="button" onClick={() => void refreshDiff()}>刷新</button>
+          <button type="button" disabled={!selectWorkspacePath(runtime)} onClick={() => void refreshDiff()}>刷新</button>
         </header>
         {status ? <p className="integration-note">{status}</p> : null}
         <div className="settings-metric-row">
@@ -1030,7 +1038,7 @@ function WorktreePanel({ runtime }: { runtime: AppServerRuntimeController }) {
   const [status, setStatus] = useState<string | null>(null);
   useEffect(() => {
     setPath(selectWorkspacePath(runtime));
-  }, [runtime.connection.codexHome, runtime.hcodeSettings?.toolchainWorkspaceRoot, runtime.selectedThread?.cwd]);
+  }, [runtime.connection.workspaceRoot, runtime.hcodeSettings?.toolchainWorkspaceRoot, runtime.selectedThread?.cwd]);
 
 
   async function readDirectory() {
@@ -1086,7 +1094,7 @@ function WorktreePanel({ runtime }: { runtime: AppServerRuntimeController }) {
         items={(runtime.threadList?.data ?? []).map((thread) => ({
           id: thread.id,
           label: thread.name ?? thread.preview ?? thread.id,
-          meta: thread.preview ?? thread.modelProvider,
+          meta: thread.cwd,
           status: thread.status.type,
           badges: [thread.modelProvider, "thread"],
         }))}
@@ -1241,18 +1249,18 @@ export function SettingsPage({
             "当前 branch": runtime.selectedThread?.threadId ?? "未选择线程",
             "Auth 状态": authStatusLabel(runtime),
             "客户端版本": desktopVersion,
-            "Code 审查视图": runtime.selectedThread?.status ?? "idle",
-            "Codex core 版本": runtime.connection.userAgent ?? "未连接",
+            "审查视图": runtime.selectedThread?.status ?? "idle",
+            "智能体运行时版本": runtime.connection.userAgent ?? "未连接",
             "Default Shell": runtime.connection.platformOs ?? "未返回",
             "HCode 组件版本": providerLabel,
             "PATH 检测": runtime.hcodeSettings?.toolchainSummary ?? runtime.connection.status,
             "Permission profiles": String(runtime.config?.config.approval_policy ?? "未配置"),
             "Source commit": runtime.docsSummary?.sourceCommit ?? runtime.errors["hcodeDocs/index/summary"] ?? "未返回",
             "工具版本": runtime.hcodeSettings?.toolchainReports.map((report) => `${report.tool}:${report.status}`).join(", ") ?? runtime.connection.userAgent ?? "未连接",
-            "用户配置": runtime.connection.codexHome ?? "未连接",
+            "用户配置目录": runtime.connection.codexHome ?? "未连接",
             "工作模式": runtime.config?.config.model ?? providerLabel,
             "默认权限": String(runtime.config?.config.approval_policy ?? "未配置"),
-            "本地 clone 路径": runtime.connection.codexHome ?? "未连接",
+            "本地配置目录": runtime.connection.codexHome ?? "未连接",
             "本地环境": runtime.connection.platformOs ?? "未连接",
             "模型与 Provider": providerLabel,
             "上下文窗口": runtime.selectedThread ? `${runtime.selectedThread.usage.contextWindow} tokens` : "未选择线程",

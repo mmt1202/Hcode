@@ -124,12 +124,11 @@ button {
   font-weight: 600;
 }
 
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #12b981;
-  box-shadow: 0 0 0 3px rgba(18, 185, 129, 0.14);
+.app-title-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  object-fit: cover;
 }
 
 .titlebar-status {
@@ -186,15 +185,18 @@ button {
 .side-rail-mark {
   width: 34px;
   height: 34px;
-  display: grid;
-  place-items: center;
   margin-bottom: 8px;
-  border: 1px solid #cfd6e0;
   border-radius: 8px;
-  color: #111827;
-  font-size: 12px;
-  font-weight: 700;
-  background: #ffffff;
+  object-fit: cover;
+  box-shadow: 0 4px 12px rgba(23, 101, 233, 0.22);
+}
+
+.settings-brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 4px 12px rgba(23, 101, 233, 0.22);
 }
 
 .side-rail-group {
@@ -545,6 +547,33 @@ button {
   margin: 0 2px 8px;
   color: #9299a3;
   font-size: 11px;
+}
+
+.thread-workspace-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.thread-workspace-list button {
+  min-width: 0;
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid #e1e4e8;
+  border-radius: 8px;
+  color: #4b5563;
+  background: #ffffff;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.thread-workspace-list button:hover,
+.thread-workspace-list button:focus-visible {
+  border-color: #146ef5;
+  background: #eaf2ff;
 }
 
 .thread-list > button {
@@ -1471,8 +1500,25 @@ dd {
   background: #f8fafc;
 }
 
+.onboarding-brand-mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  object-fit: cover;
+  box-shadow: 0 8px 22px rgba(23, 101, 233, 0.24);
+}
+
+.onboarding-robot {
+  width: 132px;
+  height: 132px;
+  margin: 28px 0 0;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 14px 32px rgba(35, 42, 74, 0.2);
+}
+
 .onboarding-side h1 {
-  margin: 18px 0 10px;
+  margin: 22px 0 10px;
   color: #17191f;
   font-size: 24px;
   line-height: 1.25;

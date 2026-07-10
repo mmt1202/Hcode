@@ -102,10 +102,10 @@ export function SearchPage({ runtime }: { runtime: AppServerRuntimeController })
   const roots = useMemo(
     () => Array.from(new Set([
       runtime.selectedThread?.cwd,
+      runtime.connection.workspaceRoot,
       runtime.hcodeSettings?.toolchainWorkspaceRoot,
-      runtime.connection.codexHome,
     ].filter((value): value is string => Boolean(value)))),
-    [runtime.connection.codexHome, runtime.hcodeSettings?.toolchainWorkspaceRoot, runtime.selectedThread?.cwd],
+    [runtime.connection.workspaceRoot, runtime.hcodeSettings?.toolchainWorkspaceRoot, runtime.selectedThread?.cwd],
   );
 
   async function runFileSearch() {

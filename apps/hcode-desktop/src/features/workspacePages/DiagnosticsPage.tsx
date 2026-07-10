@@ -20,7 +20,10 @@ function actionKey(action: HcodeToolAction) {
 
 export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeController }) {
   const selectedThread = runtime.selectedThread;
-  const workspaceRoot = selectedThread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "D:/Hcode";
+  const workspaceRoot = selectedThread?.cwd
+    ?? runtime.connection.workspaceRoot
+    ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
+    ?? "";
   const [detection, setDetection] = useState<HcodeToolsDetectResponse | null>(null);
   const reports = detection?.reports ?? runtime.hcodeSettings?.toolchainReports ?? [];
   const primaryTool = useMemo(() => reports.find((report) => report.status === "available") ?? reports[0] ?? null, [reports]);
@@ -30,6 +33,10 @@ export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeControll
   const [status, setStatus] = useState<string | null>(null);
 
   async function runDetect() {
+    if (!workspaceRoot) {
+      setStatus("请选择工作区后再检测工具链");
+      return;
+    }
     setStatus("正在调用 hcodeTools/detect...");
     try {
       const response = await runtime.detectHcodeTools({ candidatePaths: null, workspaceRoot });
@@ -41,6 +48,10 @@ export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeControll
   }
 
   async function buildCommand(action: HcodeToolAction) {
+    if (!workspaceRoot) {
+      setStatus("请选择工作区后再生成工具命令");
+      return;
+    }
     setStatus(`正在调用 hcodeTools/buildCommand: ${actionKey(action)}...`);
     try {
       const response = await runtime.buildHcodeToolCommand({ action, workspaceRoot });
@@ -83,7 +94,7 @@ export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeControll
     try {
       const response = await runtime.summarizeDiagnostics({
         stderr: primaryTool.status === "available" ? `${primaryTool.tool} status available` : `${primaryTool.tool} status missing`,
-        stdout: selectedThread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "workspace unknown",
+        stdout: selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "workspace unknown",
         status: primaryTool.status === "available" ? "succeeded" : "failed",
         tool: primaryTool.tool,
       });
@@ -103,10 +114,10 @@ export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeControll
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{detection?.summary ?? runtime.hcodeSettings?.toolchainSummary ?? "waiting"}</span>
-          <button type="button" className="workspace-action-button" onClick={() => void runDetect()}>
+          <button type="button" className="workspace-action-button" disabled={!workspaceRoot} onClick={() => void runDetect()}>
             重新检测
           </button>
-          <button type="button" className="workspace-action-button" onClick={() => void runSummary()}>
+          <button type="button" className="workspace-action-button" disabled={!workspaceRoot} onClick={() => void runSummary()}>
             汇总诊断
           </button>
         </div>
@@ -143,7 +154,7 @@ export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeControll
         </header>
         <div className="settings-chip-row">
           {toolActions.map(({ action, label }) => (
-            <button key={label} type="button" onClick={() => void buildCommand(action)}>
+            <button key={label} type="button" disabled={!workspaceRoot} onClick={() => void buildCommand(action)}>
               {label}
             </button>
           ))}

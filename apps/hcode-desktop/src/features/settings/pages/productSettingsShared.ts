@@ -19,9 +19,9 @@ export function formatNumber(value: number | bigint | null | undefined) {
 
 export function selectWorkspacePath(runtime: AppServerRuntimeController) {
   return runtime.selectedThread?.cwd
+    ?? runtime.connection.workspaceRoot
     ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
-    ?? runtime.connection.codexHome
-    ?? "D:/Hcode";
+    ?? "";
 }
 
 export function desktopRuntimeMode(runtime: AppServerRuntimeController) {

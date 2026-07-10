@@ -117,7 +117,7 @@ export function WebviewVideoPage({ runtime }: { runtime: AppServerRuntimeControl
           {
             id: "browser-control",
             label: "浏览器 / 电脑操控",
-            meta: "调试动作走现有 Codex approval / command 路径，不在页面内直接执行未审批动作。",
+            meta: "调试动作走现有 HCode approval / command 路径，不在页面内直接执行未审批动作。",
             status: runtime.connection.status,
           },
         ]}

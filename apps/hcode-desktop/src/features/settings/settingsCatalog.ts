@@ -43,7 +43,7 @@ export const settingsSections: SettingsSectionDefinition[] = [
     pages: [
       { id: "harmony", label: "Harmony 工具链", description: "DevEco、hvigor、ohpm、hdc、hilog 检测和诊断。" },
       { id: "openharmonyDocs", label: "OpenHarmony 文档", description: "Gitee docs 源、本地 clone、索引和搜索。" },
-      { id: "skills", label: "Skills", description: "Codex skills、HCode skills、scope 和推荐。" },
+      { id: "skills", label: "Skills", description: "内置技能、HCode skills、scope 和推荐。" },
       { id: "memory", label: "知识与记忆", description: "用户记忆、项目记忆、knowledge index 和引用可见性。" },
       { id: "migration", label: "迁移复刻", description: "源项目识别、页面/API/资源映射和生成策略。" },
       { id: "appgallery", label: "AppGallery", description: "上架检查、质量规则和发布准备。" },
@@ -64,7 +64,7 @@ export const settingsSections: SettingsSectionDefinition[] = [
     pages: [
       { id: "updates", label: "更新", description: "版本检查和更新通道。" },
       { id: "licenses", label: "许可证", description: "许可证和第三方声明。" },
-      { id: "version", label: "版本", description: "客户端、app-server、Codex core 和 HCode 组件版本。" },
+      { id: "version", label: "版本", description: "客户端、app-server、智能体运行时和 HCode 组件版本。" },
       { id: "telemetry", label: "遥测", description: "聚合质量指标和遥测开关。" },
     ],
   },

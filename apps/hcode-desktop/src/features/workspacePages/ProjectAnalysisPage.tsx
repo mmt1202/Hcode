@@ -6,12 +6,15 @@ import { SettingsDataList } from "../settings/pages/SettingsDataList";
 export function ProjectAnalysisPage({ runtime }: { runtime: AppServerRuntimeController }) {
   const thread = runtime.selectedThread;
   const reports = runtime.hcodeSettings?.toolchainReports ?? [];
-  const workspaceRoot = runtime.hcodeSettings?.toolchainWorkspaceRoot ?? thread?.cwd ?? runtime.connection.codexHome ?? "未返回";
+  const workspaceRoot = thread?.cwd
+    ?? runtime.connection.workspaceRoot
+    ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
+    ?? "";
   const [result, setResult] = useState<HcodeProjectAnalyzeResponse | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
   async function runAnalysis() {
-    if (!workspaceRoot || workspaceRoot === "未返回") {
+    if (!workspaceRoot) {
       setStatus("没有可用于分析的项目路径");
       return;
     }
@@ -34,8 +37,8 @@ export function ProjectAnalysisPage({ runtime }: { runtime: AppServerRuntimeCont
           <p>从真实线程、工作目录、配置层和 HCode settings 汇总项目状态；可直接调用真实 hcodeProject/analyze。</p>
         </div>
         <div className="workspace-page-actions">
-          <span className="settings-state-pill">{workspaceRoot}</span>
-          <button type="button" className="workspace-action-button" onClick={() => void runAnalysis()}>
+          <span className="settings-state-pill">{workspaceRoot || "未选择工作区"}</span>
+          <button type="button" className="workspace-action-button" disabled={!workspaceRoot} onClick={() => void runAnalysis()}>
             分析项目
           </button>
         </div>

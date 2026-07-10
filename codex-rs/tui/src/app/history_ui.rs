@@ -78,7 +78,11 @@ impl App {
     }
 
     pub(super) fn open_desktop_thread(&mut self, thread_id: ThreadId) {
-        let url = format!("codex://threads/{thread_id}");
+        let url = if crate::branding::is_hcode_branded() {
+            format!("hcode://thread/{thread_id}")
+        } else {
+            format!("codex://threads/{thread_id}")
+        };
         if let Err(err) = open_desktop_thread_url(&url) {
             self.chat_widget
                 .add_error_message(desktop_thread_open_error_message(&err));
@@ -86,7 +90,14 @@ impl App {
         }
 
         self.chat_widget.add_info_message(
-            DESKTOP_THREAD_OPENED_MESSAGE.to_string(),
+            if crate::branding::is_hcode_branded() {
+                format!(
+                    "Opened this session in {} Desktop.",
+                    crate::branding::product_name()
+                )
+            } else {
+                DESKTOP_THREAD_OPENED_MESSAGE.to_string()
+            },
             /*hint*/ None,
         );
     }
@@ -179,7 +190,9 @@ impl App {
 
 fn desktop_thread_open_error_message(err: &str) -> String {
     format!(
-        "Failed to open this session in Codex Desktop: {err}. Install or launch Codex Desktop and try again."
+        "Failed to open this session in {} Desktop: {err}. Install or launch {} Desktop and try again.",
+        crate::branding::product_name(),
+        crate::branding::product_name()
     )
 }
 
@@ -199,6 +212,15 @@ fn open_desktop_thread_url(url: &str) -> Result<(), String> {
 
 #[cfg(target_os = "windows")]
 fn open_desktop_thread_url(url: &str) -> Result<(), String> {
+    if crate::branding::is_hcode_branded() {
+        return webbrowser::open(url).map_err(|err| {
+            format!(
+                "failed to launch {} Desktop through its protocol: {err}",
+                crate::branding::product_name()
+            )
+        });
+    }
+
     let script = windows_desktop_app_launch_script(url);
     let output = std::process::Command::new("powershell.exe")
         .arg("-NoProfile")
@@ -260,7 +282,10 @@ fn powershell_single_quoted_string(value: &str) -> String {
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn open_desktop_thread_url(_url: &str) -> Result<(), String> {
-    Err("Codex Desktop is only available on macOS and Windows".to_string())
+    Err(format!(
+        "{} Desktop is only available on macOS and Windows",
+        crate::branding::product_name()
+    ))
 }
 
 #[cfg(test)]

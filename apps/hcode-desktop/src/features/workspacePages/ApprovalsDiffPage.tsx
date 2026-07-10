@@ -55,7 +55,7 @@ export function ApprovalsDiffPage({ runtime }: { runtime: AppServerRuntimeContro
       <header className="workspace-page-header">
         <div>
           <h2>工具与审批</h2>
-          <p>基于当前真实线程的 approval、diff 和命令执行项，保持 Codex 式审批与 Review 工作流。</p>
+          <p>基于当前真实线程的 approval、diff 和命令执行项，提供 HCode 审批与 Review 工作流。</p>
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{currentThreadLabel}</span>

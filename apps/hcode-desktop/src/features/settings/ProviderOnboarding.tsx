@@ -4,6 +4,7 @@ import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { selectBotPlatformStats } from "../bots/botIntegrationModels";
 import { desktopRuntimeSummary } from "../hcode/desktopRuntimeLabels";
 import { WindowControls } from "../layout/WindowControls";
+import { HCodeBrandMark } from "../layout/HCodeBrandMark";
 
 function providerSecretRef(provider: HcodeProviderProfile) {
   return `secret::hcode::${provider.id}`;
@@ -49,7 +50,7 @@ export function ProviderOnboarding({
       ok: runtime.connection.status === "connected",
     },
     {
-      label: "CodexCLI runtime",
+      label: "HCode CLI runtime",
       status: runtime.connection.desktopRuntime
         ? `${desktopRuntimeSummary(runtime.connection.desktopRuntime)} · ${runtime.connection.desktopRuntime.runtimeCommand}`
         : runtime.connection.userAgent ?? "未完成 app-server 握手",
@@ -141,11 +142,12 @@ export function ProviderOnboarding({
       </header>
       <div className="onboarding-shell">
         <aside className="onboarding-side">
-          <div className="side-rail-mark">HC</div>
-          <h1>像使用 Codex 一样使用 HCode</h1>
+          <HCodeBrandMark className="onboarding-brand-mark" decorative />
+          <img alt="HCode 机器人" className="onboarding-robot" src="/hcode-robot.png" />
+          <h1>HCode</h1>
           <p>
             首次启动只需要选择模型厂商并填写自己的 API Key。后续所有会话都通过 HCode
-            自己的配置和 app-server 连接真实 CodexCLI 能力。
+            自己的配置和 app-server 连接真实 HCode CLI 能力。
           </p>
           <ol>
             <li>选择模型 Provider</li>
@@ -154,8 +156,7 @@ export function ProviderOnboarding({
             <li>进入 HCode 桌面客户端</li>
           </ol>
           <p className="onboarding-footnote">
-            这里不是网页登录页。HCode 不要求用户登录 Codex 账号，核心入口是用户自己的模型 Key 和本地/远程
-            Provider 配置。
+            HCode 使用厂商 API Key 接入模型，核心入口是用户自己的模型 Key 和本地/远程 Provider 配置。
           </p>
         </aside>
         <main className="onboarding-main">
@@ -209,7 +210,7 @@ export function ProviderOnboarding({
             <header className="settings-card-header">
               <div>
                 <h2>Provider 配置</h2>
-                <p>保存后用户可以再到设置页继续编辑，不会被带去 Codex/OpenAI 登录。</p>
+                <p>保存后可以继续在设置页维护厂商、模型和 API Key。</p>
               </div>
               <button type="button" onClick={() => void saveAndContinue()} disabled={!configToml.trim()}>
                 保存并进入 HCode

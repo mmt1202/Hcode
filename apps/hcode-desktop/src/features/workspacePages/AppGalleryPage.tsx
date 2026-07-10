@@ -7,7 +7,10 @@ export function AppGalleryPage({ runtime }: { runtime: AppServerRuntimeControlle
   const thread = runtime.selectedThread;
   const tools = runtime.hcodeSettings?.toolchainReports ?? [];
   const apps = runtime.apps?.data ?? [];
-  const projectRoot = thread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "";
+  const projectRoot = thread?.cwd
+    ?? runtime.connection.workspaceRoot
+    ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
+    ?? "";
   const [analysis, setAnalysis] = useState<HcodeProjectAnalyzeResponse | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
@@ -36,7 +39,7 @@ export function AppGalleryPage({ runtime }: { runtime: AppServerRuntimeControlle
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{projectRoot || "未选择工作区"}</span>
-          <button type="button" className="workspace-action-button" onClick={() => void runAnalysis()}>
+          <button type="button" className="workspace-action-button" disabled={!projectRoot} onClick={() => void runAnalysis()}>
             基础分析
           </button>
         </div>
@@ -51,7 +54,7 @@ export function AppGalleryPage({ runtime }: { runtime: AppServerRuntimeControlle
           {
             id: "workspace",
             label: "Workspace",
-            meta: thread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未选择真实线程。",
+            meta: thread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未选择真实线程。",
             status: thread ? "selected" : "waiting",
             badges: ["project"],
           },

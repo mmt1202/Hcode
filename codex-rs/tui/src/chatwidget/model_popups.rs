@@ -172,7 +172,7 @@ impl ChatWidget {
     fn model_menu_warning_line(&self) -> Option<Line<'static>> {
         let base_url = self.custom_openai_base_url()?;
         let warning = format!(
-            "Warning: OpenAI base URL is overridden to {base_url}. Selecting models may not be supported or work properly."
+            "Warning: the provider base URL is overridden to {base_url}. Selecting models may not be supported or work properly."
         );
         Some(Line::from(warning.red()))
     }
@@ -334,14 +334,15 @@ impl ChatWidget {
             items.push(Self::hcode_add_model_provider_item());
         }
 
-        let header = self.model_menu_header(
-            "Select Model and Effort",
-            if self.config.model_provider_id.starts_with("hcode:") {
-                "Available models come from configured HCode providers."
-            } else {
-                "Access legacy models by running codex -m <model_name> or in your config.toml"
-            },
-        );
+        let header_description = if self.config.model_provider_id.starts_with("hcode:") {
+            "Available models come from configured HCode providers.".to_string()
+        } else {
+            format!(
+                "Access legacy models by running {} -m <model_name> or in your config.toml",
+                crate::branding::cli_name()
+            )
+        };
+        let header = self.model_menu_header("Select Model and Effort", &header_description);
         self.bottom_pane.show_selection_view(SelectionViewParams {
             footer_hint: Some(self.bottom_pane.standard_popup_hint_line()),
             items,

@@ -35,6 +35,10 @@ export function DiagnosticsSettingsPanel({ runtime }: { runtime: AppServerRuntim
   }
 
   async function detectTools() {
+    if (!workspaceRoot) {
+      setStatus("请选择工作区后再检测 HCode 工具链");
+      return;
+    }
     setStatus("正在检测 HCode 工具链...");
     try {
       const response = await runtime.detectHcodeTools({ candidatePaths: null, workspaceRoot });
@@ -46,6 +50,10 @@ export function DiagnosticsSettingsPanel({ runtime }: { runtime: AppServerRuntim
   }
 
   async function summarize() {
+    if (!workspaceRoot) {
+      setStatus("请选择工作区后再汇总诊断");
+      return;
+    }
     if (!primaryTool) {
       setStatus("当前没有可用于诊断汇总的工具");
       return;
@@ -76,8 +84,8 @@ export function DiagnosticsSettingsPanel({ runtime }: { runtime: AppServerRuntim
           </div>
           <div className="settings-button-row">
             <button type="button" onClick={() => void refreshDiagnostics()}>刷新</button>
-            <button type="button" onClick={() => void detectTools()}>检测工具链</button>
-            <button type="button" onClick={() => void summarize()}>汇总诊断</button>
+            <button type="button" disabled={!workspaceRoot} onClick={() => void detectTools()}>检测工具链</button>
+            <button type="button" disabled={!workspaceRoot} onClick={() => void summarize()}>汇总诊断</button>
           </div>
         </header>
         {status ? <p className="integration-note">{status}</p> : null}
@@ -243,6 +251,10 @@ export function HarmonySettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
   const providerCount = runtime.hcodeSettings?.providerCount ?? runtime.providerConfig?.providerCount ?? 0;
 
   async function detectTools() {
+    if (!workspaceRoot) {
+      setStatus("请选择工作区后再检测 Harmony 工具链");
+      return;
+    }
     setStatus("正在检测 Harmony 工具链...");
     try {
       const response = await runtime.detectHcodeTools({ candidatePaths: null, workspaceRoot });
@@ -254,6 +266,10 @@ export function HarmonySettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
   }
 
   async function analyzeProject() {
+    if (!workspaceRoot) {
+      setStatus("请选择工作区后再分析项目");
+      return;
+    }
     setStatus("正在分析当前项目...");
     try {
       const response = await runtime.analyzeProject({ projectRoot: workspaceRoot });
@@ -273,8 +289,8 @@ export function HarmonySettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
             <p>聚合 Harmony 工具链、项目识别、docs 索引和 provider 状态，作为 HCode 专属能力入口。</p>
           </div>
           <div className="settings-button-row">
-            <button type="button" onClick={() => void detectTools()}>检测工具链</button>
-            <button type="button" onClick={() => void analyzeProject()}>项目分析</button>
+            <button type="button" disabled={!workspaceRoot} onClick={() => void detectTools()}>检测工具链</button>
+            <button type="button" disabled={!workspaceRoot} onClick={() => void analyzeProject()}>项目分析</button>
           </div>
         </header>
         {status ? <p className="integration-note">{status}</p> : null}

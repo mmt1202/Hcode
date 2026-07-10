@@ -11,7 +11,7 @@ export function HarmonyInspector({ runtime }: { runtime: AppServerRuntimeControl
       <section className="hcode-panel">
         <h3>Harmony 工具链</h3>
         <dl>
-          <div><dt>Workspace</dt><dd>{runtime.hcodeSettings?.toolchainWorkspaceRoot ?? runtime.selectedThread?.cwd ?? "未返回"}</dd></div>
+          <div><dt>Workspace</dt><dd>{runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未返回"}</dd></div>
           <div><dt>Summary</dt><dd>{runtime.hcodeSettings?.toolchainSummary ?? "未返回"}</dd></div>
         </dl>
         <div className="settings-data-list">

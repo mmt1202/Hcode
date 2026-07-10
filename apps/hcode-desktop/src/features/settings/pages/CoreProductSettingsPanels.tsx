@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import { SettingsDataList } from "./SettingsDataList";
 import {
@@ -43,7 +44,7 @@ export function CorePreferencesSettingsPanel({
             ["desktop.approvals", desktopConfig?.approvals ? JSON.stringify(desktopConfig.approvals).slice(0, 240) : "未返回"],
           ]
         : [
-            ["CODEX_HOME", runtime.connection.codexHome ?? "未返回"],
+            ["HCode 配置目录", runtime.connection.codexHome ?? "未返回"],
             ["config layers", runtime.config?.layers?.map((layer) => `${sourceLabel(layer.name)}:${layer.version}`).join(", ") ?? "未返回"],
             ["provider config", runtime.providerConfig?.exists ? `${runtime.providerConfig.providerCount} providers` : "未配置"],
             ["secrets", runtime.hcodeSettings?.secretCount ?? runtime.secrets?.secrets.length ?? "未返回"],
@@ -119,6 +120,58 @@ export function CorePreferencesSettingsPanel({
 export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeController }) {
   const threads = runtime.threadList?.data ?? [];
   const activeThreads = threads.filter((thread) => thread.status.type === "active");
+  const [archivedThreads, setArchivedThreads] = useState<typeof threads>([]);
+  const [archiveState, setArchiveState] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void runtime.listThreads({
+      archived: true,
+      cursor: null,
+      limit: 50,
+      sortDirection: "desc",
+      sortKey: "recency_at",
+    }).then((response) => {
+      if (!cancelled) {
+        setArchivedThreads(response.data);
+      }
+    }).catch((error) => {
+      if (!cancelled) {
+        setArchiveState(error instanceof Error ? error.message : "读取已归档线程失败");
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [runtime.connection.workspaceRoot, runtime.selectedThreadId, runtime.listThreads]);
+
+  async function refreshArchivedThreads() {
+    setArchiveState("正在读取已归档线程...");
+    try {
+      const response = await runtime.listThreads({
+        archived: true,
+        cursor: null,
+        limit: 50,
+        sortDirection: "desc",
+        sortKey: "recency_at",
+      });
+      setArchivedThreads(response.data);
+      setArchiveState(`已返回 ${response.data.length} 个已归档线程`);
+    } catch (error) {
+      setArchiveState(error instanceof Error ? error.message : "读取已归档线程失败");
+    }
+  }
+
+  async function openArchivedThread(threadId: string) {
+    setArchiveState("正在打开归档线程...");
+    try {
+      await runtime.selectThread(threadId);
+      setArchiveState("归档线程已打开，可继续恢复或查看详情");
+    } catch (error) {
+      setArchiveState(error instanceof Error ? error.message : "打开归档线程失败");
+    }
+  }
 
   return (
     <div className="settings-form-surface">
@@ -135,8 +188,12 @@ export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
             <button type="button" onClick={() => void runtime.deleteSelectedThread()} disabled={!runtime.selectedThreadId}>
               删除当前线程
             </button>
+            <button type="button" onClick={() => void refreshArchivedThreads()}>
+              刷新归档列表
+            </button>
           </div>
         </header>
+        {archiveState ? <p className="integration-note">{archiveState}</p> : null}
         <div className="settings-metric-row">
           <div>
             <span>Threads</span>
@@ -192,6 +249,42 @@ export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
           badges: [thread.modelProvider, sourceLabel(thread.threadSource ?? thread.source)],
         }))}
       />
+
+      <SettingsDataList
+        title="Archived threads"
+        emptyLabel="thread/list archived=true 未返回归档会话。"
+        items={archivedThreads.slice(0, 24).map((thread) => ({
+          id: `archived:${thread.id}`,
+          label: thread.name ?? thread.preview ?? thread.id,
+          meta: thread.cwd,
+          status: thread.status.type,
+          details: [
+            `createdAt: ${formatDateSeconds(thread.createdAt)}`,
+            `updatedAt: ${formatDateSeconds(thread.updatedAt)}`,
+            `cliVersion: ${thread.cliVersion}`,
+          ],
+          badges: ["archived", thread.modelProvider, sourceLabel(thread.threadSource ?? thread.source)],
+        }))}
+      />
+
+      {archivedThreads.length ? (
+        <section className="settings-field-group">
+          <h2>Archived thread actions</h2>
+          <div className="settings-data-list">
+            {archivedThreads.slice(0, 12).map((thread) => (
+              <article className="settings-data-row" key={`${thread.id}:action`}>
+                <div>
+                  <strong>{thread.name ?? thread.preview ?? thread.id}</strong>
+                  <p>{thread.cwd}</p>
+                </div>
+                <button type="button" onClick={() => void openArchivedThread(thread.id)}>
+                  打开
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -297,13 +390,15 @@ export function LicenseTelemetrySettingsPanel({
         title="Third-party components"
         emptyLabel="当前没有返回插件或 app 组件。"
         items={[
-          ...((runtime.plugins?.marketplaces ?? []).flatMap((marketplace) => marketplace.plugins.map((plugin) => ({
-            id: `plugin:${marketplace.name}:${plugin.id}`,
-            label: plugin.interface?.displayName ?? plugin.name,
-            meta: marketplace.path ?? marketplace.name,
-            status: plugin.version ?? plugin.localVersion ?? "version 未返回",
-            badges: ["plugin", plugin.source.type],
-          }))),
+          ...(runtime.plugins?.marketplaces ?? []).flatMap((marketplace) =>
+            marketplace.plugins.map((plugin) => ({
+              id: `plugin:${marketplace.name}:${plugin.id}`,
+              label: plugin.interface?.displayName ?? plugin.name,
+              meta: marketplace.path ?? marketplace.name,
+              status: plugin.version ?? plugin.localVersion ?? "version 未返回",
+              badges: ["plugin", plugin.source.type],
+            })),
+          ),
           ...apps.map((app) => ({
             id: `app:${app.id}`,
             label: app.name,

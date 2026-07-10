@@ -59,6 +59,7 @@ import type { ServerRequestResolvedNotification } from "../generated/app-server/
 import type { ThreadGoalClearedNotification } from "../generated/app-server/v2/ThreadGoalClearedNotification";
 import type { ThreadGoalSetParams } from "../generated/app-server/v2/ThreadGoalSetParams";
 import type { ThreadGoalUpdatedNotification } from "../generated/app-server/v2/ThreadGoalUpdatedNotification";
+import type { ThreadListParams } from "../generated/app-server/v2/ThreadListParams";
 import type { ThreadNameUpdatedNotification } from "../generated/app-server/v2/ThreadNameUpdatedNotification";
 import type { ThreadSettingsUpdatedNotification } from "../generated/app-server/v2/ThreadSettingsUpdatedNotification";
 import type { ThreadStartedNotification } from "../generated/app-server/v2/ThreadStartedNotification";
@@ -371,6 +372,45 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
     }));
 
     return { selectedThread, selectedThreadId, threadList, threadRead };
+  }, []);
+
+  const listThreads = useCallback(async (params: Omit<ThreadListParams, "cwd">) => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法读取线程");
+    }
+
+    return client.threadList({ ...params, cwd: workspaceRootRef.current });
+  }, []);
+
+  const loadMoreThreads = useCallback(async () => {
+    const client = clientRef.current;
+    const currentThreadList = stateRef.current?.threadList;
+    if (!client || !currentThreadList?.nextCursor) {
+      return null;
+    }
+
+    const response = await client.threadList({
+      cursor: currentThreadList.nextCursor,
+      cwd: workspaceRootRef.current,
+      limit: 20,
+    });
+    setState((previous) => ({
+      ...previous,
+      lastActionError: null,
+      threadList: previous.threadList
+        ? {
+            ...response,
+            backwardsCursor: previous.threadList.backwardsCursor ?? response.backwardsCursor,
+            data: [
+              ...previous.threadList.data,
+              ...response.data.filter((thread) => !previous.threadList!.data.some((existing) => existing.id === thread.id)),
+            ],
+          }
+        : response,
+    }));
+
+    return response;
   }, []);
 
   const resumeSelectedThread = useCallback(async () => {
@@ -1838,6 +1878,10 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
           return;
         }
 
+        const workspaceRoot = resolveWorkspaceRoot(requestedWorkspaceRoot, desktopRuntime);
+        workspaceRootRef.current = workspaceRoot;
+        const workspaceRoots = workspaceRootsParam(workspaceRoot);
+
         setState((previous) => ({
           ...previous,
           connection: {
@@ -1848,6 +1892,7 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
             platformOs: initialize.platformOs,
             status: "connected",
             userAgent: initialize.userAgent,
+            workspaceRoot,
           },
           lastActionError: null,
         }));
@@ -2169,8 +2214,8 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
         });
 
         const [threadList, config] = await Promise.all([
-          client.threadList({ cwd, limit: 20 }),
-          client.configRead({ cwd, includeLayers: true }),
+          client.threadList({ cwd: workspaceRoot, limit: 20 }),
+          client.configRead({ cwd: workspaceRoot, includeLayers: true }),
         ]);
 
         const [
@@ -2207,8 +2252,8 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
             optionalRequest("model/list", client.modelList({ includeHidden: false, limit: 100 })),
             optionalRequest("modelProvider/capabilities/read", client.modelProviderCapabilitiesRead({})),
             optionalRequest("app/list", client.appList({ forceRefetch: false, limit: 50, threadId: null })),
-            optionalRequest("skills/list", client.skillsList({ cwds: [cwd], forceReload: true })),
-            optionalRequest("plugin/list", client.pluginList({ cwds: [cwd], marketplaceKinds: null })),
+            optionalRequest("skills/list", client.skillsList({ cwds: workspaceRoots, forceReload: true })),
+            optionalRequest("plugin/list", client.pluginList({ cwds: workspaceRoot ? [workspaceRoot] : null, marketplaceKinds: null })),
             optionalRequest("hcodeProvider/config/read", client.hcodeProviderConfigRead({})),
             optionalRequest("hcodeProvider/defaults/list", client.hcodeProviderDefaultsList({ limit: 50 })),
             optionalRequest(
@@ -2218,18 +2263,22 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
             optionalRequest("hcodeSecrets/read", client.hcodeSecretsRead({})),
             optionalRequest("hcodeBot/status/read", client.hcodeBotStatusRead({})),
             optionalRequest("hcodeBot/config/read", client.hcodeBotConfigRead({})),
-            optionalRequest(
-              "hcodeSettings/read",
-              client.hcodeSettingsRead({ candidatePaths: null, workspaceRoot: cwd }),
-            ),
-            optionalRequest("permissionProfile/list", client.permissionProfileList({ cursor: null, cwd, limit: 100 })),
+            workspaceRoot
+              ? optionalRequest(
+                  "hcodeSettings/read",
+                  client.hcodeSettingsRead({ candidatePaths: null, workspaceRoot }),
+                )
+              : unavailableOptionalRequest("hcodeSettings/read", "未选择工作区，无法读取 HCode 工具链设置"),
+            optionalRequest("permissionProfile/list", client.permissionProfileList({ cursor: null, cwd: workspaceRoot, limit: 100 })),
             optionalRequest("configRequirements/read", client.configRequirementsRead()),
-            optionalRequest("hooks/list", client.hooksList({ cwds: [cwd] })),
+            optionalRequest("hooks/list", client.hooksList({ cwds: workspaceRoots })),
             optionalRequest("account/read", client.accountRead({ refreshToken: false })),
             optionalRequest("account/usage/read", client.accountUsageRead()),
             optionalRequest("account/rateLimits/read", client.accountRateLimitsRead()),
             optionalRequest("getAuthStatus", client.getAuthStatus({ includeToken: false, refreshToken: false })),
-            optionalRequest("gitDiffToRemote", client.gitDiffToRemote({ cwd })),
+            workspaceRoot
+              ? optionalRequest("gitDiffToRemote", client.gitDiffToRemote({ cwd: workspaceRoot }))
+              : unavailableOptionalRequest("gitDiffToRemote", "未选择工作区，无法读取 Git diff"),
             optionalRequest("externalAgentConfig/import/readHistories", client.externalAgentConfigImportReadHistories()),
             optionalRequest("windowsSandbox/readiness", client.windowsSandboxReadiness()),
             optionalRequest(
@@ -2367,6 +2416,8 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
     importExternalAgentConfig,
     installPlugin,
     loginMcpServer,
+    listThreads,
+    loadMoreThreads,
     planMigration,
     readAuthStatus,
     readConversationSummary,

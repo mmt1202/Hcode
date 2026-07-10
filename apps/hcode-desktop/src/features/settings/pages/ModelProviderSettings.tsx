@@ -309,7 +309,7 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
             <h2>默认模型路由</h2>
             <p>
               将 HCode provider 写入真实 <code>config/value/write</code>，新线程使用
-              <code> hcode:&lt;providerId&gt;</code>，不触发 Codex/OpenAI 登录。
+              <code> hcode:&lt;providerId&gt;</code>，通过 HCode Provider Key 接入。
             </p>
           </div>
           <button type="button" onClick={() => void applyDefaultRoute(selectedProvider)}>
@@ -415,7 +415,7 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
       </section>
 
       <SettingsDataList
-        title="Codex model picker"
+        title="HCode 模型列表"
         emptyLabel={runtime.errors["model/list"] ?? "app-server 未返回 model/list。"}
         items={models.map((model) => ({
           id: model.id,
@@ -483,7 +483,7 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
           <div>
             <h2>Provider 推荐</h2>
             <p>
-              通过真实 <code>hcodeProvider/recommend</code> 按任务推荐 provider，不走 Codex 账号。
+              通过真实 <code>hcodeProvider/recommend</code> 按任务推荐 provider。
             </p>
           </div>
           <button type="button" onClick={() => void recommendProvider()}>
@@ -550,7 +550,7 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
         <h2>HCode provider namespace</h2>
         <p>
           当前 provider 示例使用 <code>{draft.modelProvider}</code> 和 <code>{draft.secretRef}</code>。
-          HCode 默认路径不依赖 Codex/OpenAI 登录。
+          HCode 默认路径使用 Provider API Key。
         </p>
       </section>
 

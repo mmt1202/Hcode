@@ -178,7 +178,7 @@ export function SecretsSettings({ runtime }: { runtime: AppServerRuntimeControll
           "Env key 名称": firstProvider?.envKey ?? runtime.secrets?.secrets[0]?.envVar ?? "未从 provider defaults 返回",
           "Secret ref": firstProvider?.secretRef ?? `secret::hcode::${firstProvider?.id ?? entry.key}`,
           "Key 是否已配置": valueStatuses.some((status) => status.configured) ? "本机 secret 已配置" : runtime.providerConfig?.exists ? "provider config exists" : "missing",
-          "Key 来源路径": runtime.connection.codexHome ?? "未连接",
+          "Key 来源目录": runtime.connection.codexHome ?? "未连接",
           "企业 secret 管理策略": "providers.toml 仅保存 secret_ref；真实 key 写入本机加密 secrets",
         }}
       />

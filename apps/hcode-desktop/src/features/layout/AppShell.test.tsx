@@ -10,7 +10,7 @@ afterEach(() => {
 
 describe("AppShell", () => {
   it("renders navigation, transcript, composer, inspector, and status bar", () => {
-    render(<AppShell runtime={createRuntimeFixture()} onOpenSettings={() => undefined} />);
+    render(<AppShell runtime={createRuntimeFixture()} recentWorkspaces={[]} onOpenSettings={() => undefined} onOpenWorkspace={(_cwd) => undefined} />);
 
     expect(
       screen.getByRole("navigation", { name: "HCode 导航" }),
@@ -28,7 +28,7 @@ describe("AppShell", () => {
 
   it("switches desktop workspace pages from the side rail", async () => {
     const user = userEvent.setup();
-    render(<AppShell runtime={createRuntimeFixture()} onOpenSettings={() => undefined} />);
+    render(<AppShell runtime={createRuntimeFixture()} recentWorkspaces={[]} onOpenSettings={() => undefined} onOpenWorkspace={(_cwd) => undefined} />);
 
     await user.click(screen.getByRole("button", { name: "搜索" }));
     expect(screen.getByRole("heading", { name: "全局搜索" })).toBeInTheDocument();

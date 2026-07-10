@@ -22,7 +22,10 @@ function sourceLabel(source: unknown) {
 
 export function ProjectsPage({ runtime }: { runtime: AppServerRuntimeController }) {
   const threads = runtime.threadList?.data ?? [];
-  const workspaceRoot = runtime.hcodeSettings?.toolchainWorkspaceRoot ?? runtime.selectedThread?.cwd ?? runtime.connection.codexHome ?? "未返回";
+  const workspaceRoot = runtime.selectedThread?.cwd
+    ?? runtime.connection.workspaceRoot
+    ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
+    ?? "";
   const tools = runtime.hcodeSettings?.toolchainReports ?? [];
   const [status, setStatus] = useState<string | null>(null);
   const [gitDiff, setGitDiff] = useState<GitDiffToRemoteResponse | null>(runtime.gitDiffToRemote);
@@ -38,7 +41,9 @@ export function ProjectsPage({ runtime }: { runtime: AppServerRuntimeController 
   }
 
   async function readGitDiff() {
-    const cwd = runtime.selectedThread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? runtime.connection.codexHome;
+    const cwd = runtime.selectedThread?.cwd
+      ?? runtime.connection.workspaceRoot
+      ?? runtime.hcodeSettings?.toolchainWorkspaceRoot;
     if (!cwd) {
       setStatus("缺少真实工作区路径");
       return;
@@ -72,14 +77,14 @@ export function ProjectsPage({ runtime }: { runtime: AppServerRuntimeController 
           <p>以真实线程、当前工作目录和 HCode 工具链检测结果组织项目视图。</p>
         </div>
         <div className="workspace-page-actions">
-          <span className="settings-state-pill">{workspaceRoot}</span>
+          <span className="settings-state-pill">{workspaceRoot || "未选择工作区"}</span>
           <button type="button" className="workspace-action-button" onClick={() => void refreshProjectState()}>
             刷新能力
           </button>
-          <button type="button" className="workspace-action-button" onClick={() => void readGitDiff()}>
+          <button type="button" className="workspace-action-button" disabled={!workspaceRoot} onClick={() => void readGitDiff()}>
             Git diff
           </button>
-          <button type="button" className="workspace-action-button" onClick={() => void runtime.startThread()}>
+          <button type="button" className="workspace-action-button" disabled={!workspaceRoot} onClick={() => void runtime.startThread()}>
             新会话
           </button>
         </div>
@@ -114,7 +119,7 @@ export function ProjectsPage({ runtime }: { runtime: AppServerRuntimeController 
         <header className="settings-card-header">
           <div>
             <h2>Thread launcher</h2>
-            <p>直接打开 app-server 返回的真实线程，保持 Codex 风格的线程工作流。</p>
+            <p>直接打开 app-server 返回的真实线程，保持 HCode 的线程工作流。</p>
           </div>
         </header>
         <div className="project-thread-actions">

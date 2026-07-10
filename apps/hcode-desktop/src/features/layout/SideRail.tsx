@@ -16,6 +16,7 @@ import {
   Sigma,
   Store,
 } from "lucide-react";
+import { HCodeBrandMark } from "./HCodeBrandMark";
 
 export type WorkspaceView =
   | "transcript"
@@ -99,18 +100,20 @@ const navGroups: Array<{
 
 export function SideRail({
   activeView,
+  canStartThread,
   onStartThread,
   onOpenSettings,
   onSelectView,
 }: {
   activeView: WorkspaceView;
+  canStartThread: boolean;
   onStartThread: () => void;
   onOpenSettings: () => void;
   onSelectView: (view: WorkspaceView) => void;
 }) {
   return (
     <nav className="side-rail" aria-label="HCode 导航">
-      <div className="side-rail-mark">HC</div>
+      <HCodeBrandMark className="side-rail-mark" decorative />
       {navGroups.map((group) => (
         <div className="side-rail-group" key={group.id}>
           <span>{group.label}</span>
@@ -118,6 +121,7 @@ export function SideRail({
             <button
               key={label}
               type="button"
+              disabled={startsThread ? !canStartThread : false}
               title={label}
               aria-label={label}
               aria-pressed={view ? activeView === view : undefined}

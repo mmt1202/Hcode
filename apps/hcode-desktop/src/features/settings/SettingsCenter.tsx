@@ -4,6 +4,7 @@ import { settingsSections } from "./settingsCatalog";
 import { SettingsPage } from "./SettingsPage";
 import type { SettingsPageDefinition, SettingsPageId } from "./settingsTypes";
 import { WindowControls } from "../layout/WindowControls";
+import { HCodeBrandMark } from "../layout/HCodeBrandMark";
 import { selectBotPlatformStats } from "../bots/botIntegrationModels";
 import {
   appServerModeLabel,
@@ -76,10 +77,10 @@ export function SettingsCenter({
       <div className="settings-center">
         <nav className="settings-nav" aria-label="设置分类">
           <div className="settings-brand">
-            <div className="side-rail-mark">HC</div>
+            <HCodeBrandMark className="settings-brand-mark" decorative />
             <div>
               <strong>HCode 设置</strong>
-              <span>Codex 式结构</span>
+              <span>模型与工作区</span>
             </div>
           </div>
           <button className="settings-back" type="button" onClick={onBackToWorkspace}>

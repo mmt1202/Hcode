@@ -83,6 +83,12 @@ function rendererIndexPath() {
   return join(rendererDistPath(), "index.html");
 }
 
+function hcodeIconPath() {
+  return app.isPackaged
+    ? join(process.resourcesPath, "brand", "hcode-mark.png")
+    : join(__dirname, "..", "public", "hcode-mark.png");
+}
+
 function runtimeManifestPath() {
   return app.isPackaged ? packagedRuntimeManifestPath() : developmentRuntimeManifestPath();
 }
@@ -455,6 +461,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     backgroundColor: "#f8fafc",
     height: 900,
+    icon: hcodeIconPath(),
     minHeight: 680,
     minWidth: 1040,
     show: false,

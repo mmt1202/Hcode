@@ -336,7 +336,10 @@ impl ChatWidget {
         self.finalize_turn();
 
         let message = if message.trim().is_empty() {
-            "Codex is currently experiencing high load.".to_string()
+            format!(
+                "{} is currently experiencing high load.",
+                crate::branding::product_name()
+            )
         } else {
             message
         };

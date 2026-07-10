@@ -17,17 +17,15 @@ import { selectThreadActivityStats } from "../threads/threadActivityStats";
 
 function selectWorkspacePath(runtime: AppServerRuntimeController) {
   return runtime.selectedThread?.cwd
+    ?? runtime.connection.workspaceRoot
     ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
-    ?? runtime.connection.codexHome
-    ?? "D:/Hcode";
+    ?? "";
 }
 
 function authStatusLabel(runtime: AppServerRuntimeController) {
   if (!runtime.authStatus) return "未返回";
 
-  return runtime.authStatus.requiresOpenaiAuth
-    ? `${runtime.authStatus.authMethod ?? "none"} · 可选 OpenAI 登录`
-    : `${runtime.authStatus.authMethod ?? "none"} · Provider Key 接入`;
+  return `${runtime.authStatus.authMethod ?? "none"} · Provider Key 接入`;
 }
 
 export function Inspector({ runtime }: { runtime: AppServerRuntimeController }) {
@@ -58,7 +56,9 @@ export function Inspector({ runtime }: { runtime: AppServerRuntimeController }) 
         runtime.refreshCapabilityState(),
         runtime.refreshAccountState(),
         runtime.readAuthStatus({ includeToken: false, refreshToken: false }),
-        runtime.readGitDiffToRemote({ cwd: workspacePath }),
+        workspacePath
+          ? runtime.readGitDiffToRemote({ cwd: workspacePath })
+          : Promise.resolve(),
       ]);
       setRefreshState("runtime 已刷新");
     } catch (error) {
@@ -148,7 +148,13 @@ export function Inspector({ runtime }: { runtime: AppServerRuntimeController }) 
             <div className="inspector-action-row">
               <button type="button" onClick={() => void refreshInspector()}>刷新</button>
               <button type="button" onClick={() => void runtime.readAuthStatus({ includeToken: false, refreshToken: false })}>Auth</button>
-              <button type="button" onClick={() => void runtime.readGitDiffToRemote({ cwd: workspacePath })}>Git</button>
+              <button
+                type="button"
+                disabled={!workspacePath}
+                onClick={() => workspacePath && void runtime.readGitDiffToRemote({ cwd: workspacePath })}
+              >
+                Git
+              </button>
             </div>
             <dl className="inspector-kv">
               <div>

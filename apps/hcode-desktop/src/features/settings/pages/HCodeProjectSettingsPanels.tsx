@@ -8,7 +8,7 @@ import {
 } from "./productSettingsShared";
 
 export function MigrationSettingsPanel({ runtime }: { runtime: AppServerRuntimeController }) {
-  const sourceRoot = runtime.selectedThread?.cwd ?? runtime.connection.codexHome ?? "";
+  const sourceRoot = runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? "";
   const targetProject = (runtime.hcodeSettings?.toolchainWorkspaceRoot ?? sourceRoot) || "harmony-target";
   const [status, setStatus] = useState<string | null>(null);
   const [plan, setPlan] = useState<MigrationPlanResponse | null>(null);
@@ -56,8 +56,8 @@ export function MigrationSettingsPanel({ runtime }: { runtime: AppServerRuntimeC
             <p>使用真实 sourceRoot / targetProject 生成迁移规划和骨架，不走演示数据。</p>
           </div>
           <div className="settings-button-row">
-            <button type="button" onClick={() => void runPlan()}>生成规划</button>
-            <button type="button" onClick={() => void runGenerate()}>生成骨架</button>
+            <button type="button" disabled={!sourceRoot} onClick={() => void runPlan()}>生成规划</button>
+            <button type="button" disabled={!sourceRoot} onClick={() => void runGenerate()}>生成骨架</button>
           </div>
         </header>
         {status ? <p className="integration-note">{status}</p> : null}
@@ -126,7 +126,10 @@ export function MigrationSettingsPanel({ runtime }: { runtime: AppServerRuntimeC
 export function AppGallerySettingsPanel({ runtime }: { runtime: AppServerRuntimeController }) {
   const tools = runtime.hcodeSettings?.toolchainReports ?? [];
   const apps = runtime.apps?.data ?? [];
-  const projectRoot = runtime.selectedThread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "";
+  const projectRoot = runtime.selectedThread?.cwd
+    ?? runtime.connection.workspaceRoot
+    ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
+    ?? "";
   const [analysis, setAnalysis] = useState<ProjectAnalyzeResponse | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
@@ -154,7 +157,7 @@ export function AppGallerySettingsPanel({ runtime }: { runtime: AppServerRuntime
             <h2>AppGallery review surface</h2>
             <p>基于真实项目分析和本地工具链状态汇总上架检查信号。</p>
           </div>
-          <button type="button" onClick={() => void runAnalysis()}>基础分析</button>
+          <button type="button" disabled={!projectRoot} onClick={() => void runAnalysis()}>基础分析</button>
         </header>
         {status ? <p className="integration-note">{status}</p> : null}
       </section>
@@ -166,7 +169,7 @@ export function AppGallerySettingsPanel({ runtime }: { runtime: AppServerRuntime
           {
             id: "workspace",
             label: "Workspace",
-            meta: runtime.selectedThread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未选择真实线程。",
+            meta: runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未选择真实线程。",
             status: runtime.selectedThread ? "selected" : "waiting",
             badges: ["project"],
           },

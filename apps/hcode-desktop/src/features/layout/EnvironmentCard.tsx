@@ -15,7 +15,10 @@ export function EnvironmentCard({ runtime }: { runtime: AppServerRuntimeControll
       : "机器人未配置";
   const providerLabel = thread?.modelProvider ?? runtime.config?.config.model_provider ?? "未配置 Provider";
   const runtimeLabel = desktopRuntime ? desktopRuntimeSummary(desktopRuntime) : runtime.connection.status;
-  const workspaceLabel = thread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? runtime.connection.codexHome ?? "未连接";
+  const workspaceLabel = thread?.cwd
+    ?? runtime.connection.workspaceRoot
+    ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
+    ?? "未连接";
 
   return (
     <section className="environment-card" aria-label="环境信息">

@@ -6,7 +6,7 @@ import { SettingsDataList } from "../settings/pages/SettingsDataList";
 
 export function MigrationPage({ runtime }: { runtime: AppServerRuntimeController }) {
   const thread = runtime.selectedThread;
-  const sourceRoot = thread?.cwd ?? runtime.connection.codexHome ?? "";
+  const sourceRoot = thread?.cwd ?? runtime.connection.workspaceRoot ?? "";
   const targetProject = useMemo(
     () => (runtime.hcodeSettings?.toolchainWorkspaceRoot ?? sourceRoot) || "harmony-target",
     [runtime.hcodeSettings?.toolchainWorkspaceRoot, sourceRoot],
@@ -57,10 +57,10 @@ export function MigrationPage({ runtime }: { runtime: AppServerRuntimeController
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{sourceRoot || "未选择工作区"}</span>
-          <button type="button" className="workspace-action-button" onClick={() => void runPlan()}>
+          <button type="button" className="workspace-action-button" disabled={!sourceRoot} onClick={() => void runPlan()}>
             生成规划
           </button>
-          <button type="button" className="workspace-action-button" onClick={() => void runGenerate()}>
+          <button type="button" className="workspace-action-button" disabled={!sourceRoot} onClick={() => void runGenerate()}>
             生成骨架
           </button>
         </div>

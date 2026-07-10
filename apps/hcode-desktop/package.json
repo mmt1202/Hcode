@@ -37,6 +37,7 @@
   "build": {
     "appId": "dev.hcode.desktop",
     "productName": "HCode",
+    "icon": "public/hcode-mark.png",
     "artifactName": "HCode-${version}-${os}-${arch}.${ext}",
     "asar": true,
     "protocols": [
@@ -72,11 +73,16 @@
         "filter": [
           "**/*"
         ]
+      },
+      {
+        "from": "public/hcode-mark.png",
+        "to": "brand/hcode-mark.png"
       }
     ],
     "npmRebuild": false,
     "publish": null,
     "win": {
+      "icon": "public/hcode-mark.png",
       "publisherName": "HCode",
       "target": [
         {
@@ -94,6 +100,7 @@
       "deleteAppDataOnUninstall": false
     },
     "mac": {
+      "icon": "public/hcode-mark.png",
       "category": "public.app-category.developer-tools",
       "entitlements": "resources/entitlements.mac.plist",
       "entitlementsInherit": "resources/entitlements.mac.plist",
@@ -109,6 +116,7 @@
       ]
     },
     "linux": {
+      "icon": "public/hcode-mark.png",
       "category": "Development",
       "desktop": {
         "Name": "HCode",

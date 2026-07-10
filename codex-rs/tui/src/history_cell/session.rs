@@ -177,7 +177,11 @@ pub(crate) fn new_session_info(
             Line::from(vec![
                 "  ".into(),
                 "/init".into(),
-                " - create an AGENTS.md file with instructions for Codex".dim(),
+                format!(
+                    " - create an AGENTS.md file with instructions for {}",
+                    crate::branding::product_name()
+                )
+                .dim(),
             ]),
             Line::from(vec![
                 "  ".into(),
@@ -187,7 +191,11 @@ pub(crate) fn new_session_info(
             Line::from(vec![
                 "  ".into(),
                 "/permissions".into(),
-                " - choose what Codex is allowed to do".dim(),
+                format!(
+                    " - choose what {} is allowed to do",
+                    crate::branding::product_name()
+                )
+                .dim(),
             ]),
             Line::from(vec![
                 "  ".into(),

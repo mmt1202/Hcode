@@ -189,7 +189,7 @@ export function BotSettings({ runtime }: { runtime: AppServerRuntimeController }
         fields={botFields}
         values={{
           "Pairing 设置": runtime.botConfig?.exists ? "见 bots.toml pairing_required" : "未配置",
-          "默认 workspace": runtime.selectedThread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未选择线程",
+          "默认 workspace": runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未选择线程",
           "默认审批模式": String(runtime.config?.config.approval_policy ?? "未返回"),
           "默认模型": runtime.config?.config.model ?? runtime.config?.config.model_provider ?? "未配置",
           "Token env key": botPlatformProfiles.map((profile) => `${profile.label}:${profile.key}`).join(" · "),
@@ -201,7 +201,7 @@ export function BotSettings({ runtime }: { runtime: AppServerRuntimeController }
             ? `${readyPlatforms}/${botStats.totalPlatforms} ready · ${configuredPlatforms}/${botStats.totalPlatforms} configured`
             : "未读取",
           "控制服务地址": runtime.botStatus?.controlServiceUrl ?? runtime.connection.url,
-          "会话映射": runtime.botStatus?.defaultWorkspace ?? runtime.selectedThread?.cwd ?? "未配置 default_workspace",
+          "会话映射": runtime.botStatus?.defaultWorkspace ?? runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? "未配置 default_workspace",
           "允许用户 / 群 / 审批人 / 管理员": runtime.botConfig?.exists ? "见 bots.toml access_control" : "未配置",
           "安装 / 配对流程": runtime.botStatus?.exists ? "hcodeBot/status/read" : "等待 bots.toml",
           "测试连接": runtime.botStatus ? "按平台 validate" : "未读取状态",

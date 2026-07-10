@@ -5,9 +5,64 @@ import { AppShell } from "./features/layout/AppShell";
 import { ProviderOnboarding } from "./features/settings/ProviderOnboarding";
 import { SettingsCenter } from "./features/settings/SettingsCenter";
 
+const recentWorkspaceStorageKey = "hcode.desktop.recentWorkspace";
+const recentWorkspacesStorageKey = "hcode.desktop.recentWorkspaces";
+
+function normalizeWorkspaceList(values: string[]) {
+  const unique: string[] = [];
+  for (const value of values) {
+    const normalized = value.trim();
+    if (!normalized) {
+      continue;
+    }
+    const existingIndex = unique.indexOf(normalized);
+    if (existingIndex !== -1) {
+      unique.splice(existingIndex, 1);
+    }
+    unique.unshift(normalized);
+  }
+  return unique.slice(0, 8);
+}
+
+function readRecentWorkspace() {
+  try {
+    return window.localStorage.getItem(recentWorkspaceStorageKey)?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function readRecentWorkspaces() {
+  try {
+    const raw = window.localStorage.getItem(recentWorkspacesStorageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) {
+        return normalizeWorkspaceList(parsed.filter((value): value is string => typeof value === "string"));
+      }
+    }
+  } catch {
+    // Ignore storage parse issues and fall back to the single-workspace key.
+  }
+
+  const singleWorkspace = readRecentWorkspace();
+  return singleWorkspace ? [singleWorkspace] : [];
+}
+
+function storeRecentWorkspace(cwd: string) {
+  try {
+    window.localStorage.setItem(recentWorkspaceStorageKey, cwd);
+    const nextWorkspaces = normalizeWorkspaceList([cwd, ...readRecentWorkspaces()]);
+    window.localStorage.setItem(recentWorkspacesStorageKey, JSON.stringify(nextWorkspaces));
+  } catch {
+    // The selected workspace remains active for the current desktop session.
+  }
+}
+
 export default function App() {
   const [view, setView] = useState<"settings" | "workspace">("workspace");
-  const [workspaceCwdOverride, setWorkspaceCwdOverride] = useState<string | null>(null);
+  const [workspaceCwdOverride, setWorkspaceCwdOverride] = useState<string | null>(readRecentWorkspace);
+  const [recentWorkspaces, setRecentWorkspaces] = useState<string[]>(readRecentWorkspaces);
   const [workspaceViewOverride, setWorkspaceViewOverride] = useState<string | null>(null);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const runtime = useAppServerRuntime(workspaceCwdOverride ?? undefined);
@@ -29,7 +84,12 @@ export default function App() {
     if (deepLinkTarget?.type === "workspace" || deepLinkTarget?.type === "thread") {
       setView("workspace");
       if (deepLinkTarget.type === "workspace") {
-        setWorkspaceCwdOverride(deepLinkTarget.cwd);
+        const cwd = deepLinkTarget.cwd?.trim() || null;
+        setWorkspaceCwdOverride(cwd);
+        if (cwd) {
+          storeRecentWorkspace(cwd);
+          setRecentWorkspaces(readRecentWorkspaces());
+        }
         setWorkspaceViewOverride(deepLinkTarget.view);
       }
     }
@@ -63,7 +123,10 @@ export default function App() {
 
   function openWorkspace(cwd: string | null, nextView = "projects") {
     if (cwd?.trim()) {
-      setWorkspaceCwdOverride(cwd.trim());
+      const workspaceRoot = cwd.trim();
+      setWorkspaceCwdOverride(workspaceRoot);
+      storeRecentWorkspace(workspaceRoot);
+      setRecentWorkspaces(readRecentWorkspaces());
     }
     setWorkspaceViewOverride(nextView);
     setView("workspace");
@@ -85,6 +148,7 @@ export default function App() {
     <AppShell
       initialView={workspaceViewOverride ?? workspaceViewFromDeepLink}
       onOpenWorkspace={openWorkspace}
+      recentWorkspaces={recentWorkspaces}
       runtime={runtime}
       onOpenSettings={() => setView("settings")}
     />

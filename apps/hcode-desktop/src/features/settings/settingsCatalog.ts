@@ -33,7 +33,7 @@ export const settingsSections: SettingsSectionDefinition[] = [
       { id: "contextCost", label: "上下文与成本", description: "上下文窗口、token、缓存命中、费用和工具调用统计。" },
       { id: "git", label: "Git", description: "分支、diff、提交前 review、GitHub CLI 和 CI 状态。" },
       { id: "environment", label: "环境", description: "Windows、WSL、远程环境和工具链路径。" },
-      { id: "worktrees", label: "工作树", description: "线程与 worktree 关联、新建和清理策略。" },
+      { id: "worktrees", label: "工作区", description: "工作区切换、线程工作目录、目录浏览和 Git 工作上下文。" },
       { id: "hooks", label: "Hooks", description: "user/project hooks、trust、pre/post tool use。" },
     ],
   },

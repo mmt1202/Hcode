@@ -23,6 +23,9 @@ export function runtimeCommandSourceLabel(source: RuntimeCommandSource) {
 export function runtimeBinaryLabel(desktopRuntime: DesktopRuntime) {
   if (!desktopRuntime) return "桌面壳未返回";
   if (!desktopRuntime.appServerManaged) return "使用外部 app-server";
+  if (desktopRuntime.runtimeManifest && !desktopRuntime.runtimeExists) {
+    return "runtime 清单存在，但二进制缺失";
+  }
   return desktopRuntime.runtimeExists ? "runtime 已就绪" : "runtime 缺失";
 }
 
@@ -40,6 +43,38 @@ export function runtimeManifestLabel(desktopRuntime: DesktopRuntime) {
   const manifest = desktopRuntime?.runtimeManifest;
   if (!manifest) return "manifest 未读取";
   return `${manifest.profile} · ${manifest.platform}/${manifest.arch} · ${manifest.binaries.length} binaries`;
+}
+
+function runtimePackCommand(desktopRuntime: NonNullable<DesktopRuntime>) {
+  const { platform, runtimePlatformDir } = desktopRuntime;
+  if (platform === "win32") {
+    if (runtimePlatformDir === "win32-arm64") return "pnpm --filter @hcode/desktop desktop:dist:win:arm64";
+    if (runtimePlatformDir === "win32-x64") return "pnpm --filter @hcode/desktop desktop:dist:win:x64";
+    return "pnpm --filter @hcode/desktop desktop:dist:win";
+  }
+  if (platform === "darwin") {
+    if (runtimePlatformDir === "darwin-arm64") return "pnpm --filter @hcode/desktop desktop:dist:mac:arm64";
+    if (runtimePlatformDir === "darwin-x64") return "pnpm --filter @hcode/desktop desktop:dist:mac:x64";
+    return "pnpm --filter @hcode/desktop desktop:dist:mac";
+  }
+  if (platform === "linux") {
+    if (runtimePlatformDir === "linux-arm64") return "pnpm --filter @hcode/desktop desktop:dist:linux:arm64";
+    if (runtimePlatformDir === "linux-x64") return "pnpm --filter @hcode/desktop desktop:dist:linux:x64";
+    return "pnpm --filter @hcode/desktop desktop:dist:linux";
+  }
+  return "pnpm --filter @hcode/desktop desktop:dist";
+}
+
+export function runtimeInstallHint(desktopRuntime: DesktopRuntime) {
+  if (!desktopRuntime || !desktopRuntime.appServerManaged) return null;
+  if (desktopRuntime.runtimeExists) return null;
+  const command = runtimePackCommand(desktopRuntime);
+  return {
+    command,
+    expectedRuntimePath: desktopRuntime.expectedRuntimePath,
+    manifestPath: desktopRuntime.runtimeManifestPath,
+    platformDir: desktopRuntime.runtimePlatformDir,
+  };
 }
 
 export function desktopRuntimeSummary(desktopRuntime: DesktopRuntime) {

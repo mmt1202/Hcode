@@ -28,11 +28,20 @@ function buildProviderToml(provider: HcodeProviderProfile) {
   return lines.filter(Boolean).join("\n");
 }
 
+function updateTomlValue(configToml: string, key: string, value: string) {
+  const line = `${key} = "${value}"`;
+  const pattern = new RegExp(`^${key}\\s*=\\s*".*"$`, "m");
+  if (pattern.test(configToml)) {
+    return configToml.replace(pattern, line);
+  }
+  return `${configToml.trimEnd()}\n${line}\n`;
+}
+
 export function ProviderOnboarding({
   onContinue,
   runtime,
 }: {
-  onContinue: () => void;
+  onContinue: (workspacePath: string | null) => void;
   runtime: AppServerRuntimeController;
 }) {
   const botStats = selectBotPlatformStats(runtime.botStatus?.connections);
@@ -90,13 +99,38 @@ export function ProviderOnboarding({
   ];
   const [configToml, setConfigToml] = useState(selectedProvider ? buildProviderToml(selectedProvider) : "");
   const [apiKey, setApiKey] = useState("");
+  const [baseUrl, setBaseUrl] = useState(selectedProvider?.baseUrl ?? "");
+  const [defaultModel, setDefaultModel] = useState(selectedProvider?.defaultModel ?? "");
+  const [workspacePath, setWorkspacePath] = useState(
+    runtime.connection.workspaceRoot
+      ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
+      ?? "",
+  );
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (selectedProvider) {
       setConfigToml(buildProviderToml(selectedProvider));
+      setBaseUrl(selectedProvider.baseUrl ?? "");
+      setDefaultModel(selectedProvider.defaultModel ?? "");
     }
   }, [selectedProvider]);
+
+  useEffect(() => {
+    setWorkspacePath(
+      runtime.connection.workspaceRoot
+        ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
+        ?? "",
+    );
+  }, [runtime.connection.workspaceRoot, runtime.hcodeSettings?.toolchainWorkspaceRoot]);
+
+  async function chooseWorkspace() {
+    const picked = await window.hcodeDesktop?.selectWorkspaceDirectory?.();
+    if (!picked) {
+      return;
+    }
+    setWorkspacePath(picked);
+  }
 
   async function saveAndContinue() {
     setStatus("正在保存 provider 配置和本机加密 API Key...");
@@ -124,8 +158,25 @@ export function ProviderOnboarding({
         return;
       }
 
-      setStatus(`已保存 ${response.providerCount} 个 provider`);
-      onContinue();
+      await runtime.writeConfigValue({
+        expectedVersion: null,
+        filePath: null,
+        keyPath: "model_provider",
+        mergeStrategy: "replace",
+        value: `hcode:${selectedProvider.id}`,
+      });
+      if (defaultModel.trim()) {
+        await runtime.writeConfigValue({
+          expectedVersion: null,
+          filePath: null,
+          keyPath: "model",
+          mergeStrategy: "replace",
+          value: defaultModel.trim(),
+        });
+      }
+
+      setStatus(`已保存 ${response.providerCount} 个 provider，并进入 ${workspacePath.trim() || "当前工作区"}`);
+      onContinue(workspacePath.trim() || null);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "保存失败");
     }
@@ -143,7 +194,7 @@ export function ProviderOnboarding({
       <div className="onboarding-shell">
         <aside className="onboarding-side">
           <HCodeBrandMark className="onboarding-brand-mark" decorative />
-          <img alt="HCode 机器人" className="onboarding-robot" src="/hcode-robot.png" />
+          <img alt="HCode 机器人" className="onboarding-robot" src="./hcode-robot.png" />
           <h1>HCode</h1>
           <p>
             首次启动只需要选择模型厂商并填写自己的 API Key。后续所有会话都通过 HCode
@@ -210,12 +261,56 @@ export function ProviderOnboarding({
             <header className="settings-card-header">
               <div>
                 <h2>Provider 配置</h2>
-                <p>保存后可以继续在设置页维护厂商、模型和 API Key。</p>
+                <p>保存后进入 HCode 桌面客户端；后续可在设置中心继续维护厂商、模型、Key 和工作区。</p>
               </div>
               <button type="button" onClick={() => void saveAndContinue()} disabled={!configToml.trim()}>
                 保存并进入 HCode
               </button>
             </header>
+            <div className="settings-inline-form">
+              <label>
+                <span>工作区</span>
+                <input
+                  placeholder="首次进入后要操作的项目目录"
+                  value={workspacePath}
+                  onChange={(event) => setWorkspacePath(event.target.value)}
+                />
+              </label>
+              <label>
+                <span>接入方式</span>
+                <input value={selectedProvider ? `hcode:${selectedProvider.id}` : "未选择 provider"} readOnly />
+              </label>
+            </div>
+            <div className="settings-inline-form">
+              <label>
+                <span>Base URL</span>
+                <input
+                  placeholder="https://api.example.com/v1"
+                  value={baseUrl}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setBaseUrl(value);
+                    setConfigToml((previous) => updateTomlValue(previous, "base_url", value));
+                  }}
+                />
+              </label>
+              <label>
+                <span>默认模型</span>
+                <input
+                  placeholder="provider default model"
+                  value={defaultModel}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setDefaultModel(value);
+                    setConfigToml((previous) => updateTomlValue(previous, "default_model", value));
+                  }}
+                />
+              </label>
+            </div>
+            <div className="settings-button-row">
+              <button type="button" onClick={() => void chooseWorkspace()}>选择工作区</button>
+              {selectedProvider ? <span className="settings-state-pill">{selectedProvider.defaultModel ?? selectedProvider.kind}</span> : null}
+            </div>
             <div className="settings-inline-form single">
               <label>
                 <span>API Key</span>
@@ -234,6 +329,9 @@ export function ProviderOnboarding({
               onChange={(event) => setConfigToml(event.target.value)}
             />
             {status ? <p className="integration-note">{status}</p> : null}
+            <p className="integration-note">
+              当前首次接入不会走 Codex 账号登录；HCode 直接保存 provider 配置与本机 secret，随后通过真实 app-server 和桌面工作区开始使用。
+            </p>
           </section>
         </main>
       </div>

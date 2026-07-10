@@ -10,6 +10,7 @@ import {
   rendererModeLabel,
   runtimeBinaryLabel,
   runtimeCommandSourceLabel,
+  runtimeInstallHint,
   runtimeManifestLabel,
 } from "../hcode/desktopRuntimeLabels";
 import { HarmonyInspector } from "../hcode/HarmonyInspector";
@@ -44,10 +45,17 @@ export function Inspector({ runtime }: { runtime: AppServerRuntimeController }) 
   const errorEntries = Object.entries(runtime.errors);
   const workspacePath = selectWorkspacePath(runtime);
   const desktopRuntime = runtime.connection.desktopRuntime;
+  const runtimeNeedsInstall = Boolean(
+    desktopRuntime
+      && desktopRuntime.appServerManaged
+      && desktopRuntime.runtimeManifest
+      && !desktopRuntime.runtimeExists,
+  );
   const diffLineCount = runtime.gitDiffToRemote?.diff.split("\n").length ?? 0;
   const providerDefaults = runtime.providerDefaults?.data ?? [];
   const importStatus = runtime.externalAgentConfigImportStatus;
   const botStats = selectBotPlatformStats(runtime.botStatus?.connections);
+  const runtimeInstall = runtimeInstallHint(desktopRuntime);
 
   async function refreshInspector() {
     setRefreshState("正在刷新 runtime...");
@@ -145,6 +153,17 @@ export function Inspector({ runtime }: { runtime: AppServerRuntimeController }) 
               <h2>Runtime 概览</h2>
               <span>{refreshState ?? "真实数据"}</span>
             </div>
+            {runtimeNeedsInstall ? (
+              <div className="integration-note">
+                <p>内置 runtime 清单已找到，但当前平台二进制还未进入桌面资源目录。</p>
+                {runtimeInstall ? (
+                  <p>
+                    目标目录 {runtimeInstall.platformDir} 缺少 CLI；应生成到 {runtimeInstall.expectedRuntimePath}，
+                    对应打包命令 {runtimeInstall.command}。
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <div className="inspector-action-row">
               <button type="button" onClick={() => void refreshInspector()}>刷新</button>
               <button type="button" onClick={() => void runtime.readAuthStatus({ includeToken: false, refreshToken: false })}>Auth</button>

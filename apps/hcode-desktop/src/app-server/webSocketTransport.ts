@@ -127,7 +127,7 @@ export async function createWebSocketTransportWithRetry(
   url: string,
   options: { attempts?: number; delayMs?: number } = {},
 ) {
-  const attempts = options.attempts ?? 20;
+  const attempts = options.attempts ?? 100;
   const delayMs = options.delayMs ?? 300;
   let lastError: Error | null = null;
 

@@ -12,7 +12,7 @@ import { ThreadList } from "./ThreadList";
 import { WindowControls } from "./WindowControls";
 import { isWorkspaceView, type WorkspaceView } from "./SideRail";
 import { WorkspacePageSwitcher } from "../workspacePages/WorkspacePageSwitcher";
-import { appServerModeLabel, desktopRuntimeSummary, rendererModeLabel } from "../hcode/desktopRuntimeLabels";
+import { appServerModeLabel, desktopRuntimeSummary, rendererModeLabel, runtimeInstallHint } from "../hcode/desktopRuntimeLabels";
 import {
   selectCacheHitPercent,
   selectContextLeftPercent,
@@ -42,6 +42,7 @@ export function AppShell({
   const lastActiveTurnIdRef = useRef<string | null>(null);
   const lastApprovalNotificationIdRef = useRef<string | number | null>(null);
   const desktopRuntime = runtime.connection.desktopRuntime;
+  const runtimeInstall = runtimeInstallHint(desktopRuntime);
   const modelLabel = runtime.config?.config.model
     ?? runtime.selectedThread?.modelProvider
     ?? runtime.config?.config.model_provider
@@ -204,6 +205,12 @@ export function AppShell({
               <h1>{workspaceTitle}</h1>
               <p>{workspaceSubtitle || "未返回工作区信息"}</p>
               {!activeWorkspaceRoot ? <p className="workspace-action-status">未选择工作区</p> : null}
+              {runtimeInstall ? (
+                <p className="workspace-action-status">
+                  当前桌面 runtime 未完整安装，目标目录 {runtimeInstall.platformDir} 缺少 CLI。
+                  预期路径 {runtimeInstall.expectedRuntimePath}，对应打包命令 {runtimeInstall.command}
+                </p>
+              ) : null}
               {threadActionStatus ? <p className="workspace-action-status">{threadActionStatus}</p> : null}
             </div>
             <div className="workspace-toolbar">

@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 const appServerTarget = process.env.HCODE_APP_SERVER_WS_URL ?? "ws://127.0.0.1:4222";
 
 export default defineConfig({
+  base: "./",
   plugins: [react()],
   server: {
     proxy: {

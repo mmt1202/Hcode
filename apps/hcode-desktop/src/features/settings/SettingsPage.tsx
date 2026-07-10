@@ -12,6 +12,7 @@ import { SecretsSettings } from "./pages/SecretsSettings";
 import { SettingsDataList } from "./pages/SettingsDataList";
 import { SettingsFieldGroup } from "./pages/SettingsFieldGroup";
 import { SkillsSettings } from "./pages/SkillsSettings";
+import { readRecentWorkspaces } from "../layout/recentWorkspaces";
 import {
   appServerModeLabel,
   appServerProcessLabel,
@@ -1032,14 +1033,30 @@ function ControlSurfacePanel({ runtime }: { runtime: AppServerRuntimeController 
   );
 }
 
-function WorktreePanel({ runtime }: { runtime: AppServerRuntimeController }) {
+function WorkspacePanel({
+  onOpenWorkspace,
+  runtime,
+}: {
+  onOpenWorkspace: (cwd: string | null, view?: string) => void;
+  runtime: AppServerRuntimeController;
+}) {
   const [path, setPath] = useState(selectWorkspacePath(runtime));
   const [entries, setEntries] = useState<Array<{ id: string; label: string; meta: string; status: string; badges: string[] }>>([]);
+  const [recentWorkspaces, setRecentWorkspaces] = useState<string[]>(readRecentWorkspaces);
   const [status, setStatus] = useState<string | null>(null);
   useEffect(() => {
     setPath(selectWorkspacePath(runtime));
   }, [runtime.connection.workspaceRoot, runtime.hcodeSettings?.toolchainWorkspaceRoot, runtime.selectedThread?.cwd]);
 
+  async function pickWorkspaceDirectory() {
+    const workspacePath = await window.hcodeDesktop?.selectWorkspaceDirectory?.();
+    if (!workspacePath) {
+      return;
+    }
+
+    setRecentWorkspaces(readRecentWorkspaces());
+    onOpenWorkspace(workspacePath, "projects");
+  }
 
   async function readDirectory() {
     const target = path.trim();
@@ -1071,9 +1088,12 @@ function WorktreePanel({ runtime }: { runtime: AppServerRuntimeController }) {
         <header className="settings-card-header">
           <div>
             <h2>Workspace files</h2>
-            <p>通过真实 <code>fs/readDirectory</code> 浏览当前工作区文件。</p>
+            <p>浏览当前真实工作区文件，并切换桌面客户端正在作用的项目目录。</p>
           </div>
-          <button type="button" onClick={() => void readDirectory()}>读取</button>
+          <div className="settings-button-row">
+            <button type="button" onClick={() => void readDirectory()}>读取</button>
+            <button type="button" onClick={() => void pickWorkspaceDirectory()}>切换工作区</button>
+          </div>
         </header>
         <div className="settings-inline-form single">
           <label>
@@ -1096,17 +1116,54 @@ function WorktreePanel({ runtime }: { runtime: AppServerRuntimeController }) {
           label: thread.name ?? thread.preview ?? thread.id,
           meta: thread.cwd,
           status: thread.status.type,
+          details: [
+            `source: ${String(thread.source?.type ?? thread.source ?? "unknown")}`,
+            `threadSource: ${thread.threadSource ?? "--"}`,
+            `branch: ${thread.gitInfo?.branch ?? "--"}`,
+            `path: ${thread.path ?? "--"}`,
+          ],
           badges: [thread.modelProvider, "thread"],
         }))}
       />
+      <SettingsDataList
+        title="Recent workspaces"
+        emptyLabel="当前没有最近工作区记录。"
+        items={recentWorkspaces.map((workspace) => ({
+          id: workspace,
+          label: workspace,
+          meta: "desktop recent workspace",
+          status: selectWorkspacePath(runtime) === workspace ? "current" : "recent",
+          badges: ["workspace"],
+        }))}
+      />
+      {recentWorkspaces.length ? (
+        <section className="settings-field-group">
+          <h2>Workspace actions</h2>
+          <div className="settings-data-list">
+            {recentWorkspaces.map((workspace) => (
+              <article className="settings-data-row" key={`${workspace}:action`}>
+                <div>
+                  <strong>{workspace}</strong>
+                  <p>切换当前桌面工作区</p>
+                </div>
+                <button type="button" onClick={() => onOpenWorkspace(workspace, "projects")}>
+                  打开
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }
 
 export function SettingsPage({
+  onOpenWorkspace,
   page,
   runtime,
 }: {
+  onOpenWorkspace: (cwd: string | null, view?: string) => void;
   page: SettingsPageDefinition;
   runtime: AppServerRuntimeController;
 }) {
@@ -1211,7 +1268,7 @@ export function SettingsPage({
     if (page.id === "worktrees") {
       return (
         <div className="settings-form-surface">
-          <WorktreePanel runtime={runtime} />
+          <WorkspacePanel onOpenWorkspace={onOpenWorkspace} runtime={runtime} />
           <GitPanel runtime={runtime} />
         </div>
       );

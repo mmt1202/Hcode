@@ -94,3 +94,6 @@ CHANGELOG.ignore.md
 # Python bytecode files
 __pycache__/
 *.pyc
+apps/hcode-desktop/release/
+apps/hcode-desktop/resources/
+apps/hcode-desktop/release/

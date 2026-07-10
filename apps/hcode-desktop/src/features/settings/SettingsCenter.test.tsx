@@ -27,7 +27,7 @@ describe("SettingsCenter", () => {
       "上下文与成本",
       "Git",
       "环境",
-      "工作树",
+      "工作区",
       "Hooks",
       "Harmony 工具链",
       "OpenHarmony 文档",
@@ -50,6 +50,7 @@ describe("SettingsCenter", () => {
       <SettingsCenter
         runtime={createRuntimeFixture()}
         onBackToWorkspace={() => undefined}
+        onOpenWorkspace={() => undefined}
       />,
     );
 

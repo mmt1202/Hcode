@@ -430,6 +430,12 @@ export function VersionSettingsPanel({
     0,
   ) ?? 0;
   const mcpCount = runtime.mcpServers?.data.length ?? 0;
+  const runtimeNeedsInstall = Boolean(
+    desktopRuntime
+      && desktopRuntime.appServerManaged
+      && desktopRuntime.runtimeManifest
+      && !desktopRuntime.runtimeExists,
+  );
 
   return (
     <div className="settings-form-surface">
@@ -443,6 +449,12 @@ export function VersionSettingsPanel({
             刷新
           </button>
         </header>
+        {runtimeNeedsInstall ? (
+          <p className="integration-note">
+            当前桌面壳已检测到 runtime manifest，但目标平台二进制尚未进入 <code>resources/bin</code>。
+            分发前仍需完成 runtime build / stage。
+          </p>
+        ) : null}
         <div className="settings-metric-row">
           <div>
             <span>客户端版本</span>

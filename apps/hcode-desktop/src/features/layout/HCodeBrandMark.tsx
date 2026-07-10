@@ -10,7 +10,7 @@ export function HCodeBrandMark({
       alt={decorative ? "" : "HCode"}
       aria-hidden={decorative || undefined}
       className={className}
-      src="/hcode-mark.png"
+      src="./hcode-mark.png"
     />
   );
 }

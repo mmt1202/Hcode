@@ -1,26 +1,26 @@
 {
   "name": "@hcode/desktop",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.4",
   "description": "HCode desktop client for real app-server, CodexCLI runtime, provider-key model routing, and HCode project automation.",
   "type": "module",
-  "main": "dist-electron/main.js",
+  "main": "dist-electron/electron/main.js",
   "scripts": {
     "build": "pnpm desktop:build",
     "desktop:build": "tsc -p tsconfig.node.json && vite build",
-    "desktop:dist": "pnpm runtime:build && pnpm runtime:verify && pnpm desktop:build && electron-builder --publish never",
-    "desktop:dist:linux": "pnpm runtime:build -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm runtime:verify -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm desktop:build && electron-builder --linux --x64 --publish never",
-    "desktop:dist:linux:arm64": "pnpm runtime:build -- --platform linux --arch arm64 --target aarch64-unknown-linux-gnu && pnpm runtime:verify -- --platform linux --arch arm64 --target aarch64-unknown-linux-gnu && pnpm desktop:build && electron-builder --linux --arm64 --publish never",
-    "desktop:dist:linux:x64": "pnpm runtime:build -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm runtime:verify -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm desktop:build && electron-builder --linux --x64 --publish never",
-    "desktop:dist:mac": "pnpm runtime:build -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm runtime:verify -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm desktop:build && electron-builder --mac --x64 --publish never",
-    "desktop:dist:mac:arm64": "pnpm runtime:build -- --platform darwin --arch arm64 --target aarch64-apple-darwin && pnpm runtime:verify -- --platform darwin --arch arm64 --target aarch64-apple-darwin && pnpm desktop:build && electron-builder --mac --arm64 --publish never",
-    "desktop:dist:mac:x64": "pnpm runtime:build -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm runtime:verify -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm desktop:build && electron-builder --mac --x64 --publish never",
-    "desktop:dist:win": "pnpm runtime:build -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm runtime:verify -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm desktop:build && electron-builder --win --x64 --publish never",
-    "desktop:dist:win:arm64": "pnpm runtime:build -- --platform win32 --arch arm64 --target aarch64-pc-windows-msvc && pnpm runtime:verify -- --platform win32 --arch arm64 --target aarch64-pc-windows-msvc && pnpm desktop:build && electron-builder --win --arm64 --publish never",
-    "desktop:dist:win:x64": "pnpm runtime:build -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm runtime:verify -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm desktop:build && electron-builder --win --x64 --publish never",
+    "desktop:dist": "pnpm runtime:build && pnpm runtime:verify && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --publish never",
+    "desktop:dist:linux": "pnpm runtime:build -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm runtime:verify -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --linux --x64 --publish never",
+    "desktop:dist:linux:arm64": "pnpm runtime:build -- --platform linux --arch arm64 --target aarch64-unknown-linux-gnu && pnpm runtime:verify -- --platform linux --arch arm64 --target aarch64-unknown-linux-gnu && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --linux --arm64 --publish never",
+    "desktop:dist:linux:x64": "pnpm runtime:build -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm runtime:verify -- --platform linux --arch x64 --target x86_64-unknown-linux-gnu && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --linux --x64 --publish never",
+    "desktop:dist:mac": "pnpm runtime:build -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm runtime:verify -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --mac --x64 --publish never",
+    "desktop:dist:mac:arm64": "pnpm runtime:build -- --platform darwin --arch arm64 --target aarch64-apple-darwin && pnpm runtime:verify -- --platform darwin --arch arm64 --target aarch64-apple-darwin && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --mac --arm64 --publish never",
+    "desktop:dist:mac:x64": "pnpm runtime:build -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm runtime:verify -- --platform darwin --arch x64 --target x86_64-apple-darwin && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --mac --x64 --publish never",
+    "desktop:dist:win": "pnpm runtime:build -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm runtime:verify -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --win --x64 --publish never",
+    "desktop:dist:win:arm64": "pnpm runtime:build -- --platform win32 --arch arm64 --target aarch64-pc-windows-msvc && pnpm runtime:verify -- --platform win32 --arch arm64 --target aarch64-pc-windows-msvc && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --win --arm64 --publish never",
+    "desktop:dist:win:x64": "pnpm runtime:build -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm runtime:verify -- --platform win32 --arch x64 --target x86_64-pc-windows-msvc && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --win --x64 --publish never",
     "desktop:dev": "pnpm desktop:build && electron .",
-    "desktop:pack": "pnpm runtime:build && pnpm runtime:verify && pnpm desktop:build && electron-builder --dir --publish never",
-    "desktop:pack:debug-runtime": "pnpm runtime:stage:debug && pnpm runtime:verify -- --profile debug && pnpm desktop:build && electron-builder --dir --publish never",
+    "desktop:pack": "pnpm runtime:build && pnpm runtime:verify && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --dir --publish never",
+    "desktop:pack:debug-runtime": "pnpm runtime:stage:debug && pnpm runtime:verify -- --profile debug && pnpm desktop:build && electron-builder --config electron-builder.config.cjs --dir --publish never",
     "desktop:start": "pnpm desktop:build && electron .",
     "dev": "pnpm desktop:dev",
     "renderer:dev:internal": "vite",
@@ -83,7 +83,6 @@
     "publish": null,
     "win": {
       "icon": "public/hcode-mark.png",
-      "publisherName": "HCode",
       "target": [
         {
           "target": "nsis"
@@ -119,9 +118,11 @@
       "icon": "public/hcode-mark.png",
       "category": "Development",
       "desktop": {
-        "Name": "HCode",
-        "Comment": "HCode desktop client for provider-key powered coding agents",
-        "StartupWMClass": "HCode"
+        "entry": {
+          "Name": "HCode",
+          "Comment": "HCode desktop client for provider-key powered coding agents",
+          "StartupWMClass": "HCode"
+        }
       },
       "target": [
         {

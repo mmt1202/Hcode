@@ -1,6 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, shell, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, session, shell, type MenuItemConstructorOptions, type OpenDialogOptions } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { createConnection } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -68,15 +69,15 @@ function packagedRuntimeManifestPath() {
 }
 
 function developmentHcodeRuntimePath() {
-  return join(__dirname, "..", "resources", "bin", platformRuntimeDir(), hcodeExecutableName());
+  return join(__dirname, "..", "..", "resources", "bin", platformRuntimeDir(), hcodeExecutableName());
 }
 
 function developmentRuntimeManifestPath() {
-  return join(__dirname, "..", "resources", "bin", "runtime-manifest.json");
+  return join(__dirname, "..", "..", "resources", "bin", "runtime-manifest.json");
 }
 
 function rendererDistPath() {
-  return join(__dirname, "..", "dist");
+  return join(__dirname, "..", "..", "dist");
 }
 
 function rendererIndexPath() {
@@ -86,7 +87,7 @@ function rendererIndexPath() {
 function hcodeIconPath() {
   return app.isPackaged
     ? join(process.resourcesPath, "brand", "hcode-mark.png")
-    : join(__dirname, "..", "public", "hcode-mark.png");
+    : join(__dirname, "..", "..", "public", "hcode-mark.png");
 }
 
 function runtimeManifestPath() {
@@ -158,6 +159,48 @@ function stopAppServer() {
   appServerProcess = null;
 }
 
+function waitForTcpConnection(url: string, attempts = 120, delayMs = 250) {
+  const endpoint = new URL(url);
+  const host = endpoint.hostname;
+  const port = Number(endpoint.port);
+
+  return new Promise<void>((resolve, reject) => {
+    let attempt = 0;
+
+    function connect() {
+      attempt += 1;
+      const socket = createConnection({ host, port });
+      let settled = false;
+
+      function retry(error?: Error) {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        socket.destroy();
+        if (attempt >= attempts) {
+          reject(error ?? new Error(`Timed out waiting for app-server at ${url}`));
+          return;
+        }
+        setTimeout(connect, delayMs);
+      }
+
+      socket.once("connect", () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        socket.end();
+        resolve();
+      });
+      socket.once("error", retry);
+      socket.setTimeout(delayMs, () => retry(new Error(`Timed out connecting to app-server at ${url}`)));
+    }
+
+    connect();
+  });
+}
+
 async function loadRenderer(window: BrowserWindow) {
   if (rendererDevUrl) {
     await window.loadURL(rendererDevUrl);
@@ -214,6 +257,21 @@ function attachWindowNavigationGuards(window: BrowserWindow) {
 
     event.preventDefault();
     openExternalIfAllowed(url);
+  });
+}
+
+function installAppServerWebSocketHeaderPolicy() {
+  const endpoint = new URL(appServerWsUrl);
+  const urls = [`${endpoint.protocol}//${endpoint.host}/*`];
+
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls }, (details, callback) => {
+    const requestHeaders = { ...details.requestHeaders };
+    for (const name of Object.keys(requestHeaders)) {
+      if (name.toLowerCase() === "origin") {
+        delete requestHeaders[name];
+      }
+    }
+    callback({ requestHeaders });
   });
 }
 
@@ -351,11 +409,14 @@ function sendMenuCommand(command: string) {
 }
 
 async function selectWorkspaceDirectory() {
-  const result = await dialog.showOpenDialog(mainWindow ?? undefined, {
+  const options: OpenDialogOptions = {
     buttonLabel: "打开工作区",
     properties: ["openDirectory"],
     title: "选择 HCode 工作区",
-  });
+  };
+  const result = await (mainWindow
+    ? dialog.showOpenDialog(mainWindow, options)
+    : dialog.showOpenDialog(options));
 
   if (result.canceled || result.filePaths.length === 0) {
     return null;
@@ -470,7 +531,7 @@ function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      preload: join(__dirname, "preload.js"),
+      preload: join(__dirname, "preload.cjs"),
       sandbox: true,
     },
     width: 1440,
@@ -581,7 +642,7 @@ if (shouldStartDesktop()) {
   });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (!shouldStartDesktop()) return;
   app.setName("HCode");
   if (process.platform === "win32") {
@@ -589,9 +650,15 @@ app.whenReady().then(() => {
   }
   protocolRegistered = registerAppProtocol();
   installApplicationMenu();
+  installAppServerWebSocketHeaderPolicy();
   recordDeepLinks(collectDeepLinks(process.argv));
   recordWorkspaceFiles(collectWorkspaceFiles(process.argv));
   startAppServer();
+  if (shouldManageAppServer) {
+    await waitForTcpConnection(appServerWsUrl).catch((error) => {
+      console.error(`[hcode-desktop] app-server readiness check failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
   createWindow();
 
   app.on("activate", () => {

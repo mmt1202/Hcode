@@ -1,6 +1,6 @@
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { selectBotPlatformStats } from "../bots/botIntegrationModels";
-import { desktopRuntimeSummary, runtimeManifestLabel } from "../hcode/desktopRuntimeLabels";
+import { desktopRuntimeSummary, runtimeInstallHint, runtimeManifestLabel } from "../hcode/desktopRuntimeLabels";
 import {
   selectCacheHitPercent,
   selectContextLeftPercent,
@@ -11,6 +11,7 @@ import { formatCount } from "../workspacePages/shared";
 export function StatusBar({ runtime }: { runtime: AppServerRuntimeController }) {
   const thread = runtime.selectedThread;
   const desktopRuntime = runtime.connection.desktopRuntime;
+  const runtimeInstall = runtimeInstallHint(desktopRuntime);
   const pluginCount = runtime.plugins?.marketplaces.reduce(
     (total, marketplace) => total + marketplace.plugins.length,
     0,
@@ -46,6 +47,7 @@ export function StatusBar({ runtime }: { runtime: AppServerRuntimeController }) 
       {runtime.lastActionError ? <span className="status-error">{runtime.lastActionError}</span> : null}
       <span title={desktopRuntime?.runtimeCommand ?? runtime.connection.userAgent ?? undefined}>{runtimeLabel}</span>
       <span title={desktopRuntime?.runtimeManifestPath}>{manifestLabel}</span>
+      {runtimeInstall ? <span className="status-error" title={runtimeInstall.command}>Runtime 未完整安装</span> : null}
       <span title={providerLabel}>{providerLabel}</span>
       <span>{thread?.status ?? "空闲"}</span>
       <span>{runtime.threadList?.data.length ?? 0} 线程</span>

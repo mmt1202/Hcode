@@ -2,62 +2,13 @@ import { useEffect, useState } from "react";
 import { parseHCodeDeepLink } from "./app-server/deepLinks";
 import { useAppServerRuntime } from "./app-server/useAppServerRuntime";
 import { AppShell } from "./features/layout/AppShell";
+import {
+  readRecentWorkspace,
+  readRecentWorkspaces,
+  storeRecentWorkspace,
+} from "./features/layout/recentWorkspaces";
 import { ProviderOnboarding } from "./features/settings/ProviderOnboarding";
 import { SettingsCenter } from "./features/settings/SettingsCenter";
-
-const recentWorkspaceStorageKey = "hcode.desktop.recentWorkspace";
-const recentWorkspacesStorageKey = "hcode.desktop.recentWorkspaces";
-
-function normalizeWorkspaceList(values: string[]) {
-  const unique: string[] = [];
-  for (const value of values) {
-    const normalized = value.trim();
-    if (!normalized) {
-      continue;
-    }
-    const existingIndex = unique.indexOf(normalized);
-    if (existingIndex !== -1) {
-      unique.splice(existingIndex, 1);
-    }
-    unique.unshift(normalized);
-  }
-  return unique.slice(0, 8);
-}
-
-function readRecentWorkspace() {
-  try {
-    return window.localStorage.getItem(recentWorkspaceStorageKey)?.trim() || null;
-  } catch {
-    return null;
-  }
-}
-
-function readRecentWorkspaces() {
-  try {
-    const raw = window.localStorage.getItem(recentWorkspacesStorageKey);
-    if (raw) {
-      const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed)) {
-        return normalizeWorkspaceList(parsed.filter((value): value is string => typeof value === "string"));
-      }
-    }
-  } catch {
-    // Ignore storage parse issues and fall back to the single-workspace key.
-  }
-
-  const singleWorkspace = readRecentWorkspace();
-  return singleWorkspace ? [singleWorkspace] : [];
-}
-
-function storeRecentWorkspace(cwd: string) {
-  try {
-    window.localStorage.setItem(recentWorkspaceStorageKey, cwd);
-    const nextWorkspaces = normalizeWorkspaceList([cwd, ...readRecentWorkspaces()]);
-    window.localStorage.setItem(recentWorkspacesStorageKey, JSON.stringify(nextWorkspaces));
-  } catch {
-    // The selected workspace remains active for the current desktop session.
-  }
-}
 
 export default function App() {
   const [view, setView] = useState<"settings" | "workspace">("workspace");
@@ -136,8 +87,15 @@ export default function App() {
     return (
       <ProviderOnboarding
         runtime={runtime}
-        onContinue={() => {
+        onContinue={(cwd) => {
+          if (cwd?.trim()) {
+            const workspaceRoot = cwd.trim();
+            setWorkspaceCwdOverride(workspaceRoot);
+            storeRecentWorkspace(workspaceRoot);
+            setRecentWorkspaces(readRecentWorkspaces());
+          }
           setOnboardingDismissed(true);
+          setWorkspaceViewOverride("projects");
           setView("workspace");
         }}
       />
@@ -155,6 +113,7 @@ export default function App() {
   ) : (
     <SettingsCenter
       initialPage={settingsPageFromDeepLink}
+      onOpenWorkspace={openWorkspace}
       runtime={runtime}
       onBackToWorkspace={() => setView("workspace")}
     />

@@ -4,6 +4,7 @@
     "hcode.exe",
     "codex.exe"
   ],
+  "cargoTarget": null,
   "platform": "win32",
   "profile": "debug"
 }

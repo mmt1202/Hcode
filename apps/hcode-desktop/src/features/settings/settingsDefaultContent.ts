@@ -31,5 +31,5 @@ export const settingsDefaultFields: Record<SettingsPageId, string[]> = {
   telemetry: ["遥测开关", "聚合质量指标", "错误报告", "隐私策略"],
   updates: ["更新检查", "更新通道", "当前版本", "Release notes"],
   version: ["客户端版本", "App-server 版本", "智能体运行时版本", "HCode 组件版本"],
-  worktrees: ["工作树列表", "新建工作树", "删除 / 清理工作树", "线程关联", "默认 checkout 策略"],
+  worktrees: ["工作区列表", "切换当前工作区", "目录浏览", "线程关联", "Git 工作上下文"],
 };

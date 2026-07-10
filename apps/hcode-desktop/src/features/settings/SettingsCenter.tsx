@@ -11,6 +11,7 @@ import {
   desktopPackageLabel,
   protocolRegistrationLabel,
   rendererModeLabel,
+  runtimeInstallHint,
   runtimeCommandSourceLabel,
 } from "../hcode/desktopRuntimeLabels";
 import {
@@ -42,10 +43,12 @@ function desktopManifestLabel(desktopRuntime: AppServerRuntimeController["connec
 export function SettingsCenter({
   initialPage,
   onBackToWorkspace,
+  onOpenWorkspace,
   runtime,
 }: {
   initialPage?: string | null;
   onBackToWorkspace: () => void;
+  onOpenWorkspace: (cwd: string | null, view?: string) => void;
   runtime: AppServerRuntimeController;
 }) {
   const initialSettingsPage = settingsSections
@@ -56,6 +59,7 @@ export function SettingsCenter({
   const page = findPage(activePage);
   const thread = runtime.selectedThread;
   const desktopRuntime = runtime.connection.desktopRuntime;
+  const runtimeInstall = runtimeInstallHint(desktopRuntime);
   const activityStats = selectThreadActivityStats(thread, runtime.pendingApprovals);
   const botStats = selectBotPlatformStats(runtime.botStatus?.connections);
 
@@ -103,11 +107,17 @@ export function SettingsCenter({
           ))}
         </nav>
         <div className="settings-content" role="region" aria-label="设置内容">
-          <SettingsPage page={page} runtime={runtime} />
+          <SettingsPage onOpenWorkspace={onOpenWorkspace} page={page} runtime={runtime} />
         </div>
         <aside className="settings-inspector" aria-label="设置摘要">
           <section className="hcode-panel">
             <h3>桌面 Runtime</h3>
+            {runtimeInstall ? (
+              <p className="integration-note">
+                当前桌面壳已读到 manifest，但 {runtimeInstall.platformDir} 的 runtime 还未就绪。
+                预期路径：{runtimeInstall.expectedRuntimePath}。安装/打包命令：{runtimeInstall.command}
+              </p>
+            ) : null}
             <dl>
               <div><dt>模式</dt><dd>{desktopRuntime ? `${rendererModeLabel(desktopRuntime)} · ${desktopPackageLabel(desktopRuntime)}` : "未检测到"}</dd></div>
               <div><dt>运行时</dt><dd>{desktopRuntimeReadiness(desktopRuntime)}</dd></div>

@@ -47,7 +47,7 @@ export function CorePreferencesSettingsPanel({
             ["HCode 配置目录", runtime.connection.codexHome ?? "未返回"],
             ["config layers", runtime.config?.layers?.map((layer) => `${sourceLabel(layer.name)}:${layer.version}`).join(", ") ?? "未返回"],
             ["provider config", runtime.providerConfig?.exists ? `${runtime.providerConfig.providerCount} providers` : "未配置"],
-            ["secrets", runtime.hcodeSettings?.secretCount ?? runtime.secrets?.secrets.length ?? "未返回"],
+            ["secrets", String(runtime.hcodeSettings?.secretCount ?? runtime.secrets?.secrets.length ?? "未返回")],
             ["docs commit", runtime.docsSummary?.sourceCommit ?? "未返回"],
           ];
   const title = mode === "general"
@@ -81,7 +81,7 @@ export function CorePreferencesSettingsPanel({
           </div>
           <div>
             <span>Approval</span>
-            <strong>{runtime.config?.config.approval_policy ?? "未返回"}</strong>
+            <strong>{configValue(runtime.config?.config, "approval_policy")}</strong>
           </div>
           <div>
             <span>Desktop</span>

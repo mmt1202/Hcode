@@ -1,4 +1,14 @@
-export type TranscriptItem =
+export type TimelineItemSource = "snapshot" | "notification" | "optimistic";
+
+export interface TimelineIdentity {
+  key: string;
+  threadId: string;
+  turnId: string | null;
+  protocolItemId: string | null;
+  source: TimelineItemSource;
+}
+
+export type TranscriptItemContent =
   | { type: "userMessage"; id: string; text: string; createdAt: number; pending?: boolean }
   | { type: "agentMessage"; id: string; text: string; createdAt: number }
   | { type: "reasoning"; id: string; text: string; createdAt: number }
@@ -29,7 +39,8 @@ export type TranscriptItem =
       id: string;
       title: string;
       description: string;
-      status: "pending" | "approved" | "denied";
+      status: "pending" | "submitting" | "approved" | "denied" | "failed";
+      error?: string | null;
       createdAt: number;
     }
   | { type: "diff"; id: string; filePath: string; hunks: string[]; createdAt: number; status?: string }
@@ -42,14 +53,20 @@ export type TranscriptItem =
       createdAt: number;
     };
 
+export type TranscriptItem = TranscriptItemContent & TimelineIdentity;
+
 export interface ApprovalRequestState {
   id: string | number;
+  requestId: string | number;
   method: string;
+  kind: "command" | "fileChange" | "permissions" | "toolUserInput";
   title: string;
   description: string;
+  status: "pending" | "submitting" | "resolved" | "failed";
+  error: string | null;
   threadId: string;
-  turnId: string;
-  itemId: string;
+  turnId: string | null;
+  itemId: string | null;
   payload: unknown;
 }
 
@@ -70,7 +87,6 @@ export interface ThreadState {
   modelProvider?: string;
   status?: string;
   activeTurnId?: string | null;
-  activeTurnItemStartIndex?: number | null;
   items: TranscriptItem[];
   usage: UsageStats;
 }

@@ -1,6 +1,8 @@
-import { Bot, Brain, ChevronDown, File, FileCode2, FileImage, Mic, Paperclip, Plus, Send, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Bot, Brain, ChevronDown, FileCode2, Mic, Paperclip, Plus, Send, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+import { ComposerAttachment } from "./ComposerAttachment";
+import { attachmentFromPath, type ComposerDraft, type ComposerMention } from "./composerTypes";
 import { findComposerTrigger, replaceComposerTrigger } from "./triggers";
 
 type ComposerPanel = "access" | "add" | "model" | "skills" | null;
@@ -34,16 +36,15 @@ export function Composer({ disabled, modelLabel, onSend, runtime }: {
   onSend: (text: string) => Promise<void>;
   runtime: AppServerRuntimeController;
 }) {
-  const [value, setValue] = useState("");
-  const [files, setFiles] = useState<string[]>([]);
+  const [draft, setDraft] = useState<ComposerDraft>({ attachments: [], mentions: [], selectedSkillPaths: [], text: "" });
   const [isSending, setIsSending] = useState(false);
   const [panel, setPanel] = useState<ComposerPanel>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLElement>(null);
-  const cursor = textareaRef.current?.selectionStart ?? value.length;
+  const cursor = textareaRef.current?.selectionStart ?? draft.text.length;
   const suggestions = useMemo(() => createSuggestions(runtime), [runtime.mcpServers, runtime.skills]);
-  const trigger = useMemo(() => findComposerTrigger(value, cursor), [value, cursor]);
+  const trigger = useMemo(() => findComposerTrigger(draft.text, cursor), [draft.text, cursor]);
   const visibleSuggestions = trigger ? suggestions[trigger.trigger].filter((item) => item.toLowerCase().includes(trigger.query.toLowerCase())) : [];
   const models = (runtime.modelList?.data ?? []).filter((model) => !model.hidden);
   const selectedModel = models.find((model) => model.model === modelLabel || model.id === modelLabel) ?? models.find((model) => model.isDefault) ?? null;
@@ -55,7 +56,7 @@ export function Composer({ disabled, modelLabel, onSend, runtime }: {
     if (!textarea) return;
     textarea.style.height = "0px";
     textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, 54), 260)}px`;
-  }, [value]);
+  }, [draft.text]);
 
   useEffect(() => {
     const close = (event: PointerEvent) => {
@@ -66,16 +67,15 @@ export function Composer({ disabled, modelLabel, onSend, runtime }: {
   }, []);
 
   async function submit() {
-    const references = files.map((path) => `@${path.includes(" ") ? `"${path}"` : path}`).join(" ");
-    const text = [references, value.trim()].filter(Boolean).join("\n");
+    const references = draft.attachments.map(({ path }) => `@${path.includes(" ") ? `"${path}"` : path}`).join(" ");
+    const text = [references, draft.text.trim()].filter(Boolean).join("\n");
     if (!text || disabled || isSending) return;
     setIsSending(true);
-    setValue("");
-    setFiles([]);
+    setDraft({ attachments: [], mentions: [], selectedSkillPaths: [], text: "" });
     try {
       await onSend(text);
     } catch (error) {
-      setValue(text);
+      setDraft((current) => ({ ...current, text }));
       throw error;
     } finally {
       setIsSending(false);
@@ -84,8 +84,15 @@ export function Composer({ disabled, modelLabel, onSend, runtime }: {
 
   function applySuggestion(item: string) {
     if (!trigger) return;
-    const nextValue = replaceComposerTrigger(value, trigger, item);
-    setValue(nextValue);
+    const nextValue = replaceComposerTrigger(draft.text, trigger, item);
+    const mentionKind: ComposerMention["kind"] = trigger.trigger === "/" ? "command" : trigger.trigger === "$" ? "skill" : item.startsWith("@mcp:") ? "mcp" : item === "@docs" ? "docs" : item === "@workspace" ? "workspace" : "file";
+    const mention: ComposerMention = { kind: mentionKind, label: item, range: { start: trigger.start, end: trigger.start + item.length }, value: item };
+    setDraft((current) => ({
+      ...current,
+      mentions: [...current.mentions.filter((entry) => entry.range.end <= trigger.start || entry.range.start >= trigger.end), mention],
+      selectedSkillPaths: mentionKind === "skill" ? [...new Set([...current.selectedSkillPaths, item.slice(1)])] : current.selectedSkillPaths,
+      text: nextValue,
+    }));
     setHighlightedIndex(0);
     requestAnimationFrame(() => {
       const nextCursor = trigger.start + item.length;
@@ -95,14 +102,20 @@ export function Composer({ disabled, modelLabel, onSend, runtime }: {
   }
 
   function appendToken(token: string) {
-    setValue((current) => `${current}${current && !current.endsWith(" ") ? " " : ""}${token} `);
+    setDraft((current) => ({ ...current, text: `${current.text}${current.text && !current.text.endsWith(" ") ? " " : ""}${token} ` }));
     setPanel(null);
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
 
   async function selectFiles() {
     const selected = await window.hcodeDesktop?.selectComposerFiles?.() ?? [];
-    setFiles((current) => [...new Set([...current, ...selected])]);
+    setDraft((current) => {
+      const paths = new Set(current.attachments.map((attachment) => attachment.path));
+      return {
+        ...current,
+        attachments: [...current.attachments, ...selected.filter((path) => !paths.has(path)).map(attachmentFromPath)],
+      };
+    });
     setPanel(null);
   }
 
@@ -114,20 +127,20 @@ export function Composer({ disabled, modelLabel, onSend, runtime }: {
 
   return (
     <section className="composer" aria-label="HCode 输入区" ref={composerRef}>
-      {files.length > 0 ? (
+      {draft.attachments.length > 0 ? (
         <div className="composer-attachments">
-          {files.map((path) => <AttachmentChip key={path} path={path} onRemove={() => setFiles((current) => current.filter((item) => item !== path))} />)}
+          {draft.attachments.map((attachment) => <ComposerAttachment key={attachment.path} attachment={attachment} onRemove={() => setDraft((current) => ({ ...current, attachments: current.attachments.filter((item) => item.path !== attachment.path) }))} />)}
         </div>
       ) : null}
       <textarea
         ref={textareaRef}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
+        value={draft.text}
+        onChange={(event) => setDraft((current) => ({ ...current, text: event.target.value }))}
         onKeyDown={(event) => {
           if (trigger && visibleSuggestions.length > 0 && event.key === "ArrowDown") { event.preventDefault(); setHighlightedIndex((index) => (index + 1) % visibleSuggestions.length); return; }
           if (trigger && visibleSuggestions.length > 0 && event.key === "ArrowUp") { event.preventDefault(); setHighlightedIndex((index) => (index - 1 + visibleSuggestions.length) % visibleSuggestions.length); return; }
           if (trigger && visibleSuggestions.length > 0 && (event.key === "Enter" || event.key === "Tab")) { event.preventDefault(); applySuggestion(visibleSuggestions[highlightedIndex] ?? visibleSuggestions[0]); return; }
-          if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submit(); }
+          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void submit(); }
         }}
         disabled={disabled || isSending}
         placeholder="要求后续变更"
@@ -157,7 +170,7 @@ export function Composer({ disabled, modelLabel, onSend, runtime }: {
         <div className="composer-action-group composer-action-right">
           <button className="composer-model-button" type="button" aria-expanded={panel === "model"} onClick={() => setPanel(panel === "model" ? null : "model")}><span>{modelLabel}</span><span className="composer-effort">{effortLabels[configuredEffort] ?? configuredEffort}</span><ChevronDown size={15} /></button>
           <button className="composer-round-button" type="button" aria-label="语音输入"><Mic size={18} /></button>
-          <button className="composer-send-button" type="button" aria-label="发送" disabled={disabled || isSending || (!value.trim() && files.length === 0)} onClick={() => void submit()}><Send size={18} /></button>
+          <button className="composer-send-button" type="button" aria-label="发送" disabled={disabled || isSending || (!draft.text.trim() && draft.attachments.length === 0)} onClick={() => void submit()}><Send size={18} /></button>
         </div>
       </footer>
     </section>
@@ -181,13 +194,4 @@ function ModelPanel({ effort, modelLabel, models, onEffort, onModel }: { effort:
   const selected = models.find((model) => model.model === modelLabel || model.id === modelLabel) ?? models[0];
   const efforts = selected?.supportedReasoningEfforts?.map((item) => item.reasoningEffort) ?? ["low", "medium", "high", "xhigh"];
   return <div className="model-panel-grid"><div><h4>模型</h4>{models.map((model) => <button key={model.id} type="button" className={model.model === modelLabel || model.id === modelLabel ? "selected" : undefined} onClick={() => onModel(model.model)}><span><strong>{model.displayName}</strong><small>{model.description}</small></span></button>)}</div><div><h4><Brain size={15} />推理强度</h4>{efforts.map((item) => <button key={item} type="button" className={effort === item ? "selected" : undefined} onClick={() => onEffort(item)}><span>{effortLabels[item] ?? item}</span>{effort === item ? <span>✓</span> : null}</button>)}</div></div>;
-}
-
-function AttachmentChip({ onRemove, path }: { onRemove: () => void; path: string }) {
-  const name = path.split(/[\\/]/).pop() ?? path;
-  const extension = name.split(".").pop()?.toLowerCase() ?? "";
-  const image = ["gif", "jpeg", "jpg", "png", "webp"].includes(extension);
-  const code = ["arkts", "css", "ets", "html", "js", "json", "jsx", "ts", "tsx"].includes(extension);
-  const Icon = image ? FileImage : code ? FileCode2 : File;
-  return <div className={`attachment-chip attachment-${image ? "image" : code ? "code" : "file"}`}><Icon size={20} /><span><strong>{name}</strong><small>{extension ? extension.toUpperCase() : "FILE"}</small></span><button type="button" aria-label={`移除 ${name}`} onClick={onRemove}><X size={13} /></button></div>;
 }

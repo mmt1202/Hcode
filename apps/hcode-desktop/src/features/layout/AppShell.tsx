@@ -137,7 +137,7 @@ export function AppShell({
           {threadActionStatus ? <div className="task-action-toast">{threadActionStatus}</div> : null}
           <div className="workspace-body">
             {isThreadListVisible ? <ThreadList activeView={view} onOpenSettings={onOpenSettings} onOpenWorkspace={onOpenWorkspace} onSelectView={setView} recentWorkspaces={recentWorkspaces} runtime={runtime} /> : null}
-            <main aria-label="任务对话" className="workspace-main">
+            <main aria-label="任务工作区" className="workspace-main">
               <WorkspacePageSwitcher runtime={runtime} view={view} />
             </main>
           </div>

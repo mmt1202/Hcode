@@ -21,7 +21,7 @@ export function BotsControlPage({ runtime }: { runtime: AppServerRuntimeControll
   const returnedConnections = runtime.botStatus?.connectionCount ?? runtime.botConfig?.connectionCount ?? runtime.hcodeSettings?.botConnectionCount ?? 0;
   const issues = runtime.botStatus?.issues ?? runtime.botConfig?.issues ?? [];
   const [controlState, setControlState] = useState<string | null>(null);
-  const [secretKey, setSecretKey] = useState(botPlatformProfiles[0].key);
+  const [secretKey, setSecretKey] = useState<string>(botPlatformProfiles[0].key);
   const [secretValue, setSecretValue] = useState("");
   const [secretStatuses, setSecretStatuses] = useState<HcodeSecretValueStatus[]>([]);
 

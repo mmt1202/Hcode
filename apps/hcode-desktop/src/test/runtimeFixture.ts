@@ -194,7 +194,7 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     },
     async readAuthStatus() {
       return {
-        authMethod: "apiKey",
+        authMethod: "apikey",
         authToken: null,
         requiresOpenaiAuth: false,
       };
@@ -209,7 +209,7 @@ export function createRuntimeFixture(): AppServerRuntimeController {
           modelProvider: "hcode:test",
           path: "D:/Hcode/.codex/sessions/fixture.jsonl",
           preview: "fixture",
-          source: "appServer",
+          source: "unknown",
           timestamp: null,
           updatedAt: null,
         },
@@ -373,7 +373,7 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     selectedThreadId: null,
     skills: null,
     async startWindowsSandboxSetup() {
-      return {};
+      return { started: true };
     },
     async startThread() {
       return undefined;

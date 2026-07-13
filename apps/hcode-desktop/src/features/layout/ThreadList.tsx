@@ -1,17 +1,10 @@
 import { Archive, Bot, ChevronDown, ChevronRight, Clock3, Folder, MessageCirclePlus, Plug, Search, Settings, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+import { groupThreadsByProject } from "../threads/projectTree";
 import type { WorkspaceView } from "./SideRail";
 
 type ThreadSummary = NonNullable<AppServerRuntimeController["threadList"]>["data"][number];
-
-function projectName(cwd: string) {
-  return cwd.split(/[\\/]/).filter(Boolean).pop() ?? cwd;
-}
-
-function sessionName(thread: ThreadSummary) {
-  return (thread.name ?? thread.preview)?.trim() || null;
-}
 
 export function ThreadList({
   activeView,
@@ -34,20 +27,22 @@ export function ThreadList({
   const [collapsedProjects, setCollapsedProjects] = useState<Set<string>>(new Set());
   const [operationState, setOperationState] = useState<string | null>(null);
   const allSessions = showArchived ? archivedSessions : runtime.threadList?.data ?? [];
-  const materializedSessions = allSessions.filter((session) => sessionName(session));
   const workspaceRoot = runtime.connection.workspaceRoot ?? runtime.selectedThread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? null;
 
   const projects = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    const workspacePaths = new Set(recentWorkspaces);
-    if (workspaceRoot) workspacePaths.add(workspaceRoot);
-    for (const session of materializedSessions) workspacePaths.add(session.cwd);
-
-    return [...workspacePaths].map((cwd) => {
-      const sessions = materializedSessions.filter((session) => session.cwd === cwd && (!normalizedQuery || [sessionName(session), session.preview, cwd].filter(Boolean).join(" ").toLowerCase().includes(normalizedQuery)));
-      return { cwd, name: projectName(cwd), sessions };
-    }).filter((project) => !normalizedQuery || project.name.toLowerCase().includes(normalizedQuery) || project.sessions.length > 0);
-  }, [materializedSessions, query, recentWorkspaces, workspaceRoot]);
+    const workspacePaths = workspaceRoot ? [...recentWorkspaces, workspaceRoot] : recentWorkspaces;
+    return groupThreadsByProject(allSessions, workspacePaths, showArchived)
+      .map((project) => ({
+        ...project,
+        sessions: project.sessions.filter((session) => !normalizedQuery || [session.title, session.preview, project.cwd]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(normalizedQuery)),
+      }))
+      .filter((project) => !normalizedQuery || project.name.toLowerCase().includes(normalizedQuery) || project.sessions.length > 0);
+  }, [allSessions, query, recentWorkspaces, showArchived, workspaceRoot]);
 
   async function showArchive() {
     setOperationState("正在读取已归档会话…");
@@ -103,7 +98,8 @@ export function ThreadList({
               </div>
               {!collapsed ? (
                 <div className="project-sessions">
-                  {project.sessions.map((session) => <button key={session.id} type="button" aria-pressed={runtime.selectedThreadId === session.id} onClick={() => void openSession(session.id)}>{sessionName(session)}</button>)}
+                  {project.sessions.map((session) => <button key={session.id} type="button" aria-pressed={runtime.selectedThreadId === session.id} onClick={() => void openSession(session.id)}>{session.title}</button>)}
+                  {project.sessions.length === 0 ? <span className="project-empty">无会话</span> : null}
                 </div>
               ) : null}
             </section>

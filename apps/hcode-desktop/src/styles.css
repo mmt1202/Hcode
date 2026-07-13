@@ -3312,3 +3312,94 @@ code {
   }
 }
 
+/* Canonical task timeline */
+.transcript {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+.timeline-message,
+.timeline-tool,
+.timeline-diff,
+.timeline-plan,
+.timeline-event,
+.timeline-approval,
+.timeline-collapsible {
+  animation: timeline-enter 160ms ease-out both;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.timeline-message.agentMessage { position: relative; }
+
+.streaming-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.12em;
+  background: currentColor;
+  animation: timeline-caret 900ms steps(1) infinite;
+}
+
+.timeline-tool.status-running {
+  border-color: color-mix(in srgb, var(--accent, #171717) 32%, transparent);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent, #171717) 76%, transparent);
+}
+
+.timeline-tool details,
+.timeline-diff details,
+.timeline-collapsible { margin-top: 8px; }
+
+.timeline-tool summary,
+.timeline-diff summary,
+.timeline-collapsible summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  color: var(--text-secondary, #737373);
+  font-size: 12px;
+  user-select: none;
+}
+
+.timeline-muted {
+  margin: 8px 0 0;
+  color: var(--text-secondary, #8b8b8b);
+  font-size: 12px;
+}
+
+.transcript-follow-tail {
+  position: sticky;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  margin: 8px auto 0;
+  padding: 7px 11px;
+  border: 1px solid var(--border-subtle, #dedede);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-raised, #fff) 92%, transparent);
+  box-shadow: 0 5px 20px rgb(0 0 0 / 10%);
+  backdrop-filter: blur(14px);
+  color: var(--text-primary, #202020);
+  cursor: pointer;
+}
+
+.project-empty {
+  display: block;
+  padding: 5px 10px 7px 31px;
+  color: var(--text-secondary, #999);
+  font-size: 12px;
+}
+
+@keyframes timeline-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes timeline-caret {
+  0%, 48% { opacity: 1; }
+  49%, 100% { opacity: 0; }
+}
+

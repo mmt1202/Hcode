@@ -1,7 +1,8 @@
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import type { TranscriptItem as TranscriptItemType } from "../threads/threadTypes";
 import { TranscriptItem } from "./TranscriptItem";
-import { Bug, Code2, SearchCode, Wrench } from "lucide-react";
+import { ArrowDown, Bug, Code2, SearchCode, Wrench } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 function approvalToTranscriptItem(
   approval: AppServerRuntimeController["pendingApprovals"][number],
@@ -9,14 +10,31 @@ function approvalToTranscriptItem(
   return {
     createdAt: Date.now(),
     description: approval.description,
+    error: approval.error,
     id: String(approval.id),
-    status: "pending",
+    key: `${approval.threadId}:approval:${String(approval.id)}`,
+    protocolItemId: approval.itemId || null,
+    source: "notification",
+    status: approval.status === "resolved" ? "approved" : approval.status,
+    threadId: approval.threadId,
     title: approval.title,
+    turnId: approval.turnId || null,
     type: "approvalRequest",
   };
 }
 
 export function Transcript({ runtime }: { runtime: AppServerRuntimeController }) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [followingTail, setFollowingTail] = useState(true);
+  const itemCount = runtime.selectedThread?.items.length ?? 0;
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (viewport && followingTail) {
+      viewport.scrollTo({ behavior: "smooth", top: viewport.scrollHeight });
+    }
+  }, [followingTail, itemCount]);
+
   if (runtime.connection.status === "connecting") {
     return <div className="transcript-empty">正在连接真实 app-server：{runtime.connection.url}</div>;
   }
@@ -32,7 +50,7 @@ export function Transcript({ runtime }: { runtime: AppServerRuntimeController })
   }
 
   if (!runtime.selectedThread || runtime.selectedThread.items.length === 0) {
-    return <NewSessionWelcome />;
+    return <NewSessionWelcome onChoose={(prompt) => void runtime.sendMessage(prompt)} />;
   }
 
   const approvals = runtime.pendingApprovals.filter(
@@ -44,22 +62,42 @@ export function Transcript({ runtime }: { runtime: AppServerRuntimeController })
   ];
 
   return (
-    <div className="transcript">
+    <div
+      className="transcript"
+      onScroll={(event) => {
+        const viewport = event.currentTarget;
+        setFollowingTail(viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 96);
+      }}
+      ref={viewportRef}
+    >
       {runtime.lastActionError ? (
         <div className="action-error" role="alert">{runtime.lastActionError}</div>
       ) : null}
       {items.map((item) => (
         <TranscriptItem
-          key={item.id}
+          key={item.key}
           item={item}
           onApprovalDecision={(id, decision) => runtime.answerApproval(id, decision)}
         />
       ))}
+      {!followingTail ? (
+        <button
+          aria-label="回到最新"
+          className="transcript-follow-tail"
+          onClick={() => {
+            setFollowingTail(true);
+            viewportRef.current?.scrollTo({ behavior: "smooth", top: viewportRef.current.scrollHeight });
+          }}
+          type="button"
+        >
+          <ArrowDown size={15} /> 回到最新
+        </button>
+      ) : null}
     </div>
   );
 }
 
-function NewSessionWelcome() {
+function NewSessionWelcome({ onChoose }: { onChoose: (prompt: string) => void }) {
   const suggestions = [
     { icon: SearchCode, label: "探索并理解代码" },
     { icon: Wrench, label: "构建新功能、应用或工具" },
@@ -71,7 +109,7 @@ function NewSessionWelcome() {
       <div className="welcome-agent-mark">›_</div>
       <h1>我们该构建什么？</h1>
       <div className="welcome-suggestions">
-        {suggestions.map(({ icon: Icon, label }) => <button key={label} type="button"><Icon size={20} /><span>{label}</span></button>)}
+        {suggestions.map(({ icon: Icon, label }) => <button key={label} onClick={() => onChoose(label)} type="button"><Icon size={20} /><span>{label}</span></button>)}
       </div>
     </div>
   );

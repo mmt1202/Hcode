@@ -9,3 +9,30 @@ export interface ComposerOption {
   value: string;
   trigger: ComposerTrigger["trigger"];
 }
+
+export type ComposerAttachment =
+  | { kind: "file"; path: string; name: string; extension: string }
+  | { kind: "image"; path: string; name: string; extension: string; previewUrl: string | null };
+
+export interface ComposerMention {
+  kind: "command" | "file" | "mcp" | "skill" | "workspace" | "docs";
+  label: string;
+  value: string;
+  range: { start: number; end: number };
+}
+
+export interface ComposerDraft {
+  text: string;
+  attachments: ComposerAttachment[];
+  mentions: ComposerMention[];
+  selectedSkillPaths: string[];
+}
+
+export function attachmentFromPath(path: string): ComposerAttachment {
+  const name = path.split(/[\\/]/).pop() ?? path;
+  const extension = name.includes(".") ? name.split(".").pop()?.toLowerCase() ?? "" : "";
+  if (["gif", "jpeg", "jpg", "png", "webp"].includes(extension)) {
+    return { extension, kind: "image", name, path, previewUrl: null };
+  }
+  return { extension, kind: "file", name, path };
+}

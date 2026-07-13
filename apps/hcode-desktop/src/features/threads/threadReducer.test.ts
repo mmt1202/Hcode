@@ -8,7 +8,12 @@ describe("reduceThreadEvent", () => {
     state = reduceThreadEvent(state, {
       createdAt: 1,
       id: "item-1",
+      key: "thread-1:item-1",
+      protocolItemId: "item-1",
+      source: "notification",
       text: "I will inspect the project structure.",
+      threadId: "thread-1",
+      turnId: "turn-1",
       type: "agentMessage",
     });
 
@@ -16,8 +21,13 @@ describe("reduceThreadEvent", () => {
       command: "rg --files",
       createdAt: 2,
       id: "cmd-1",
+      key: "thread-1:cmd-1",
       output: "package.json",
+      protocolItemId: "cmd-1",
+      source: "notification",
       status: "completed",
+      threadId: "thread-1",
+      turnId: "turn-1",
       type: "commandExecution",
     });
 

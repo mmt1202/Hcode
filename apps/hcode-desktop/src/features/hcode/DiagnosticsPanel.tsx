@@ -1,9 +1,10 @@
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+import type { HcodeToolKind } from "../../generated/app-server/v2/HcodeToolKind";
 
 export function DiagnosticsPanel({ runtime }: { runtime: AppServerRuntimeController }) {
   const reports = runtime.hcodeSettings?.toolchainReports ?? [];
   const reportByTool = new Map(reports.map((report) => [report.tool, report]));
-  const tools = ["hvigor", "ohpm", "hdc", "hilog"];
+  const tools: HcodeToolKind[] = ["hvigor", "ohpm", "hdc", "hilog"];
 
   return (
     <section className="hcode-panel">

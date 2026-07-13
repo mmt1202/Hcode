@@ -11,7 +11,13 @@ import type { ThreadItem } from "../generated/app-server/v2/ThreadItem";
 import type { Turn } from "../generated/app-server/v2/Turn";
 import type { TurnCompletedNotification } from "../generated/app-server/v2/TurnCompletedNotification";
 import type { TurnStartedNotification } from "../generated/app-server/v2/TurnStartedNotification";
-import type { ThreadState, TranscriptItem, UsageStats } from "../features/threads/threadTypes";
+import type {
+  ThreadState,
+  TimelineItemSource,
+  TranscriptItem,
+  TranscriptItemContent,
+  UsageStats,
+} from "../features/threads/threadTypes";
 
 function stringifyJson(value: unknown) {
   if (value === null || value === undefined) return "";
@@ -42,7 +48,7 @@ function emptyUsage(): UsageStats {
   };
 }
 
-function normalizeTextItem(item: ThreadItem, createdAt = 0): TranscriptItem | null {
+function normalizeItemContent(item: ThreadItem, createdAt = 0): TranscriptItemContent | null {
   if (item.type === "agentMessage") {
     return { createdAt, id: item.id, text: item.text, type: "agentMessage" };
   }
@@ -193,32 +199,63 @@ function normalizeTextItem(item: ThreadItem, createdAt = 0): TranscriptItem | nu
   return null;
 }
 
-export function mapThreadItemToTranscriptItem(item: ThreadItem): TranscriptItem | null {
-  return normalizeTextItem(item);
+function normalizeTextItem(
+  item: ThreadItem,
+  createdAt: number,
+  context: { threadId: string; turnId: string | null; source: TimelineItemSource },
+): TranscriptItem | null {
+  const content = normalizeItemContent(item, createdAt);
+  if (!content) {
+    return null;
+  }
+
+  return {
+    ...content,
+    key: `${context.threadId}:${item.id}`,
+    protocolItemId: item.id,
+    source: context.source,
+    threadId: context.threadId,
+    turnId: context.turnId,
+  };
 }
 
-function mapTurnItems(turn: Turn): TranscriptItem[] {
+export function mapThreadItemToTranscriptItem(
+  item: ThreadItem,
+  context: { threadId: string; turnId: string | null; source?: TimelineItemSource },
+): TranscriptItem | null {
+  return normalizeTextItem(item, 0, { ...context, source: context.source ?? "snapshot" });
+}
+
+function mapTurnItems(turn: Turn, threadId: string, source: TimelineItemSource): TranscriptItem[] {
   const createdAt = turn.startedAt ? turn.startedAt * 1000 : 0;
   return turn.items
-    .map((item) => normalizeTextItem(item, createdAt))
+    .map((item) => normalizeTextItem(item, createdAt, { source, threadId, turnId: turn.id }))
     .filter((item): item is TranscriptItem => item !== null);
 }
 
-function mergeTranscriptItems(
+export function reconcileTimelineItems(
   currentItems: TranscriptItem[],
   incomingItems: TranscriptItem[],
+  scope?: { turnId: string; replaceTurnSnapshot: boolean },
 ) {
-  const incomingIds = new Set(incomingItems.map((item) => item.id));
-  return [
-    ...currentItems.filter((item) => !incomingIds.has(item.id)),
-    ...incomingItems,
-  ];
+  const incomingKeys = new Set(incomingItems.map((item) => item.key));
+  const retained = currentItems.filter((item) => {
+    if (incomingKeys.has(item.key)) {
+      return false;
+    }
+    return !(scope?.replaceTurnSnapshot && item.turnId === scope.turnId);
+  });
+  return [...retained, ...incomingItems].sort((left, right) => left.createdAt - right.createdAt);
 }
 
 export function mapThreadToThreadState(thread: Thread): ThreadState {
   const items = thread.turns.flatMap((turn) =>
     turn.items
-      .map((item) => normalizeTextItem(item, turn.startedAt ? turn.startedAt * 1000 : 0))
+      .map((item) => normalizeTextItem(item, turn.startedAt ? turn.startedAt * 1000 : 0, {
+        source: "snapshot",
+        threadId: thread.id,
+        turnId: turn.id,
+      }))
       .filter((item): item is TranscriptItem => item !== null),
   );
 
@@ -263,11 +300,19 @@ export function appendOrReplaceItem(
   if (!thread || notification.threadId !== thread.threadId) {
     return thread;
   }
-  const mapped = normalizeTextItem(notification.item);
+  const mapped = normalizeTextItem(
+    notification.item,
+    "startedAtMs" in notification ? notification.startedAtMs : notification.completedAtMs,
+    {
+      source: "notification",
+      threadId: notification.threadId,
+      turnId: notification.turnId,
+    },
+  );
   if (!mapped) {
     return thread;
   }
-  return { ...thread, items: mergeTranscriptItems(thread.items, [mapped]) };
+  return { ...thread, items: reconcileTimelineItems(thread.items, [mapped]) };
 }
 
 export function appendPendingUserMessage(
@@ -282,14 +327,19 @@ export function appendPendingUserMessage(
   const pendingItem: TranscriptItem = {
     createdAt: Date.now(),
     id: clientUserMessageId,
+    key: `${thread.threadId}:${clientUserMessageId}`,
     pending: true,
+    protocolItemId: null,
+    source: "optimistic",
     text,
+    threadId: thread.threadId,
+    turnId: thread.activeTurnId ?? null,
     type: "userMessage",
   };
 
   return {
     ...thread,
-    items: mergeTranscriptItems(thread.items, [pendingItem]),
+    items: reconcileTimelineItems(thread.items, [pendingItem]),
   };
 }
 
@@ -301,15 +351,17 @@ export function applyTurnStartedNotification(
     return thread;
   }
 
-  const turnItems = mapTurnItems(notification.turn);
-  const items = mergeTranscriptItems(thread.items, turnItems);
-  const turnItemIds = new Set(turnItems.map((item) => item.id));
-  const firstTurnItemIndex = items.findIndex((item) => turnItemIds.has(item.id));
+  const turnItems = mapTurnItems(notification.turn, notification.threadId, "notification");
+  const itemsWithActiveTurn = thread.items.map((item) =>
+    item.source === "optimistic" && item.turnId === null
+      ? { ...item, turnId: notification.turn.id }
+      : item,
+  );
+  const items = reconcileTimelineItems(itemsWithActiveTurn, turnItems);
 
   return {
     ...thread,
     activeTurnId: notification.turn.id,
-    activeTurnItemStartIndex: firstTurnItemIndex >= 0 ? firstTurnItemIndex : thread.items.length,
     items,
     status: "active",
   };
@@ -323,14 +375,15 @@ export function applyTurnCompletedNotification(
     return thread;
   }
 
-  const completedTurnItems = mapTurnItems(notification.turn);
-  const turnStartIndex = thread.activeTurnItemStartIndex ?? Math.max(0, thread.items.length - completedTurnItems.length);
+  const completedTurnItems = mapTurnItems(notification.turn, notification.threadId, "snapshot");
 
   return {
     ...thread,
     activeTurnId: null,
-    activeTurnItemStartIndex: null,
-    items: [...thread.items.slice(0, turnStartIndex), ...completedTurnItems],
+    items: reconcileTimelineItems(thread.items, completedTurnItems, {
+      replaceTurnSnapshot: true,
+      turnId: notification.turn.id,
+    }),
     status: notification.turn.status === "inProgress" ? "active" : "idle",
   };
 }
@@ -394,7 +447,12 @@ export function appendAgentDelta(
   const deltaItem: TranscriptItem = {
     createdAt: 0,
     id: notification.itemId,
+    key: `${notification.threadId}:${notification.itemId}`,
+    protocolItemId: notification.itemId,
+    source: "notification",
     text: notification.delta,
+    threadId: notification.threadId,
+    turnId: notification.turnId,
     type: "agentMessage",
   };
 

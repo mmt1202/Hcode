@@ -51,8 +51,16 @@ function formatBoolean(value: boolean | null | undefined) {
   return value ? "允许" : "禁止";
 }
 
-function formatList(value: string[] | null | undefined) {
-  return value && value.length > 0 ? value.join(", ") : "未返回";
+function formatDisplayValue(value: unknown) {
+  if (value === null || value === undefined) return "未返回";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return JSON.stringify(value) ?? "未返回";
+}
+
+function formatList(value: readonly unknown[] | null | undefined) {
+  return value && value.length > 0 ? value.map(formatDisplayValue).join(", ") : "未返回";
 }
 
 function formatUnixMillis(value: number | bigint | null | undefined) {
@@ -221,9 +229,10 @@ function PermissionsPanel({ runtime }: { runtime: AppServerRuntimeController }) 
     ? Object.entries(requirements.allowedPermissionProfiles).map(([id, allowed]) => `${id}:${allowed ? "allow" : "deny"}`)
     : [];
   const pendingApprovals = runtime.pendingApprovals.filter((approval) => approval.threadId === runtime.selectedThreadId);
-  const activePermissionProfile = runtime.configRequirements?.requirements?.defaultPermissions
-    ?? runtime.config?.config.default_permissions
-    ?? "未返回";
+  const activePermissionProfile = formatDisplayValue(
+    runtime.configRequirements?.requirements?.defaultPermissions
+      ?? runtime.config?.config.default_permissions,
+  );
   const sandboxMode = runtime.config?.config.sandbox_mode;
   const sandboxWorkspaceWrite = runtime.config?.config.sandbox_workspace_write;
   const sandboxLabel = sandboxMode === "workspace-write"
@@ -246,7 +255,7 @@ function PermissionsPanel({ runtime }: { runtime: AppServerRuntimeController }) 
         <div className="settings-metric-row">
           <div>
             <span>Approval policy</span>
-            <strong>{runtime.config?.config.approval_policy ?? "未返回"}</strong>
+            <strong>{formatDisplayValue(runtime.config?.config.approval_policy)}</strong>
           </div>
           <div>
             <span>Sandbox</span>
@@ -1078,7 +1087,7 @@ function WorkspacePanel({
           meta: thread.cwd,
           status: thread.status.type,
           details: [
-            `source: ${String(thread.source?.type ?? thread.source ?? "unknown")}`,
+            `source: ${formatDisplayValue(thread.source)}`,
             `threadSource: ${thread.threadSource ?? "--"}`,
             `branch: ${thread.gitInfo?.branch ?? "--"}`,
             `path: ${thread.path ?? "--"}`,
@@ -1213,7 +1222,7 @@ export function SettingsPage({
               "变更检测": runtime.gitDiffToRemote ? `${runtime.gitDiffToRemote.diff.split("\n").length} diff lines` : "未返回",
               "默认 diff 行为": "gitDiffToRemote",
               "提交前 review": runtime.selectedThreadId ? "可用" : "未选择线程",
-              "GitHub CLI 状态": runtime.hcodeSettings?.toolchainReports.find((report) => report.tool === "gh")?.status ?? "未返回",
+              "GitHub CLI 状态": "未纳入 Harmony 工具链检测",
               "CI 状态展示": runtime.connection.status,
             }}
           />

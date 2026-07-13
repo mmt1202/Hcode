@@ -9,6 +9,9 @@ export type HCodeDesktopBridge = {
   onOpenFile: (listener: (paths: string[]) => void) => () => void;
   onMenuCommand: (listener: (command: string) => void) => () => void;
   selectWorkspaceDirectory: () => Promise<string | null>;
+  selectComposerFiles: () => Promise<string[]>;
+  editCommand: (command: "copy" | "cut" | "paste" | "redo" | "selectAll" | "undo") => Promise<boolean>;
+  quit: () => Promise<void>;
   windowControl: (action: "close" | "maximize" | "minimize") => Promise<{
     handled: boolean;
     maximized: boolean;
@@ -67,6 +70,9 @@ const bridge: HCodeDesktopBridge = {
     return () => ipcRenderer.off("hcode:menuCommand", handler);
   },
   selectWorkspaceDirectory: () => ipcRenderer.invoke("hcode:selectWorkspaceDirectory") as Promise<string | null>,
+  selectComposerFiles: () => ipcRenderer.invoke("hcode:selectComposerFiles") as Promise<string[]>,
+  editCommand: (command) => ipcRenderer.invoke("hcode:editCommand", command) as Promise<boolean>,
+  quit: () => ipcRenderer.invoke("hcode:quit") as Promise<void>,
   windowControl: (action) => ipcRenderer.invoke("hcode:windowControl", action) as Promise<{
     handled: boolean;
     maximized: boolean;

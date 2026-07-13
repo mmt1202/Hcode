@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, session, shell, Tray } from "electron";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createConnection } from "node:net";
@@ -21,6 +21,8 @@ const shouldManageAppServer = process.env.HCODE_DESKTOP_MANAGE_APP_SERVER === un
     : process.env.HCODE_DESKTOP_MANAGE_APP_SERVER !== "0";
 let appServerProcess = null;
 let mainWindow = null;
+let tray = null;
+let isQuitting = false;
 let protocolRegistered = false;
 let pendingDeepLinks = [];
 let pendingWorkspaceFiles = [];
@@ -343,6 +345,17 @@ async function selectWorkspaceDirectory() {
     }
     return result.filePaths[0] ?? null;
 }
+async function selectComposerFiles() {
+    const options = {
+        buttonLabel: "添加到任务",
+        properties: ["openFile", "multiSelections"],
+        title: "选择要引用的文件",
+    };
+    const result = await (mainWindow
+        ? dialog.showOpenDialog(mainWindow, options)
+        : dialog.showOpenDialog(options));
+    return result.canceled ? [] : result.filePaths;
+}
 async function openWorkspaceDirectoryFromMenu() {
     const workspacePath = await selectWorkspaceDirectory();
     if (!workspacePath) {
@@ -460,12 +473,47 @@ function createWindow() {
     mainWindow.on("closed", () => {
         mainWindow = null;
     });
+    mainWindow.on("close", (event) => {
+        if (isQuitting || process.platform === "darwin") {
+            return;
+        }
+        event.preventDefault();
+        mainWindow?.hide();
+    });
     void loadRenderer(mainWindow).catch((error) => {
         console.error(`[hcode-desktop] failed to load renderer: ${error instanceof Error ? error.message : String(error)}`);
     });
 }
+function createTray() {
+    if (tray || process.platform === "darwin") {
+        return;
+    }
+    tray = new Tray(hcodeIconPath());
+    tray.setToolTip("HCode");
+    tray.setContextMenu(Menu.buildFromTemplate([
+        { label: "打开 HCode", click: focusMainWindow },
+        { type: "separator" },
+        { label: "退出", click: () => {
+                isQuitting = true;
+                app.quit();
+            } },
+    ]));
+    tray.on("double-click", focusMainWindow);
+}
 ipcMain.handle("hcode:getAppServerWsUrl", () => appServerWsUrl);
 ipcMain.handle("hcode:selectWorkspaceDirectory", async () => selectWorkspaceDirectory());
+ipcMain.handle("hcode:selectComposerFiles", async () => selectComposerFiles());
+ipcMain.handle("hcode:editCommand", (_event, command) => {
+    const contents = (BrowserWindow.getFocusedWindow() ?? mainWindow)?.webContents;
+    if (!contents)
+        return false;
+    contents[command]();
+    return true;
+});
+ipcMain.handle("hcode:quit", () => {
+    isQuitting = true;
+    app.quit();
+});
 ipcMain.handle("hcode:notify", (_event, options) => showNativeNotification(options));
 ipcMain.handle("hcode:windowControl", (_event, action) => {
     const window = BrowserWindow.getFocusedWindow() ?? mainWindow;
@@ -557,6 +605,7 @@ app.whenReady().then(async () => {
         });
     }
     createWindow();
+    createTray();
     app.on("activate", () => {
         if (BrowserWindow.getAllWindows().length === 0) {
             createWindow();
@@ -569,5 +618,6 @@ app.on("window-all-closed", () => {
     }
 });
 app.on("before-quit", () => {
+    isQuitting = true;
     stopAppServer();
 });

@@ -55,11 +55,6 @@ function formatList(value: string[] | null | undefined) {
   return value && value.length > 0 ? value.join(", ") : "未返回";
 }
 
-function formatUnixSeconds(value: number | null | undefined) {
-  if (!value) return "--";
-  return new Date(value * 1000).toLocaleString("zh-CN");
-}
-
 function formatUnixMillis(value: number | bigint | null | undefined) {
   if (!value) return "--";
   const millis = typeof value === "bigint" ? Number(value) : value;
@@ -618,9 +613,6 @@ function EnvironmentPanel({ runtime }: { runtime: AppServerRuntimeController }) 
 }
 
 function UsageSettingsPanel({ runtime }: { runtime: AppServerRuntimeController }) {
-  const usage = runtime.accountUsage;
-  const summary = usage?.summary;
-  const rate = runtime.accountRateLimits?.rateLimits;
   const thread = runtime.selectedThread;
   const threadUsage = thread?.usage ?? null;
   const activityStats = selectThreadActivityStats(thread, runtime.pendingApprovals);
@@ -695,10 +687,10 @@ function UsageSettingsPanel({ runtime }: { runtime: AppServerRuntimeController }
         <header className="settings-card-header">
           <div>
             <h2>Account usage</h2>
-            <p>读取真实 <code>account/read</code>、<code>account/usage/read</code> 和 <code>account/rateLimits/read</code>；HCode 仍以用户自填 Provider key 为主。</p>
+            <p>HCode 默认使用用户自填 Provider key；这里只刷新可选账号状态，不读取 Codex 用量或限流统计。</p>
           </div>
           <button type="button" onClick={() => void runtime.refreshAccountState()}>
-            刷新
+            刷新账号状态
           </button>
         </header>
         <div className="settings-metric-row">
@@ -707,16 +699,16 @@ function UsageSettingsPanel({ runtime }: { runtime: AppServerRuntimeController }
             <strong>{accountLabel(runtime)}</strong>
           </div>
           <div>
-            <span>Lifetime tokens</span>
-            <strong>{formatNumber(summary?.lifetimeTokens)}</strong>
+            <span>Auth</span>
+            <strong>{authStatusLabel(runtime)}</strong>
           </div>
           <div>
-            <span>Peak daily</span>
-            <strong>{formatNumber(summary?.peakDailyTokens)}</strong>
+            <span>Provider count</span>
+            <strong>{runtime.hcodeSettings?.providerCount ?? runtime.providerConfig?.providerCount ?? 0}</strong>
           </div>
           <div>
-            <span>Current streak</span>
-            <strong>{formatNumber(summary?.currentStreakDays)} 天</strong>
+            <span>Secret count</span>
+            <strong>{runtime.secrets?.secrets.length ?? 0}</strong>
           </div>
         </div>
       </section>
@@ -731,37 +723,6 @@ function UsageSettingsPanel({ runtime }: { runtime: AppServerRuntimeController }
           details: [`tokenReturned: ${runtime.authStatus.authToken ? "yes" : "no"}`],
           badges: ["getAuthStatus", "hcodeProvider"],
         }] : []}
-      />
-
-      <SettingsDataList
-        title="Rate limits"
-        emptyLabel="account/rateLimits/read 未返回限制。"
-        items={rate ? [
-          {
-            id: "primary",
-            label: rate.limitName ?? rate.limitId ?? "primary",
-            meta: `primary ${rate.primary?.usedPercent ?? 0}% · secondary ${rate.secondary?.usedPercent ?? 0}%`,
-            status: rate.rateLimitReachedType ?? "available",
-            details: [
-              `primary reset: ${formatUnixSeconds(rate.primary?.resetsAt)}`,
-              `secondary reset: ${formatUnixSeconds(rate.secondary?.resetsAt)}`,
-              `credits: ${rate.credits?.unlimited ? "unlimited" : rate.credits?.balance ?? "--"}`,
-              `plan: ${rate.planType ?? "--"}`,
-            ],
-            badges: ["account/rateLimits/read"],
-          },
-        ] : []}
-      />
-      <SettingsDataList
-        title="Daily token buckets"
-        emptyLabel="account/usage/read 未返回 daily buckets。"
-        items={(usage?.dailyUsageBuckets ?? []).slice(-14).reverse().map((bucket) => ({
-          id: bucket.startDate,
-          label: bucket.startDate,
-          meta: `${formatNumber(bucket.tokens)} tokens`,
-          status: "daily",
-          badges: ["usage"],
-        }))}
       />
     </>
   );
@@ -1221,9 +1182,11 @@ export function SettingsPage({
               "输出 token": runtime.selectedThread ? String(runtime.selectedThread.usage.completionTokens) : "未选择线程",
               "缓存命中率": runtime.selectedThread ? `${selectCacheHitPercent(runtime.selectedThread)}%` : "未选择线程",
               "费用估算": runtime.selectedThread ? formatCost(runtime.selectedThread.usage.totalCostUsd) : "未选择线程",
-              "费用明细": runtime.accountRateLimits?.rateLimits.limitName ?? runtime.accountRateLimits?.rateLimits.limitId ?? "未返回",
+              "费用明细": runtime.selectedThread?.usage.totalCostUsd
+                ? "由当前 Provider 返回的线程费用提供"
+                : "Provider 未返回可核算费用",
               "工具调用统计": `${activityStats.toolActivityCount} tool runs · ${activityStats.approvalCount} approvals · ${activityStats.traceCount} trace`,
-              "统计来源": runtime.selectedThread ? "thread/tokenUsage + account/usage" : runtime.connection.status,
+              "统计来源": runtime.selectedThread ? "thread/tokenUsage + Provider cost" : runtime.connection.status,
             }}
           />
         </div>

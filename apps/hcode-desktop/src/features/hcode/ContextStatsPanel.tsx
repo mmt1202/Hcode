@@ -3,7 +3,6 @@ import {
   selectCacheHitPercent,
   selectContextLeftPercent,
 } from "../threads/threadSelectors";
-import { formatCount } from "../workspacePages/shared";
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("zh-CN").format(value);
@@ -12,8 +11,6 @@ function formatNumber(value: number) {
 export function ContextStatsPanel({ runtime }: { runtime: AppServerRuntimeController }) {
   const thread = runtime.selectedThread;
   const goal = runtime.selectedThreadGoal;
-  const accountSummary = runtime.accountUsage?.summary;
-  const rateLimit = runtime.accountRateLimits?.rateLimits;
   if (!thread) {
     return (
       <section className="context-stats-panel">
@@ -86,14 +83,6 @@ export function ContextStatsPanel({ runtime }: { runtime: AppServerRuntimeContro
         <div>
           <dt>Goal tokens</dt>
           <dd>{goal ? `${formatNumber(goal.tokensUsed)}/${goal.tokenBudget ?? "--"}` : "--"}</dd>
-        </div>
-        <div>
-          <dt>Lifetime</dt>
-          <dd>{accountSummary?.lifetimeTokens ? formatCount(accountSummary.lifetimeTokens) : "--"}</dd>
-        </div>
-        <div>
-          <dt>Rate limit</dt>
-          <dd>{rateLimit?.primary ? `${rateLimit.primary.usedPercent}%` : "--"}</dd>
         </div>
       </dl>
       <p className="integration-note">

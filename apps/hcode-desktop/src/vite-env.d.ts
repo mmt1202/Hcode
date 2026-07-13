@@ -7,6 +7,9 @@ interface HCodeDesktopBridge {
   onOpenFile: (listener: (paths: string[]) => void) => () => void;
   onMenuCommand: (listener: (command: string) => void) => () => void;
   selectWorkspaceDirectory: () => Promise<string | null>;
+  selectComposerFiles: () => Promise<string[]>;
+  editCommand: (command: "copy" | "cut" | "paste" | "redo" | "selectAll" | "undo") => Promise<boolean>;
+  quit: () => Promise<void>;
   windowControl: (action: "close" | "maximize" | "minimize") => Promise<{
     handled: boolean;
     maximized: boolean;

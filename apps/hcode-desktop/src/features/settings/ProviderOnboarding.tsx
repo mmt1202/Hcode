@@ -184,12 +184,9 @@ export function ProviderOnboarding({
 
   return (
     <section className="onboarding-window" aria-label="HCode 首次模型接入">
-      <header className="app-titlebar">
-        <WindowControls />
+      <header className="app-titlebar secondary-titlebar">
         <div className="app-title">HCode 首次接入</div>
-        <div className="titlebar-status">
-          <span>使用你自己的模型 Key</span>
-        </div>
+        <WindowControls />
       </header>
       <div className="onboarding-shell">
         <aside className="onboarding-side">

@@ -71,12 +71,9 @@ export function SettingsCenter({
 
   return (
     <section className="settings-window">
-      <header className="app-titlebar">
-        <WindowControls />
+      <header className="app-titlebar secondary-titlebar">
         <div className="app-title">HCode 设置</div>
-        <div className="titlebar-status">
-          <span>{runtime.connection.status === "connected" ? "真实 app-server 配置" : runtime.connection.status}</span>
-        </div>
+        <WindowControls />
       </header>
       <div className="settings-center">
         <nav className="settings-nav" aria-label="设置分类">

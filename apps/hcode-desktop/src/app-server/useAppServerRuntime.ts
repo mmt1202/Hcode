@@ -798,21 +798,15 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
       throw new Error("app-server 未连接，无法刷新账户状态");
     }
 
-    const [account, accountUsage, accountRateLimits] = await Promise.all([
-      optionalRequest("account/read", client.accountRead({ refreshToken: false })),
-      optionalRequest("account/usage/read", client.accountUsageRead()),
-      optionalRequest("account/rateLimits/read", client.accountRateLimitsRead()),
-    ]);
+    const account = await optionalRequest(
+      "account/read",
+      client.accountRead({ refreshToken: false }),
+    );
 
     setState((previous) => ({
       ...previous,
       account: account.data ?? previous.account,
-      accountRateLimits: accountRateLimits.data ?? previous.accountRateLimits,
-      accountUsage: accountUsage.data ?? previous.accountUsage,
-      errors: [account, accountUsage, accountRateLimits].reduce(
-        mergeOptionalRequestError,
-        previous.errors,
-      ),
+      errors: [account].reduce(mergeOptionalRequestError, previous.errors),
       lastActionError: null,
     }));
   }, []);
@@ -2086,13 +2080,6 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
                 ? { ...previous.accountRateLimits, rateLimits: notification.rateLimits }
                 : previous.accountRateLimits,
             }));
-            void client.accountRateLimitsRead().then((accountRateLimits) => {
-              setState((previous) => ({
-                ...previous,
-                accountRateLimits,
-                lastActionError: null,
-              }));
-            }).catch(() => undefined);
             return;
           }
           if (payload.method === "externalAgentConfig/import/progress" && payload.params) {
@@ -2236,8 +2223,6 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
           configRequirements,
           hooks,
           account,
-          accountUsage,
-          accountRateLimits,
           authStatus,
           gitDiffToRemote,
           externalAgentConfigImportHistories,
@@ -2273,8 +2258,6 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
             optionalRequest("configRequirements/read", client.configRequirementsRead()),
             optionalRequest("hooks/list", client.hooksList({ cwds: workspaceRoots })),
             optionalRequest("account/read", client.accountRead({ refreshToken: false })),
-            optionalRequest("account/usage/read", client.accountUsageRead()),
-            optionalRequest("account/rateLimits/read", client.accountRateLimitsRead()),
             optionalRequest("getAuthStatus", client.getAuthStatus({ includeToken: false, refreshToken: false })),
             workspaceRoot
               ? optionalRequest("gitDiffToRemote", client.gitDiffToRemote({ cwd: workspaceRoot }))
@@ -2305,8 +2288,6 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
           configRequirements,
           hooks,
           account,
-          accountUsage,
-          accountRateLimits,
           authStatus,
           gitDiffToRemote,
           externalAgentConfigImportHistories,
@@ -2336,8 +2317,6 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
           setState((previous) => ({
             ...previous,
             account: account.data,
-            accountRateLimits: accountRateLimits.data,
-            accountUsage: accountUsage.data,
             authStatus: authStatus.data,
             apps: apps.data,
             config,

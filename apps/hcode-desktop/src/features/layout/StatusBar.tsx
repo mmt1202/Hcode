@@ -6,7 +6,6 @@ import {
   selectContextLeftPercent,
 } from "../threads/threadSelectors";
 import { selectThreadActivityStats } from "../threads/threadActivityStats";
-import { formatCount } from "../workspacePages/shared";
 
 export function StatusBar({ runtime }: { runtime: AppServerRuntimeController }) {
   const thread = runtime.selectedThread;
@@ -27,7 +26,6 @@ export function StatusBar({ runtime }: { runtime: AppServerRuntimeController }) 
   const totalTools = runtime.hcodeSettings?.toolchainReports.length ?? 0;
   const botStats = selectBotPlatformStats(runtime.botStatus?.connections);
   const goal = runtime.selectedThreadGoal;
-  const lifetimeTokens = runtime.accountUsage?.summary.lifetimeTokens;
   const sandbox = runtime.windowsSandboxReadiness?.status;
   const providerLabel = runtime.config?.config.model
     ?? runtime.config?.config.model_provider
@@ -63,7 +61,6 @@ export function StatusBar({ runtime }: { runtime: AppServerRuntimeController }) 
       <span>Goal {goal?.status ?? "--"}</span>
       <span>Goal tokens {goal ? `${goal.tokensUsed}/${goal.tokenBudget ?? "--"}` : "--"}</span>
       <span>Sandbox {sandbox ?? "--"}</span>
-      <span>Lifetime {lifetimeTokens ? formatCount(lifetimeTokens) : "--"}</span>
       <span>Context {thread ? `${selectContextLeftPercent(thread)}%` : "--"}</span>
       <span>Cache {thread ? `${selectCacheHitPercent(thread)}%` : "--"}</span>
       <span>Cost {costLabel}</span>

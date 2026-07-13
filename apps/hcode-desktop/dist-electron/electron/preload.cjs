@@ -20,6 +20,9 @@ const bridge = {
         return () => electron_1.ipcRenderer.off("hcode:menuCommand", handler);
     },
     selectWorkspaceDirectory: () => electron_1.ipcRenderer.invoke("hcode:selectWorkspaceDirectory"),
+    selectComposerFiles: () => electron_1.ipcRenderer.invoke("hcode:selectComposerFiles"),
+    editCommand: (command) => electron_1.ipcRenderer.invoke("hcode:editCommand", command),
+    quit: () => electron_1.ipcRenderer.invoke("hcode:quit"),
     windowControl: (action) => electron_1.ipcRenderer.invoke("hcode:windowControl", action),
     getRuntimeInfo: () => electron_1.ipcRenderer.invoke("hcode:getRuntimeInfo"),
 };

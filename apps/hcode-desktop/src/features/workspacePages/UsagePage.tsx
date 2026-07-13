@@ -15,9 +15,6 @@ function selectWorkspacePath(runtime: AppServerRuntimeController) {
 export function UsagePage({ runtime }: { runtime: AppServerRuntimeController }) {
   const thread = runtime.selectedThread;
   const usage = thread?.usage ?? null;
-  const accountUsage = runtime.accountUsage;
-  const accountSummary = accountUsage?.summary;
-  const rateLimit = runtime.accountRateLimits?.rateLimits;
   const providerCount = runtime.hcodeSettings?.providerCount ?? runtime.providerConfig?.providerCount ?? 0;
   const skillsCount = runtime.skills?.data.reduce((total, entry) => total + entry.skills.length, 0) ?? 0;
   const pluginsCount = runtime.plugins?.marketplaces.reduce((total, marketplace) => total + marketplace.plugins.length, 0) ?? 0;
@@ -29,7 +26,6 @@ export function UsagePage({ runtime }: { runtime: AppServerRuntimeController }) 
     setRefreshState("正在刷新统计...");
     try {
       await Promise.all([
-        runtime.refreshAccountState(),
         runtime.refreshCapabilityState(),
         workspacePath
           ? runtime.readGitDiffToRemote({ cwd: workspacePath })
@@ -71,8 +67,8 @@ export function UsagePage({ runtime }: { runtime: AppServerRuntimeController }) 
           <strong>{thread ? `${selectCacheHitPercent(thread)}%` : "--"}</strong>
         </div>
         <div>
-          <span>Lifetime</span>
-          <strong>{accountSummary?.lifetimeTokens ? formatCount(accountSummary.lifetimeTokens) : "--"}</strong>
+          <span>Provider bill</span>
+          <strong>{usage && usage.totalCostUsd > 0 ? `$${usage.totalCostUsd.toFixed(3)}` : "--"}</strong>
         </div>
       </section>
 
@@ -102,54 +98,6 @@ export function UsagePage({ runtime }: { runtime: AppServerRuntimeController }) 
             badges: ["runtime"],
           },
         ] : []}
-      />
-
-      <SettingsDataList
-        title="Account usage"
-        emptyLabel="account/usage/read 未返回 token usage。"
-        items={accountSummary ? [
-          {
-            id: "summary",
-            label: "Token usage summary",
-            meta: `${accountSummary.lifetimeTokens ? formatCount(accountSummary.lifetimeTokens) : "--"} lifetime · ${accountSummary.peakDailyTokens ? formatCount(accountSummary.peakDailyTokens) : "--"} peak daily`,
-            status: `${accountSummary.currentStreakDays ? formatCount(accountSummary.currentStreakDays) : "--"} day streak`,
-            details: [
-              `longestRunningTurnSec: ${accountSummary.longestRunningTurnSec ? formatCount(accountSummary.longestRunningTurnSec) : "--"}`,
-              `longestStreakDays: ${accountSummary.longestStreakDays ? formatCount(accountSummary.longestStreakDays) : "--"}`,
-            ],
-            badges: ["account/usage/read"],
-          },
-        ] : []}
-      />
-
-      <SettingsDataList
-        title="Rate limit state"
-        emptyLabel="account/rateLimits/read 未返回限制状态。"
-        items={rateLimit ? [
-          {
-            id: rateLimit.limitId ?? "rate-limit",
-            label: rateLimit.limitName ?? rateLimit.limitId ?? "Rate limit",
-            meta: `primary ${rateLimit.primary?.usedPercent ?? 0}% · secondary ${rateLimit.secondary?.usedPercent ?? 0}%`,
-            status: rateLimit.rateLimitReachedType ?? "available",
-            details: [
-              `plan: ${rateLimit.planType ?? "--"}`,
-              `credits: ${rateLimit.credits?.unlimited ? "unlimited" : rateLimit.credits?.balance ?? "--"}`,
-            ],
-            badges: [rateLimit.planType ?? "未返回套餐"],
-          },
-        ] : []}
-      />
-
-      <SettingsDataList
-        title="Daily token buckets"
-        emptyLabel="account/usage/read 未返回 daily buckets。"
-        items={(accountUsage?.dailyUsageBuckets ?? []).slice(-10).reverse().map((bucket) => ({
-          id: bucket.startDate,
-          label: bucket.startDate,
-          meta: `${formatCount(bucket.tokens)} tokens`,
-          status: "daily",
-          badges: ["usage"],
-        }))}
       />
 
       <SettingsDataList

@@ -323,12 +323,12 @@ export function LicenseTelemetrySettingsPanel({
               <strong>{Object.keys(runtime.errors).length}</strong>
             </div>
             <div>
-              <span>Lifetime tokens</span>
-              <strong>{formatNumber(runtime.accountUsage?.summary.lifetimeTokens)}</strong>
+              <span>Provider cost</span>
+              <strong>{runtime.selectedThread?.usage.totalCostUsd ? `$${runtime.selectedThread.usage.totalCostUsd.toFixed(3)}` : "--"}</strong>
             </div>
             <div>
-              <span>Rate limit</span>
-              <strong>{runtime.accountRateLimits?.rateLimits.rateLimitReachedType ?? "未返回"}</strong>
+              <span>Cache hit</span>
+              <strong>{runtime.selectedThread ? `${Math.round((runtime.selectedThread.usage.cacheReadTokens / Math.max(1, runtime.selectedThread.usage.promptTokens)) * 100)}%` : "--"}</strong>
             </div>
           </div>
         </section>
@@ -345,12 +345,12 @@ export function LicenseTelemetrySettingsPanel({
             },
             {
               id: "usage-summary",
-              label: "Usage summary",
-              meta: runtime.accountUsage?.summary
-                ? `${formatNumber(runtime.accountUsage.summary.lifetimeTokens)} lifetime tokens`
-                : "account/usage/read 未返回",
-              status: runtime.accountRateLimits?.rateLimits.rateLimitReachedType ?? "unknown",
-              badges: ["account/usage/read"],
+              label: "Thread usage summary",
+              meta: runtime.selectedThread
+                ? `${formatNumber(runtime.selectedThread.usage.promptTokens)} prompt tokens`
+                : "未选择线程",
+              status: runtime.selectedThread?.status ?? "empty",
+              badges: ["thread/tokenUsage"],
             },
           ]}
         />

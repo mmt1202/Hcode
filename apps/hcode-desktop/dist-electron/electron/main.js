@@ -20,6 +20,7 @@ const shouldManageAppServer = process.env.HCODE_DESKTOP_MANAGE_APP_SERVER === un
     ? configuredAppServerWsUrl === null
     : process.env.HCODE_DESKTOP_MANAGE_APP_SERVER !== "0";
 let appServerProcess = null;
+let appServerOwnership = "unresolved";
 let mainWindow = null;
 let tray = null;
 let isQuitting = false;
@@ -93,8 +94,17 @@ function appServerCommand() {
     }
     return { command: "hcode", source: "path" };
 }
-function startAppServer() {
-    if (!shouldManageAppServer || appServerProcess) {
+async function startAppServer() {
+    if (await probeTcpConnection(appServerWsUrl)) {
+        appServerOwnership = "external";
+        console.log(`[hcode-desktop] using existing app-server at ${appServerWsUrl}`);
+        return;
+    }
+    if (!shouldManageAppServer) {
+        appServerOwnership = "unavailable";
+        return;
+    }
+    if (appServerProcess) {
         return;
     }
     const runtimeCommand = appServerCommand();
@@ -104,12 +114,17 @@ function startAppServer() {
         stdio: "ignore",
         windowsHide: true,
     });
+    appServerOwnership = "owned";
     appServerProcess.on("error", (error) => {
+        appServerOwnership = "unavailable";
         console.error(`[hcode-desktop] failed to start app-server: ${error.message}`);
     });
     appServerProcess.on("exit", (code, signal) => {
         console.log(`[hcode-desktop] app-server exited code=${code ?? "null"} signal=${signal ?? "null"}`);
         appServerProcess = null;
+        if (!isQuitting) {
+            appServerOwnership = "unavailable";
+        }
     });
 }
 function stopAppServer() {
@@ -153,6 +168,24 @@ function waitForTcpConnection(url, attempts = 120, delayMs = 250) {
             socket.setTimeout(delayMs, () => retry(new Error(`Timed out connecting to app-server at ${url}`)));
         }
         connect();
+    });
+}
+function probeTcpConnection(url, timeoutMs = 350) {
+    const endpoint = new URL(url);
+    return new Promise((resolve) => {
+        const socket = createConnection({ host: endpoint.hostname, port: Number(endpoint.port) });
+        let settled = false;
+        const finish = (available) => {
+            if (settled)
+                return;
+            settled = true;
+            socket.destroy();
+            resolve(available);
+        };
+        socket.setTimeout(timeoutMs);
+        socket.once("connect", () => finish(true));
+        socket.once("error", () => finish(false));
+        socket.once("timeout", () => finish(false));
     });
 }
 async function loadRenderer(window) {
@@ -545,6 +578,7 @@ ipcMain.handle("hcode:getRuntimeInfo", () => {
         appName: app.getName(),
         appVersion: app.getVersion(),
         appServerManaged: shouldManageAppServer,
+        appServerOwnership,
         appServerWsUrl,
         appServerProcessId: appServerProcess?.pid ?? null,
         documentsPath: app.getPath("documents"),
@@ -598,7 +632,7 @@ app.whenReady().then(async () => {
     installAppServerWebSocketHeaderPolicy();
     recordDeepLinks(collectDeepLinks(process.argv));
     recordWorkspaceFiles(collectWorkspaceFiles(process.argv));
-    startAppServer();
+    await startAppServer();
     if (shouldManageAppServer) {
         await waitForTcpConnection(appServerWsUrl).catch((error) => {
             console.error(`[hcode-desktop] app-server readiness check failed: ${error instanceof Error ? error.message : String(error)}`);

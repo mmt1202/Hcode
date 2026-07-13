@@ -1,0 +1,138 @@
+.composer {
+  background: color-mix(in srgb, var(--surface-raised) 96%, transparent);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-float);
+  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+
+.composer:focus-within { border-color: var(--border-strong); }
+.composer textarea { max-height: min(240px, 35vh); color: var(--text-primary); }
+.composer-panel,
+.composer-trigger-popover { background: var(--surface-raised); border-color: var(--border-subtle); box-shadow: var(--shadow-float); }
+.attachment-chip { background: var(--surface-hover); border-color: var(--border-subtle); }
+.attachment-chip img { width: 40px; height: 40px; border-radius: var(--radius-sm); object-fit: cover; }
+
+.composer-panel-harmony {
+  width: min(560px, calc(100% - 20px));
+}
+
+.composer-harmony-panel {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.composer-harmony-panel > header strong,
+.composer-harmony-panel > header small {
+  display: block;
+}
+
+.composer-harmony-panel > header small {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.harmony-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.harmony-quick-actions > button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  min-height: 66px;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-base);
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.harmony-quick-actions > button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.harmony-quick-actions span,
+.harmony-quick-actions strong,
+.harmony-quick-actions small {
+  display: block;
+  min-width: 0;
+}
+
+.harmony-quick-actions small {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.harmony-deploy-form {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 10px;
+}
+
+.harmony-deploy-form summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.harmony-deploy-form[open] {
+  display: grid;
+  gap: 8px;
+}
+
+.harmony-deploy-form label {
+  display: grid;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.harmony-deploy-form input {
+  min-width: 0;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-base);
+  color: var(--text-primary);
+}
+
+.harmony-deploy-form > button {
+  justify-self: end;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.composer-panel-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .harmony-quick-actions { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer,
+  .composer-panel,
+  .composer-trigger-popover,
+  .timeline-message,
+  .timeline-tool,
+  .timeline-diff,
+  .timeline-plan,
+  .timeline-event,
+  .timeline-approval,
+  .timeline-collapsible { animation: none; transition: none; }
+}

@@ -3,6 +3,9 @@ import type { TranscriptItem as TranscriptItemType } from "../threads/threadType
 import { TranscriptItem } from "./TranscriptItem";
 import { ArrowDown, Bug, Code2, SearchCode, Wrench } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { hcodeNewTaskSuggestions } from "../hcode/hcodeActions";
+import type { HcodeLifecycleRequest, HcodeLifecycleRun } from "../hcode/lifecycleTypes";
+import { HcodeLifecycleItem } from "../timeline/HcodeLifecycleItem";
 
 function approvalToTranscriptItem(
   approval: AppServerRuntimeController["pendingApprovals"][number],
@@ -23,7 +26,11 @@ function approvalToTranscriptItem(
   };
 }
 
-export function Transcript({ runtime }: { runtime: AppServerRuntimeController }) {
+export function Transcript({ lifecycleRuns, onRunLifecycle, runtime }: {
+  lifecycleRuns: HcodeLifecycleRun[];
+  onRunLifecycle: (request: HcodeLifecycleRequest) => Promise<string>;
+  runtime: AppServerRuntimeController;
+}) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [followingTail, setFollowingTail] = useState(true);
   const itemCount = runtime.selectedThread?.items.length ?? 0;
@@ -50,7 +57,14 @@ export function Transcript({ runtime }: { runtime: AppServerRuntimeController })
   }
 
   if (!runtime.selectedThread || runtime.selectedThread.items.length === 0) {
-    return <NewSessionWelcome onChoose={(prompt) => void runtime.sendMessage(prompt)} />;
+    return <NewSessionWelcome
+      onChoose={(id, prompt) => {
+        if (id === "build") void onRunLifecycle({ mode: "build" });
+        else if (id === "diagnose") void onRunLifecycle({ mode: "diagnose" });
+        else if (id === "understand") void onRunLifecycle({ mode: "analyze" });
+        else void runtime.sendMessage(prompt);
+      }}
+    />;
   }
 
   const approvals = runtime.pendingApprovals.filter(
@@ -80,6 +94,9 @@ export function Transcript({ runtime }: { runtime: AppServerRuntimeController })
           onApprovalDecision={(id, decision) => runtime.answerApproval(id, decision)}
         />
       ))}
+      {lifecycleRuns.filter((run) => run.threadId === runtime.selectedThread?.threadId).map((run) => (
+        <HcodeLifecycleItem key={run.id} run={run} />
+      ))}
       {!followingTail ? (
         <button
           aria-label="回到最新"
@@ -97,19 +114,19 @@ export function Transcript({ runtime }: { runtime: AppServerRuntimeController })
   );
 }
 
-function NewSessionWelcome({ onChoose }: { onChoose: (prompt: string) => void }) {
-  const suggestions = [
-    { icon: SearchCode, label: "探索并理解代码" },
-    { icon: Wrench, label: "构建新功能、应用或工具" },
-    { icon: Code2, label: "审查代码并提出修改建议" },
-    { icon: Bug, label: "修复问题和失败" },
-  ];
+type HcodeSuggestionId = (typeof hcodeNewTaskSuggestions)[number]["id"];
+
+function NewSessionWelcome({ onChoose }: { onChoose: (id: HcodeSuggestionId, prompt: string) => void }) {
+  const icons = { build: Wrench, diagnose: Bug, review: Code2, understand: SearchCode } as const;
   return (
     <div className="new-session-welcome">
       <div className="welcome-agent-mark">›_</div>
       <h1>我们该构建什么？</h1>
       <div className="welcome-suggestions">
-        {suggestions.map(({ icon: Icon, label }) => <button key={label} onClick={() => onChoose(label)} type="button"><Icon size={20} /><span>{label}</span></button>)}
+        {hcodeNewTaskSuggestions.map(({ id, label, prompt }) => {
+          const Icon = icons[id];
+          return <button key={id} onClick={() => onChoose(id, prompt)} type="button"><Icon size={20} /><span>{label}</span></button>;
+        })}
       </div>
     </div>
   );

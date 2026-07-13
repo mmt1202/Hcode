@@ -145,6 +145,7 @@ export interface AppServerConnectionState {
     appName: string;
     appVersion: string;
     appServerManaged: boolean;
+    appServerOwnership: "unresolved" | "owned" | "external" | "unavailable";
     appServerProcessId: number | null;
     appServerWsUrl: string;
     documentsPath: string;

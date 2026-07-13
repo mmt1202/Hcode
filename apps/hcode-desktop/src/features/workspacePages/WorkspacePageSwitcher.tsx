@@ -15,11 +15,16 @@ import { SearchPage } from "./SearchPage";
 import { ScheduledPage } from "./ScheduledPage";
 import { UsagePage } from "./UsagePage";
 import { WebviewVideoPage } from "./WebviewVideoPage";
+import type { HcodeLifecycleRequest, HcodeLifecycleRun } from "../hcode/lifecycleTypes";
 
 export function WorkspacePageSwitcher({
+  lifecycleRuns,
+  onRunLifecycle,
   runtime,
   view,
 }: {
+  lifecycleRuns: HcodeLifecycleRun[];
+  onRunLifecycle: (request: HcodeLifecycleRequest) => Promise<string>;
   runtime: AppServerRuntimeController;
   view: WorkspaceView;
 }) {
@@ -64,7 +69,7 @@ export function WorkspacePageSwitcher({
   }
 
   if (view === "migration") {
-    return <MigrationPage runtime={runtime} />;
+    return <MigrationPage onRunLifecycle={onRunLifecycle} runtime={runtime} />;
   }
 
   if (view === "appgallery") {
@@ -79,5 +84,5 @@ export function WorkspacePageSwitcher({
     return <BotsControlPage runtime={runtime} />;
   }
 
-  return <Transcript runtime={runtime} />;
+  return <Transcript lifecycleRuns={lifecycleRuns} onRunLifecycle={onRunLifecycle} runtime={runtime} />;
 }

@@ -19,6 +19,7 @@ interface HCodeDesktopBridge {
     appName: string;
     appVersion: string;
     appServerManaged: boolean;
+    appServerOwnership: "unresolved" | "owned" | "external" | "unavailable";
     appServerWsUrl: string;
     appServerProcessId: number | null;
     documentsPath: string;

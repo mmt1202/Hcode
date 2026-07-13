@@ -534,28 +534,41 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     }
     const requestId = approval.id;
 
-    if (approval.method === "item/commandExecution/requestApproval") {
-      client.respond(requestId, { decision });
-    } else if (approval.method === "item/fileChange/requestApproval") {
-      client.respond(requestId, { decision });
-    } else if (approval.method === "item/permissions/requestApproval") {
-      const payload = approval.payload as PermissionsRequestApprovalParams;
-      client.respond(requestId, {
-        permissions: decision === "accept"
-          ? {
-              fileSystem: payload.permissions.fileSystem ?? undefined,
-              network: payload.permissions.network ?? undefined,
-            }
-          : {},
-        scope: "turn",
-      });
-    }
-
     setState((previous) => ({
       ...previous,
       lastActionError: null,
-      pendingApprovals: previous.pendingApprovals.filter((item) => String(item.id) !== String(id)),
+      pendingApprovals: previous.pendingApprovals.map((item) =>
+        String(item.id) === String(id) ? { ...item, error: null, status: "submitting" } : item,
+      ),
     }));
+
+    try {
+      if (approval.method === "item/commandExecution/requestApproval") {
+        client.respond(requestId, { decision });
+      } else if (approval.method === "item/fileChange/requestApproval") {
+        client.respond(requestId, { decision });
+      } else if (approval.method === "item/permissions/requestApproval") {
+        const payload = approval.payload as PermissionsRequestApprovalParams;
+        client.respond(requestId, {
+          permissions: decision === "accept"
+            ? {
+                fileSystem: payload.permissions.fileSystem ?? undefined,
+                network: payload.permissions.network ?? undefined,
+              }
+            : {},
+          scope: "turn",
+        });
+      }
+    } catch (error) {
+      setState((previous) => ({
+        ...previous,
+        pendingApprovals: previous.pendingApprovals.map((item) =>
+          String(item.id) === String(id)
+            ? { ...item, error: error instanceof Error ? error.message : "提交审批失败", status: "failed" }
+            : item,
+        ),
+      }));
+    }
   };
 
   return {

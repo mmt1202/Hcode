@@ -1,0 +1,123 @@
+.timeline-message,
+.timeline-tool,
+.timeline-diff,
+.timeline-plan,
+.timeline-event,
+.timeline-approval,
+.timeline-collapsible {
+  animation: timeline-enter var(--motion-normal) ease-out both;
+  border-color: var(--border-subtle);
+  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+
+.timeline-tool.status-running {
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 76%, transparent);
+}
+
+.approval-error { color: var(--danger); }
+.inspector-diff { max-height: 55vh; overflow: auto; font-size: 11px; }
+
+.hcode-lifecycle {
+  width: min(100%, 760px);
+  margin: 8px 0 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-base);
+  overflow: hidden;
+}
+
+.hcode-lifecycle-header {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.hcode-lifecycle-header div,
+.hcode-lifecycle-header strong,
+.hcode-lifecycle-header small {
+  display: block;
+  min-width: 0;
+}
+
+.hcode-lifecycle-header small {
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hcode-lifecycle-header > span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.hcode-lifecycle-stages {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 7px 15px 12px;
+  list-style: none;
+}
+
+.hcode-lifecycle-stages > li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 0;
+  color: var(--text-secondary);
+}
+
+.hcode-lifecycle-stages > li.status-succeeded { color: var(--text-primary); }
+.hcode-lifecycle-stages > li.status-failed { color: var(--danger); }
+.hcode-lifecycle-stages > li.status-skipped { opacity: .68; }
+
+.hcode-stage-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.hcode-stage-title span {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.hcode-lifecycle-stages code {
+  display: block;
+  margin-top: 5px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hcode-lifecycle-stages p {
+  margin: 5px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.hcode-lifecycle-stages details { margin-top: 6px; }
+.hcode-lifecycle-stages summary { display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 11px; }
+.hcode-lifecycle-stages pre { max-height: 260px; margin: 7px 0 0; overflow: auto; font-size: 11px; white-space: pre-wrap; }
+.hcode-lifecycle-error { margin: 0; padding: 0 15px 13px 43px; color: var(--danger); font-size: 12px; }
+.spin { animation: hcode-spin 900ms linear infinite; }
+
+@keyframes hcode-spin { to { transform: rotate(360deg); } }
+
+@keyframes timeline-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

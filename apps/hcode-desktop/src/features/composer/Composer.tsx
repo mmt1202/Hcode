@@ -1,11 +1,12 @@
-import { Bot, Brain, ChevronDown, FileCode2, Mic, Paperclip, Plus, Send, ShieldCheck, Sparkles } from "lucide-react";
+import { Bot, Brain, Bug, ChevronDown, FileCode2, Hammer, Mic, Paperclip, Plus, Send, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { ComposerAttachment } from "./ComposerAttachment";
 import { attachmentFromPath, type ComposerDraft, type ComposerMention } from "./composerTypes";
 import { findComposerTrigger, replaceComposerTrigger } from "./triggers";
+import type { HcodeLifecycleRequest } from "../hcode/lifecycleTypes";
 
-type ComposerPanel = "access" | "add" | "model" | "skills" | null;
+type ComposerPanel = "access" | "add" | "harmony" | "model" | "skills" | null;
 
 const accessModes = [
   { id: "untrusted", label: "请求批准", detail: "编辑外部文件和使用互联网时始终询问" },
@@ -30,9 +31,10 @@ function createSuggestions(runtime: AppServerRuntimeController) {
   } as const;
 }
 
-export function Composer({ disabled, modelLabel, onSend, runtime }: {
+export function Composer({ disabled, modelLabel, onRunLifecycle, onSend, runtime }: {
   disabled?: boolean;
   modelLabel: string;
+  onRunLifecycle: (request: HcodeLifecycleRequest) => Promise<string>;
   onSend: (text: string) => Promise<void>;
   runtime: AppServerRuntimeController;
 }) {
@@ -157,6 +159,7 @@ export function Composer({ disabled, modelLabel, onSend, runtime }: {
         <div className={`composer-panel composer-panel-${panel}`}>
           {panel === "add" ? <AddPanel onFiles={() => void selectFiles()} onToken={appendToken} /> : null}
           {panel === "skills" ? <SkillsPanel runtime={runtime} onSelect={appendToken} /> : null}
+          {panel === "harmony" ? <HarmonyPanel onRun={async (request) => { await onRunLifecycle(request); setPanel(null); }} /> : null}
           {panel === "access" ? <AccessPanel current={approvalMode} onSelect={(mode) => void writeSetting("approval_policy", mode)} /> : null}
           {panel === "model" ? <ModelPanel effort={configuredEffort} modelLabel={modelLabel} models={models} onEffort={(effort) => void writeSetting("model_reasoning_effort", effort)} onModel={(model) => void writeSetting("model", model)} /> : null}
         </div>
@@ -166,6 +169,7 @@ export function Composer({ disabled, modelLabel, onSend, runtime }: {
           <button className="composer-round-button" type="button" aria-label="添加文件或能力" aria-expanded={panel === "add"} onClick={() => setPanel(panel === "add" ? null : "add")}><Plus size={20} /></button>
           <button className="composer-access-button" type="button" aria-expanded={panel === "access"} onClick={() => setPanel(panel === "access" ? null : "access")}><ShieldCheck size={16} />{accessModes.find((item) => item.id === approvalMode)?.label ?? "请求批准"}</button>
           <button className="composer-skill-button" type="button" aria-expanded={panel === "skills"} onClick={() => setPanel(panel === "skills" ? null : "skills")}><Sparkles size={16} />Skills</button>
+          <button className="composer-skill-button" type="button" aria-expanded={panel === "harmony"} onClick={() => setPanel(panel === "harmony" ? null : "harmony")}><Smartphone size={16} />Harmony</button>
         </div>
         <div className="composer-action-group composer-action-right">
           <button className="composer-model-button" type="button" aria-expanded={panel === "model"} onClick={() => setPanel(panel === "model" ? null : "model")}><span>{modelLabel}</span><span className="composer-effort">{effortLabels[configuredEffort] ?? configuredEffort}</span><ChevronDown size={15} /></button>
@@ -184,6 +188,46 @@ function AddPanel({ onFiles, onToken }: { onFiles: () => void; onToken: (token: 
 function SkillsPanel({ onSelect, runtime }: { onSelect: (token: string) => void; runtime: AppServerRuntimeController }) {
   const skills = (runtime.skills?.data ?? []).flatMap((entry) => entry.skills);
   return <div className="composer-menu-list composer-skills-list">{skills.length ? skills.map((skill) => <button key={`${skill.path}-${skill.name}`} type="button" onClick={() => onSelect(`$${skill.name}`)}><Sparkles size={17} /><span><strong>{skill.interface?.displayName ?? skill.name}</strong><small>{skill.description || skill.path}</small></span></button>) : <p>当前 app-server 未返回 Skills</p>}</div>;
+}
+
+function HarmonyPanel({ onRun }: { onRun: (request: HcodeLifecycleRequest) => Promise<void> }) {
+  const [abilityName, setAbilityName] = useState("EntryAbility");
+  const [bundleName, setBundleName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [packagePath, setPackagePath] = useState("");
+  const [running, setRunning] = useState(false);
+
+  async function run(request: HcodeLifecycleRequest) {
+    setError(null);
+    setRunning(true);
+    try {
+      await onRun(request);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "无法启动 HarmonyOS 生命周期操作");
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  return (
+    <div className="composer-harmony-panel">
+      <header><div><strong>HarmonyOS 生命周期</strong><small>所有命令通过 HCode argv builder 与 Codex command/exec 执行</small></div></header>
+      <div className="harmony-quick-actions">
+        <button disabled={running} type="button" onClick={() => void run({ mode: "analyze" })}><Sparkles size={17} /><span><strong>分析工程</strong><small>结构、模块、页面和风险</small></span></button>
+        <button disabled={running} type="button" onClick={() => void run({ mode: "build" })}><Hammer size={17} /><span><strong>安装依赖并构建</strong><small>ohpm install → hvigor assembleHap</small></span></button>
+        <button disabled={running} type="button" onClick={() => void run({ mode: "diagnose" })}><Bug size={17} /><span><strong>构建并诊断</strong><small>解析 ArkTS、ArkUI 与 Hvigor 错误</small></span></button>
+        <button disabled={running} type="button" onClick={() => void run({ mode: "device" })}><Smartphone size={17} /><span><strong>设备与日志</strong><small>hdc targets → hilog</small></span></button>
+      </div>
+      <details className="harmony-deploy-form">
+        <summary>安装并启动真实设备应用</summary>
+        <label>HAP 路径<input value={packagePath} onChange={(event) => setPackagePath(event.target.value)} placeholder="entry/build/default/outputs/default/entry-default-signed.hap" /></label>
+        <label>Bundle name<input value={bundleName} onChange={(event) => setBundleName(event.target.value)} placeholder="com.example.myapplication" /></label>
+        <label>Ability name<input value={abilityName} onChange={(event) => setAbilityName(event.target.value)} /></label>
+        <button disabled={running || !packagePath.trim() || !bundleName.trim() || !abilityName.trim()} type="button" onClick={() => void run({ abilityName: abilityName.trim(), bundleName: bundleName.trim(), mode: "deploy", packagePath: packagePath.trim() })}>安装、启动并读取 hilog</button>
+      </details>
+      {error ? <p className="composer-panel-error">{error}</p> : null}
+    </div>
+  );
 }
 
 function AccessPanel({ current, onSelect }: { current: string; onSelect: (mode: string) => void }) {

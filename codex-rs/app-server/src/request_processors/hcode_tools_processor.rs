@@ -1,3 +1,4 @@
+use crate::error_code::invalid_request;
 use codex_app_server_protocol::ClientResponsePayload;
 use codex_app_server_protocol::HcodeDetectedTool;
 use codex_app_server_protocol::HcodeToolAction as ApiToolAction;
@@ -37,13 +38,21 @@ impl HcodeToolsRequestProcessor {
     ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
         let action = hcode_action_from_api(params.action);
         let tool_kind = action_tool_kind(&action);
-        let command = tool_command_name(tool_kind);
-        let dummy_detected = DetectedTool {
-            command: command.to_owned(),
-            resolved_path: PathBuf::from(command),
-        };
+        let available_paths = scan_detection_paths(&params.workspace_root);
+        let detected =
+            HarmonyToolRegistry::detect_from_paths(&params.workspace_root, &available_paths)
+                .reports
+                .into_iter()
+                .find(|report| report.tool == tool_kind)
+                .and_then(|report| report.detected)
+                .ok_or_else(|| {
+                    invalid_request(format!(
+                        "HCode 未检测到 {}，请先在 DevEco Studio 或 PATH 中配置该工具",
+                        tool_command_name(tool_kind)
+                    ))
+                })?;
 
-        let request = action.to_command_request(&dummy_detected, &params.workspace_root);
+        let request = action.to_command_request(&detected, &params.workspace_root);
 
         Ok(Some(
             HcodeToolsBuildCommandResponse {
@@ -61,10 +70,11 @@ impl HcodeToolsRequestProcessor {
 /// Shared toolchain detection used by both `hcodeTools/detect` and
 /// `hcodeSettings/read`.
 pub(crate) fn detect_toolchain(params: HcodeToolsDetectParams) -> HcodeToolsDetectResponse {
-    let available_paths = if let Some(candidate_paths) = params.candidate_paths {
+    let available_paths = if let Some(mut candidate_paths) = params.candidate_paths {
+        candidate_paths.extend(workspace_tool_candidates(&params.workspace_root));
         candidate_paths
     } else {
-        scan_path_env()
+        scan_detection_paths(&params.workspace_root)
     };
 
     let summary = HarmonyToolRegistry::detect_from_paths(&params.workspace_root, &available_paths);
@@ -193,4 +203,25 @@ fn scan_path_env() -> Vec<PathBuf> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+fn scan_detection_paths(workspace_root: &std::path::Path) -> Vec<PathBuf> {
+    let mut paths = scan_path_env();
+    paths.extend(workspace_tool_candidates(workspace_root));
+    paths
+}
+
+fn workspace_tool_candidates(workspace_root: &std::path::Path) -> Vec<PathBuf> {
+    [
+        "hvigorw",
+        "hvigorw.bat",
+        "hvigor/hvigorw",
+        "hvigor/hvigorw.bat",
+        "node_modules/.bin/hvigor",
+        "node_modules/.bin/hvigor.cmd",
+    ]
+    .into_iter()
+    .map(|relative| workspace_root.join(relative))
+    .filter(|path| path.is_file())
+    .collect()
 }

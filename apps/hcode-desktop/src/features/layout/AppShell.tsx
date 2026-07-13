@@ -8,6 +8,7 @@ import { TaskHeader } from "./TaskHeader";
 import { ThreadList } from "./ThreadList";
 import { isWorkspaceView, type WorkspaceView } from "./SideRail";
 import { WorkspacePageSwitcher } from "../workspacePages/WorkspacePageSwitcher";
+import { useHcodeLifecycle } from "../hcode/useHcodeLifecycle";
 
 export function AppShell({
   initialView,
@@ -40,6 +41,13 @@ export function AppShell({
     ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
     ?? null;
   const isConnected = runtime.connection.status === "connected";
+  const isTaskView = view === "transcript";
+  const { runLifecycle, runs: lifecycleRuns } = useHcodeLifecycle(runtime);
+
+  function startNewTask() {
+    setView("transcript");
+    void runtime.startThread();
+  }
 
   useEffect(() => {
     if (isWorkspaceView(initialView)) {
@@ -112,7 +120,7 @@ export function AppShell({
   return (
     <div className="hcode-shell">
       <DesktopTitleBar
-        onNewThread={() => void runtime.startThread()}
+        onNewThread={startNewTask}
         onOpenSettings={onOpenSettings}
         onOpenWorkspace={() => void openWorkspaceDirectory()}
         onSelectView={setView}
@@ -121,8 +129,8 @@ export function AppShell({
         platform={desktopRuntime?.platform}
       />
       <div className={`hcode-shell-body${isInspectorVisible ? "" : " inspector-hidden"}`}>
-        <div className={`hcode-workspace${thread?.items.length ? "" : " new-session"}`}>
-          {thread?.items.length ? <TaskHeader
+        <div className={`hcode-workspace${isTaskView && !thread?.items.length ? " new-session" : ""}`}>
+          {isTaskView && thread?.items.length ? <TaskHeader
             cwd={activeWorkspaceRoot}
             inspectorVisible={isInspectorVisible}
             onArchive={() => void runThreadAction("归档", runtime.archiveSelectedThread)}
@@ -134,21 +142,24 @@ export function AppShell({
             onToggleInspector={() => setIsInspectorVisible((value) => !value)}
             title={workspaceTitle}
           /> : null}
-          {threadActionStatus ? <div className="task-action-toast">{threadActionStatus}</div> : null}
+          {isTaskView && threadActionStatus ? <div className="task-action-toast">{threadActionStatus}</div> : null}
           <div className="workspace-body">
             {isThreadListVisible ? <ThreadList activeView={view} onOpenSettings={onOpenSettings} onOpenWorkspace={onOpenWorkspace} onSelectView={setView} recentWorkspaces={recentWorkspaces} runtime={runtime} /> : null}
             <main aria-label="任务工作区" className="workspace-main">
-              <WorkspacePageSwitcher runtime={runtime} view={view} />
+              <WorkspacePageSwitcher lifecycleRuns={lifecycleRuns} onRunLifecycle={runLifecycle} runtime={runtime} view={view} />
             </main>
           </div>
-          <Composer
-            disabled={!isConnected}
-            modelLabel={modelLabel}
-            onSend={runtime.sendMessage}
-            runtime={runtime}
-          />
+          {isTaskView ? (
+            <Composer
+              disabled={!isConnected}
+              modelLabel={modelLabel}
+              onRunLifecycle={runLifecycle}
+              onSend={runtime.sendMessage}
+              runtime={runtime}
+            />
+          ) : null}
         </div>
-        {isInspectorVisible ? <Inspector runtime={runtime} /> : null}
+        {isInspectorVisible ? <Inspector onClose={() => setIsInspectorVisible(false)} runtime={runtime} /> : null}
       </div>
       <StatusBar runtime={runtime} />
     </div>

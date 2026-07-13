@@ -368,8 +368,8 @@ fn detect_path(path: &Path, candidate_commands: &[String]) -> Option<DetectedToo
 
 fn candidate_commands(tool: HarmonyToolKind) -> &'static [&'static str] {
     match tool {
-        HarmonyToolKind::Hvigor => &["hvigorw.bat", "hvigor"],
-        HarmonyToolKind::Ohpm => &["ohpm.cmd", "ohpm"],
+        HarmonyToolKind::Hvigor => &["hvigorw.bat", "hvigor.cmd", "hvigor"],
+        HarmonyToolKind::Ohpm => &["ohpm.cmd", "ohpm.exe", "ohpm"],
         HarmonyToolKind::Hdc => &["hdc.exe", "hdc"],
         HarmonyToolKind::Hilog => &["hilog.exe", "hilog"],
     }

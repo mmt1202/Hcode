@@ -85,6 +85,11 @@ import {
   mapThreadToThreadState,
 } from "./runtimeMapping";
 import { createRuntimeClient } from "./runtimeClient";
+import { createCapabilityRuntime } from "./runtime/capabilityRuntime";
+import { createHcodeRuntime } from "./runtime/hcodeRuntime";
+import { createNotificationRuntime } from "./runtime/notificationRuntime";
+import type { RuntimeContext } from "./runtime/runtimeContext";
+import { createThreadRuntime } from "./runtime/threadRuntime";
 import { createWebSocketTransportWithRetry, defaultAppServerWebSocketUrl } from "./webSocketTransport";
 
 const defaultDocsIndex = "knowledge/openharmony-docs-index.json";
@@ -1903,7 +1908,21 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
           lastActionError: null,
         }));
 
+        const notificationRuntime = createNotificationRuntime({
+          client,
+          clientRef,
+          getState: () => stateRef.current ?? state,
+          reportError: (_scope, error) => setState((previous) => ({
+            ...previous,
+            lastActionError: error instanceof Error ? error.message : "处理 app-server 通知失败",
+          })),
+          stateRef,
+          updateState: setState,
+          workspaceRootRef,
+        });
         unsubscribe = client.subscribe((message) => {
+          notificationRuntime.handle(message);
+          return;
           if (!message || typeof message !== "object") {
             return;
           }
@@ -2397,75 +2416,27 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
     };
   }, [cwd, reloadKey]);
 
+  const runtimeContext: RuntimeContext = {
+    client: clientRef.current,
+    clientRef,
+    getState: () => stateRef.current ?? state,
+    reportError: (_scope, error) => setState((previous) => ({
+      ...previous,
+      lastActionError: error instanceof Error ? error.message : "HCode runtime 操作失败",
+    })),
+    stateRef,
+    updateState: setState,
+    workspaceRootRef,
+  };
+  const threadRuntime = createThreadRuntime(runtimeContext);
+  const capabilityRuntime = createCapabilityRuntime(runtimeContext);
+  const hcodeRuntime = createHcodeRuntime(runtimeContext);
+
   return {
     ...state,
-    addMarketplace,
-    analyzeProject,
-    answerApproval,
-    archiveSelectedThread,
-    buildHcodeToolCommand,
-    clearSelectedThreadGoal,
-    compactSelectedThread,
-    controlBot,
-    copyPath,
-    createDirectory,
-    detectExternalAgentConfig,
-    deleteSelectedThread,
-    deleteSecretValue,
-    detectHcodeTools,
-    executeCommand,
-    forkSelectedThread,
-    generateMigration,
-    importExternalAgentConfig,
-    installPlugin,
-    loginMcpServer,
-    listThreads,
-    loadMoreThreads,
-    planMigration,
-    readAuthStatus,
-    readConversationSummary,
-    readExternalAgentImportHistories,
-    readFsDirectory,
-    readFsFile,
-    readFsMetadata,
-    readGitDiffToRemote,
-    readMcpResource,
-    readPlugin,
-    removePath,
-    removeMarketplace,
-    readSecretValueStatus,
-    recommendProvider,
     refresh,
-    refreshAccountState,
-    refreshCapabilityState,
-    reloadMcpServers,
-    reviewCurrentThread,
-    runSelectedThreadShellCommand,
-    runMcpTool,
-    saveBotConfig,
-    validateProviderConfig,
-    saveProviderConfig,
-    saveSecretValue,
-    saveSecrets,
-    searchDocs,
-    searchFiles,
-    selectThread,
-    sendMessage,
-    setExperimentalFeatureEnablement,
-    setSkillEnabled,
-    setSkillsExtraRoots,
-    setSelectedThreadGoal,
-    setSelectedThreadName,
-    startThread,
-    startWindowsSandboxSetup,
-    summarizeDiagnostics,
-    interruptSelectedTurn,
-    unwatchPath,
-    resumeSelectedThread,
-    uninstallPlugin,
-    upgradeMarketplace,
-    watchPath,
-    writeConfigValue,
-    writeFsFile,
+    ...threadRuntime,
+    ...capabilityRuntime,
+    ...hcodeRuntime,
   };
 }

@@ -78,7 +78,7 @@ export function ThreadList({
     <aside className="thread-list" aria-label="项目与会话">
       <header className="project-sidebar-brand"><strong>HCode</strong><Search size={19} /></header>
       <nav className="project-sidebar-nav" aria-label="全局导航">
-        <button type="button" onClick={() => void runtime.startThread()}><MessageCirclePlus size={18} />新建任务</button>
+        <button type="button" onClick={() => { onSelectView("transcript"); void runtime.startThread(); }}><MessageCirclePlus size={18} />新建任务</button>
         <button type="button" aria-pressed={activeView === "scheduled"} onClick={() => onSelectView("scheduled")}><Clock3 size={18} />已安排</button>
         <button type="button" aria-pressed={activeView === "extensions"} onClick={() => onSelectView("extensions")}><Plug size={18} />插件</button>
         <button type="button" aria-pressed={activeView === "bots"} onClick={() => onSelectView("bots")}><Bot size={18} />Bot</button>

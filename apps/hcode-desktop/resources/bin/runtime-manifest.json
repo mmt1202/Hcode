@@ -6,5 +6,5 @@
   ],
   "cargoTarget": null,
   "platform": "win32",
-  "profile": "debug"
+  "profile": "release"
 }

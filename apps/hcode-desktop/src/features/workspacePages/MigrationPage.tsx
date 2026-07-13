@@ -1,19 +1,43 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { HcodeMigrationGenerateResponse } from "../../generated/app-server/v2/HcodeMigrationGenerateResponse";
 import type { HcodeMigrationPlanResponse } from "../../generated/app-server/v2/HcodeMigrationPlanResponse";
+import type { HcodeProjectAnalyzeResponse } from "../../generated/app-server/v2/HcodeProjectAnalyzeResponse";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { SettingsDataList } from "../settings/pages/SettingsDataList";
+import type { HcodeLifecycleRequest } from "../hcode/lifecycleTypes";
 
-export function MigrationPage({ runtime }: { runtime: AppServerRuntimeController }) {
+function defaultTargetProject(sourceRoot: string) {
+  const normalized = sourceRoot.replace(/[\\/]+$/, "");
+  return normalized ? `${normalized}-harmony` : "";
+}
+
+function encodeTextToBase64(text: string) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+export function MigrationPage({ onRunLifecycle, runtime }: {
+  onRunLifecycle: (request: HcodeLifecycleRequest) => Promise<string>;
+  runtime: AppServerRuntimeController;
+}) {
   const thread = runtime.selectedThread;
-  const sourceRoot = thread?.cwd ?? runtime.connection.workspaceRoot ?? "";
-  const targetProject = useMemo(
-    () => (runtime.hcodeSettings?.toolchainWorkspaceRoot ?? sourceRoot) || "harmony-target",
-    [runtime.hcodeSettings?.toolchainWorkspaceRoot, sourceRoot],
-  );
+  const inferredSourceRoot = thread?.cwd ?? runtime.connection.workspaceRoot ?? "";
+  const [sourceRoot, setSourceRoot] = useState(inferredSourceRoot);
+  const [targetProject, setTargetProject] = useState(defaultTargetProject(inferredSourceRoot));
   const [result, setResult] = useState<HcodeMigrationPlanResponse | null>(null);
   const [generated, setGenerated] = useState<HcodeMigrationGenerateResponse | null>(null);
+  const [verification, setVerification] = useState<HcodeProjectAnalyzeResponse | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSourceRoot(inferredSourceRoot);
+    setTargetProject(defaultTargetProject(inferredSourceRoot));
+    setResult(null);
+    setGenerated(null);
+    setVerification(null);
+  }, [inferredSourceRoot]);
 
   async function runPlan() {
     if (!sourceRoot || !targetProject) {
@@ -48,25 +72,88 @@ export function MigrationPage({ runtime }: { runtime: AppServerRuntimeController
     }
   }
 
+  async function applyThroughCurrentTask() {
+    if (!generated || !thread) {
+      setStatus("请先生成迁移骨架并打开一个任务");
+      return;
+    }
+    if (!runtime.connection.codexHome) {
+      setStatus("app-server 未返回 CODEX_HOME，无法暂存迁移包");
+      return;
+    }
+
+    setStatus("正在暂存迁移包并交给当前任务应用...");
+    try {
+      const directory = `${runtime.connection.codexHome.replace(/[\\/]+$/, "")}/hcode/migrations`;
+      const bundlePath = `${directory}/${Date.now()}-migration.json`;
+      const bundle = {
+        files: generated.files,
+        generatedAt: new Date().toISOString(),
+        sourceRoot,
+        targetProject,
+        version: 1,
+      };
+      await runtime.createDirectory({ path: directory, recursive: true });
+      await runtime.writeFsFile({ dataBase64: encodeTextToBase64(`${JSON.stringify(bundle, null, 2)}\n`), path: bundlePath });
+      await runtime.sendMessage([
+        "应用 HCode 迁移包到目标 HarmonyOS 工程。",
+        `迁移包：${bundlePath}`,
+        `目标工程：${targetProject}`,
+        "先读取并核对迁移包中的每个 targetPath/content；所有目标文件必须通过现有 Codex file-change/patch approval 写入，不得绕过审批，也不得静默覆盖已有实现。",
+        "应用后分析目标 HarmonyOS 工程，运行适用的 hvigor 构建，并把尚未迁移的 TODO、构建错误与后续修复列入当前任务。",
+      ].join("\n"));
+      setStatus(`迁移包已加入当前任务：${bundlePath}`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "无法把迁移包交给当前任务");
+    }
+  }
+
+  async function verifyTarget() {
+    if (!targetProject) return;
+    setStatus("正在分析并构建验证目标 HarmonyOS 工程...");
+    try {
+      const analysis = await runtime.analyzeProject({ projectRoot: targetProject });
+      setVerification(analysis);
+      if (!analysis.isHarmonyProject) {
+        setStatus("目标路径尚未形成可识别的 HarmonyOS 工程");
+        return;
+      }
+      await onRunLifecycle({ mode: "build", workspaceRoot: targetProject });
+      setStatus("目标工程验证已加入当前任务时间线");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "目标工程验证失败");
+    }
+  }
+
   return (
     <div className="workspace-page migration-page">
       <header className="workspace-page-header">
         <div>
           <h2>迁移复刻</h2>
-          <p>Android、React Native、Flutter、小程序、Web/H5 源项目识别和 Harmony 目标映射，写入必须经过 approval。</p>
+          <p>源项目分析、Harmony 映射、骨架生成、文件审批应用和目标构建验证组成一个闭环。</p>
         </div>
         <div className="workspace-page-actions">
-          <span className="settings-state-pill">{sourceRoot || "未选择工作区"}</span>
           <button type="button" className="workspace-action-button" disabled={!sourceRoot} onClick={() => void runPlan()}>
             生成规划
           </button>
           <button type="button" className="workspace-action-button" disabled={!sourceRoot} onClick={() => void runGenerate()}>
             生成骨架
           </button>
+          <button type="button" className="workspace-action-button" disabled={!generated || !thread} onClick={() => void applyThroughCurrentTask()}>
+            通过审批应用
+          </button>
+          <button type="button" className="workspace-action-button" disabled={!targetProject || !thread} onClick={() => void verifyTarget()}>
+            验证目标工程
+          </button>
         </div>
       </header>
 
       {status ? <p className="integration-note">{status}</p> : null}
+
+      <section className="migration-paths" aria-label="迁移路径">
+        <label>源项目<input value={sourceRoot} onChange={(event) => setSourceRoot(event.target.value)} placeholder="Android / RN / Flutter / 小程序 / H5 工程绝对路径" /></label>
+        <label>目标 HarmonyOS 工程<input value={targetProject} onChange={(event) => setTargetProject(event.target.value)} placeholder="目标 HarmonyOS 工程绝对路径" /></label>
+      </section>
 
       <SettingsDataList
         title="Current migration context"
@@ -123,6 +210,18 @@ export function MigrationPage({ runtime }: { runtime: AppServerRuntimeController
           status: `${file.content.length} chars`,
           badges: ["skeleton", "approval required"],
         }))}
+      />
+
+      <SettingsDataList
+        title="Target verification"
+        emptyLabel="尚未分析目标工程。应用迁移包后运行验证。"
+        items={verification ? [{
+          id: verification.projectRoot,
+          label: verification.isHarmonyProject ? "HarmonyOS target recognized" : "Target not recognized",
+          meta: verification.summary,
+          status: verification.isHarmonyProject ? "ready to build" : "incomplete",
+          badges: [verification.projectType, `${verification.moduleCount} modules`, `${verification.pageCount} pages`],
+        }] : []}
       />
     </div>
   );

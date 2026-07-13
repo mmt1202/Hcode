@@ -21,6 +21,7 @@ export type HCodeDesktopBridge = {
     appName: string;
     appVersion: string;
     appServerManaged: boolean;
+    appServerOwnership: "unresolved" | "owned" | "external" | "unavailable";
     appServerWsUrl: string;
     appServerProcessId: number | null;
     documentsPath: string;
@@ -82,6 +83,7 @@ const bridge: HCodeDesktopBridge = {
     appName: string;
     appVersion: string;
     appServerManaged: boolean;
+    appServerOwnership: "unresolved" | "owned" | "external" | "unavailable";
     appServerWsUrl: string;
     appServerProcessId: number | null;
     documentsPath: string;

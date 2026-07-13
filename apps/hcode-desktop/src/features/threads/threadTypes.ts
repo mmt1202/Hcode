@@ -70,6 +70,7 @@ export interface ThreadState {
   modelProvider?: string;
   status?: string;
   activeTurnId?: string | null;
+  activeTurnItemStartIndex?: number | null;
   items: TranscriptItem[];
   usage: UsageStats;
 }

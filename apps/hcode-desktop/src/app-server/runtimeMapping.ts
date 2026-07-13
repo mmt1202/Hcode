@@ -301,10 +301,16 @@ export function applyTurnStartedNotification(
     return thread;
   }
 
+  const turnItems = mapTurnItems(notification.turn);
+  const items = mergeTranscriptItems(thread.items, turnItems);
+  const turnItemIds = new Set(turnItems.map((item) => item.id));
+  const firstTurnItemIndex = items.findIndex((item) => turnItemIds.has(item.id));
+
   return {
     ...thread,
     activeTurnId: notification.turn.id,
-    items: mergeTranscriptItems(thread.items, mapTurnItems(notification.turn)),
+    activeTurnItemStartIndex: firstTurnItemIndex >= 0 ? firstTurnItemIndex : thread.items.length,
+    items,
     status: "active",
   };
 }
@@ -317,10 +323,14 @@ export function applyTurnCompletedNotification(
     return thread;
   }
 
+  const completedTurnItems = mapTurnItems(notification.turn);
+  const turnStartIndex = thread.activeTurnItemStartIndex ?? Math.max(0, thread.items.length - completedTurnItems.length);
+
   return {
     ...thread,
     activeTurnId: null,
-    items: mergeTranscriptItems(thread.items, mapTurnItems(notification.turn)),
+    activeTurnItemStartIndex: null,
+    items: [...thread.items.slice(0, turnStartIndex), ...completedTurnItems],
     status: notification.turn.status === "inProgress" ? "active" : "idle",
   };
 }

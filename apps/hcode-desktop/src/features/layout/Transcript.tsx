@@ -1,6 +1,7 @@
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import type { TranscriptItem as TranscriptItemType } from "../threads/threadTypes";
 import { TranscriptItem } from "./TranscriptItem";
+import { Bug, Code2, SearchCode, Wrench } from "lucide-react";
 
 function approvalToTranscriptItem(
   approval: AppServerRuntimeController["pendingApprovals"][number],
@@ -30,17 +31,8 @@ export function Transcript({ runtime }: { runtime: AppServerRuntimeController })
     );
   }
 
-  if (!runtime.threadList || runtime.threadList.data.length === 0) {
-    return (
-      <div className="transcript-empty">
-        <h2>已连接真实 app-server</h2>
-        <p>当前没有历史线程。你可以直接在下方输入任务，或先新建一个线程。</p>
-      </div>
-    );
-  }
-
-  if (!runtime.selectedThread) {
-    return <div className="transcript-empty">已读取 {runtime.threadList.data.length} 个线程，正在加载线程详情。</div>;
+  if (!runtime.selectedThread || runtime.selectedThread.items.length === 0) {
+    return <NewSessionWelcome />;
   }
 
   const approvals = runtime.pendingApprovals.filter(
@@ -56,13 +48,6 @@ export function Transcript({ runtime }: { runtime: AppServerRuntimeController })
       {runtime.lastActionError ? (
         <div className="action-error" role="alert">{runtime.lastActionError}</div>
       ) : null}
-      <section className="thread-summary">
-        <h1>{runtime.selectedThread.title}</h1>
-        <p>{runtime.selectedThread.threadId} · {runtime.selectedThread.status ?? "idle"}</p>
-      </section>
-      {items.length === 0 ? (
-        <div className="transcript-empty">该真实线程没有可展示的 turns/items。</div>
-      ) : null}
       {items.map((item) => (
         <TranscriptItem
           key={item.id}
@@ -70,6 +55,24 @@ export function Transcript({ runtime }: { runtime: AppServerRuntimeController })
           onApprovalDecision={(id, decision) => runtime.answerApproval(id, decision)}
         />
       ))}
+    </div>
+  );
+}
+
+function NewSessionWelcome() {
+  const suggestions = [
+    { icon: SearchCode, label: "探索并理解代码" },
+    { icon: Wrench, label: "构建新功能、应用或工具" },
+    { icon: Code2, label: "审查代码并提出修改建议" },
+    { icon: Bug, label: "修复问题和失败" },
+  ];
+  return (
+    <div className="new-session-welcome">
+      <div className="welcome-agent-mark">›_</div>
+      <h1>我们该构建什么？</h1>
+      <div className="welcome-suggestions">
+        {suggestions.map(({ icon: Icon, label }) => <button key={label} type="button"><Icon size={20} /><span>{label}</span></button>)}
+      </div>
     </div>
   );
 }

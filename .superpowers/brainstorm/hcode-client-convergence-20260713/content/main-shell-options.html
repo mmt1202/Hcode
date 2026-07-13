@@ -1,0 +1,43 @@
+<style>
+  .shell-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:24px}.shell-card{border:1px solid var(--border);border-radius:16px;overflow:hidden;background:var(--card);cursor:pointer;transition:.18s ease}.shell-card:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(20,25,35,.12)}.shell-card.selected{outline:3px solid #1473e6}.preview{height:330px;background:#f8f9fa;display:grid;grid-template-rows:24px 1fr 18px;color:#5f6670;font-size:9px}.bar{display:flex;align-items:center;gap:9px;padding:0 9px;border-bottom:1px solid #dfe3e7;background:#edf2f7}.work{display:grid;min-height:0}.sidebar{padding:10px 8px;border-right:1px solid #dde2e6;background:linear-gradient(#edf4fb,#f2f5ed)}.brand{font-size:13px;font-weight:700;color:#181b20;margin-bottom:10px}.nav{display:grid;gap:4px;margin-bottom:14px}.nav span,.project{padding:5px;border-radius:5px}.nav span:first-child,.project.active{background:#dfe6ec;color:#171a1e}.project{margin:3px 0}.session{padding:4px 5px 4px 17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.main{position:relative;display:grid;grid-template-rows:28px 1fr 70px;background:white}.taskbar{display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid #e5e7e9;color:#171a1e;font-weight:600}.conversation{padding:16px 13%;display:grid;align-content:start;gap:8px}.bubble{padding:8px;border:1px solid #e1e4e7;border-radius:7px;background:#fff}.bubble.user{margin-left:18%;background:#eef5ff}.composer{margin:7px 12%;border:1px solid #d5d9dd;border-radius:12px;padding:9px;background:white;box-shadow:0 5px 14px rgba(0,0,0,.07)}.inspector{padding:10px;border-left:1px solid #e1e4e7;background:#fafbfc}.panel{padding:8px;margin-bottom:7px;border:1px solid #e1e4e7;border-radius:7px;background:white}.status{padding:3px 8px;border-top:1px solid #e1e4e7;white-space:nowrap;overflow:hidden}.body{padding:14px}.body h3{margin:0 0 7px;font-size:16px}.body p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}.tag{display:inline-block;margin-bottom:8px;padding:3px 7px;border-radius:99px;background:#e8f2ff;color:#1769c2;font-size:11px;font-weight:700}.workflow .main{grid-template-rows:42px 1fr}.workflow-stage{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px}.workflow-stage span{padding:6px 3px;border-radius:4px;background:#eef1f3;text-align:center}.dashboard .work{grid-template-columns:46px 1fr}.dashboard .main{grid-template-rows:1fr}.dashboard-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:10px}.dashboard-grid .panel{min-height:74px}.footnote{margin-top:20px;padding:14px 16px;border-left:3px solid #1473e6;background:#f3f8ff;color:#39414b}@media(max-width:1000px){.shell-grid{grid-template-columns:1fr}.preview{height:300px}}
+</style>
+
+<h2>HCode 主任务区应该如何收敛？</h2>
+<p class="subtitle">三种方案都保留真实 app-server；区别是主界面的产品重心。点击选择你认可的方向。</p>
+
+<div class="shell-grid">
+  <div class="shell-card" data-choice="codex-core" onclick="toggleSelect(this)">
+    <div class="preview">
+      <div class="bar">▣　‹　›　文件　编辑　视图 <span style="margin-left:auto">—　□　×</span></div>
+      <div class="work" style="grid-template-columns:112px 1fr">
+        <div class="sidebar"><div class="brand">HCode</div><div class="nav"><span>＋ 新建任务</span><span>◷ 已安排</span><span>◉ 插件</span><span>⌘ 审批与更改</span></div><b>项目</b><div class="project active">▾ HCode</div><div class="session">修复 ArkTS 构建错误</div><div class="session">迁移 RN 首页</div><div class="project">› PlantDiary</div></div>
+        <div class="main"><div class="taskbar"><span>▱ 修复 ArkTS 构建错误　···</span><span>⌕　▤　◫</span></div><div class="conversation"><div class="bubble user">运行构建并修复当前错误</div><div class="bubble">正在执行 hvigor…</div><div class="bubble">修改 2 个文件　+34 −8　　查看 Diff</div></div><div class="composer">要求后续变更<br><small>＋　完全访问　Skills　　　　　　　　　5.6 · 高　↑</small></div></div>
+      </div>
+      <div class="status">connected　HCode provider　main　Context 68%　1 approval</div>
+    </div>
+    <div class="body"><span class="tag">推荐</span><h3>A. Codex 主闭环</h3><p>项目和会话在左侧；中央只呈现对话、工具、Diff 与 Approval；Harmony 能力作为快捷动作、工具结果和 Inspector 页签进入。</p></div>
+  </div>
+
+  <div class="shell-card" data-choice="harmony-workflow" onclick="toggleSelect(this)">
+    <div class="preview workflow">
+      <div class="bar">▣　‹　›　文件　编辑　视图 <span style="margin-left:auto">—　□　×</span></div>
+      <div class="work" style="grid-template-columns:96px 1fr">
+        <div class="sidebar"><div class="brand">HCode</div><b>Harmony 工作流</b><div class="project active">项目分析</div><div class="project">构建诊断</div><div class="project">设备与日志</div><div class="project">迁移复刻</div><div class="project">上架检查</div></div>
+        <div class="main"><div><div class="workflow-stage"><span>1 分析</span><span>2 构建</span><span>3 修复</span><span>4 验证</span></div><div class="dashboard-grid"><div class="panel"><b>工程结构</b><br>3 modules · 18 pages</div><div class="panel"><b>hvigor</b><br>2 errors · 4 warnings</div><div class="panel"><b>设备</b><br>1 target connected</div><div class="panel"><b>修复建议</b><br>生成 3 个 patch</div></div></div><div class="composer">向 HCode 描述下一步操作</div></div>
+      </div>
+      <div class="status">toolchain 4/4　device online　build failed　diagnostics 2</div>
+    </div>
+    <div class="body"><h3>B. Harmony 流程优先</h3><p>打开客户端先进入 Harmony 工程流水线。专业能力醒目，但普通 coding agent 工作会被流程页面切碎，与 Codex 主体验偏离。</p></div>
+  </div>
+
+  <div class="shell-card" data-choice="multi-panel" onclick="toggleSelect(this)">
+    <div class="preview dashboard">
+      <div class="bar">▣　HCode Studio <span style="margin-left:auto">Model　Runtime　—　□　×</span></div>
+      <div class="work"><div class="sidebar"><div class="nav"><span>⌂</span><span>⌕</span><span>▱</span><span>⚙</span></div></div><div class="main"><div class="dashboard-grid"><div class="panel"><b>会话</b><br>12 active agents</div><div class="panel"><b>上下文</b><br>68% remaining</div><div class="panel"><b>Harmony 项目</b><br>modules and risks</div><div class="panel"><b>构建日志</b><br>hvigor output</div><div class="panel"><b>迁移任务</b><br>28 mappings</div><div class="panel"><b>Bot</b><br>2 connections</div></div></div></div>
+      <div class="status">provider　tokens　cost　cache　bots　tools　goals　sandbox　branch</div>
+    </div>
+    <div class="body"><h3>C. 多面板工作台</h3><p>同时展示最多信息，接近当前实现方向；功能看似完整，但阅读焦点分散、响应式困难，也是目前“乱”的主要来源。</p></div>
+  </div>
+</div>
+
+<div class="footnote"><strong>我的建议：</strong>选择 A。它先把最常用的 Agent 闭环做成熟，再把 HarmonyOS 专业能力嵌入同一条执行时间线；设置中心和独立报告页只承担深度配置与结果查看。</div>

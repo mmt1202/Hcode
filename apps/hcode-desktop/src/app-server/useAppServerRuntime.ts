@@ -1651,12 +1651,11 @@ export function useAppServerRuntime(cwd?: string | null): AppServerRuntimeContro
         selectedThread,
         selectedThreadGoal: threadGoal.data?.goal ?? null,
         selectedThreadId: response.thread.id,
-        threadList: addOrReplaceThreadListItem(previous.threadList, response.thread),
       }));
     } catch (error) {
       setState((previous) => ({
         ...previous,
-        lastActionError: error instanceof Error ? error.message : "新建线程失败",
+        lastActionError: error instanceof Error ? error.message : "新建会话失败",
       }));
     }
   }, []);

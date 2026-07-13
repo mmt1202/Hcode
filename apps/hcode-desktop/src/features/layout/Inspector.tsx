@@ -118,7 +118,7 @@ export function Inspector({ runtime }: { runtime: AppServerRuntimeController }) 
           <ContextStatsPanel runtime={runtime} />
           <section className="hcode-panel inspector-list-panel">
             <div className="panel-title-row">
-              <h2>当前线程</h2>
+              <h2>当前会话</h2>
               <span>{runtime.selectedThread?.status ?? "idle"}</span>
             </div>
             <dl className="inspector-kv">

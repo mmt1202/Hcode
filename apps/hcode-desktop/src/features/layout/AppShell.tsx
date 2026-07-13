@@ -3,7 +3,6 @@ import { Composer } from "../composer/Composer";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { DesktopTitleBar } from "./DesktopTitleBar";
 import { Inspector } from "./Inspector";
-import { SideRail } from "./SideRail";
 import { StatusBar } from "./StatusBar";
 import { TaskHeader } from "./TaskHeader";
 import { ThreadList } from "./ThreadList";
@@ -41,7 +40,6 @@ export function AppShell({
     ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
     ?? null;
   const isConnected = runtime.connection.status === "connected";
-  const canStartThread = Boolean(activeWorkspaceRoot);
 
   useEffect(() => {
     if (isWorkspaceView(initialView)) {
@@ -123,15 +121,8 @@ export function AppShell({
         platform={desktopRuntime?.platform}
       />
       <div className={`hcode-shell-body${isInspectorVisible ? "" : " inspector-hidden"}`}>
-        <SideRail
-          activeView={view}
-          canStartThread={canStartThread}
-          onOpenSettings={onOpenSettings}
-          onSelectView={setView}
-          onStartThread={() => void runtime.startThread()}
-        />
-        <div className="hcode-workspace">
-          <TaskHeader
+        <div className={`hcode-workspace${thread?.items.length ? "" : " new-session"}`}>
+          {thread?.items.length ? <TaskHeader
             cwd={activeWorkspaceRoot}
             inspectorVisible={isInspectorVisible}
             onArchive={() => void runThreadAction("归档", runtime.archiveSelectedThread)}
@@ -142,10 +133,10 @@ export function AppShell({
             onRename={async (name) => { await runThreadAction("重命名", () => runtime.setSelectedThreadName(name)); }}
             onToggleInspector={() => setIsInspectorVisible((value) => !value)}
             title={workspaceTitle}
-          />
+          /> : null}
           {threadActionStatus ? <div className="task-action-toast">{threadActionStatus}</div> : null}
           <div className="workspace-body">
-            {isThreadListVisible ? <ThreadList onOpenWorkspace={onOpenWorkspace} recentWorkspaces={recentWorkspaces} runtime={runtime} /> : null}
+            {isThreadListVisible ? <ThreadList activeView={view} onOpenSettings={onOpenSettings} onOpenWorkspace={onOpenWorkspace} onSelectView={setView} recentWorkspaces={recentWorkspaces} runtime={runtime} /> : null}
             <main aria-label="任务对话" className="workspace-main">
               <WorkspacePageSwitcher runtime={runtime} view={view} />
             </main>

@@ -48,7 +48,7 @@ export function StatusBar({ runtime }: { runtime: AppServerRuntimeController }) 
       {runtimeInstall ? <span className="status-error" title={runtimeInstall.command}>Runtime 未完整安装</span> : null}
       <span title={providerLabel}>{providerLabel}</span>
       <span>{thread?.status ?? "空闲"}</span>
-      <span>{runtime.threadList?.data.length ?? 0} 线程</span>
+      <span>{runtime.threadList?.data.length ?? 0} 会话</span>
       <span>{activityStats.approvalCount} 审批</span>
       <span>{activityStats.toolActivityCount} 工具调用</span>
       <span>{activityStats.traceCount} trace</span>

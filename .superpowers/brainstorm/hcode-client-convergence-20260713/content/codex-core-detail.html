@@ -1,0 +1,44 @@
+<style>
+  .state-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:24px}.state{border:1px solid var(--border);border-radius:16px;overflow:hidden;background:var(--card)}.screen{height:360px;display:grid;grid-template-rows:22px 1fr 16px;background:#fff;color:#555d66;font-size:8px}.top{display:flex;align-items:center;padding:0 7px;border-bottom:1px solid #e0e4e7;background:#eef3f8}.top span:last-child{margin-left:auto}.layout{display:grid;grid-template-columns:92px 1fr;min-height:0}.side{padding:8px 6px;border-right:1px solid #e0e4e7;background:linear-gradient(#eef5fc,#f1f5ed)}.logo{font-size:13px;font-weight:700;color:#1b1e22;margin:2px 5px 9px}.nav{display:grid;gap:3px;margin-bottom:12px}.nav div,.folder,.session{padding:4px 5px;border-radius:5px}.nav div:first-child,.session.active{background:#dfe6ec;color:#171a1e}.folder{font-weight:600}.session{padding-left:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stage{position:relative;display:grid;grid-template-rows:auto 1fr auto;min-width:0}.task{height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 9px;border-bottom:1px solid #e7e9eb;color:#191c20;font-weight:600}.center{display:grid;align-content:center;justify-items:center;padding:14px}.mark{width:34px;height:30px;display:grid;place-items:center;border:3px solid #b9bdc0;border-radius:45%;font-weight:700;color:#a7acb0}.prompt{margin:10px 0;font-size:15px;color:#17191d}.suggestions{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;width:88%}.suggestions div{min-height:42px;padding:7px;border:1px solid #e1e4e7;border-radius:7px;background:#fff}.composer{margin:6px 9%;padding:9px;border:1px solid #d4d8dc;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.07);background:#fff}.conversation{padding:12px 11%;display:grid;align-content:start;gap:7px;overflow:hidden}.message{padding:8px;border:1px solid #e0e3e6;border-radius:7px;background:#fff}.message.user{margin-left:15%;background:#edf5ff}.tool{padding:7px;border:1px solid #dfe2e5;border-radius:7px;background:#f8f9fa}.tool b{color:#1d2126}.diff{display:flex;justify-content:space-between;margin-top:5px;padding-top:5px;border-top:1px solid #e4e6e8;color:#09863c}.approval{display:flex;align-items:center;justify-content:space-between;padding:7px;border:1px solid #f1c58b;border-radius:7px;background:#fff9ef}.approval button{border:0;border-radius:5px;padding:4px 7px;background:#17191d;color:#fff;font-size:8px}.inspector-layout{grid-template-columns:92px 1fr 104px}.inspect{padding:8px;border-left:1px solid #e0e3e6;background:#fafbfc}.tabs{display:flex;gap:3px;margin-bottom:8px}.tabs span{padding:4px;border-radius:4px;background:#edf0f2}.tabs span.active{background:#dfe7ef;color:#17191d}.inspect-card{margin-bottom:6px;padding:7px;border:1px solid #e0e3e6;border-radius:7px;background:#fff}.status{padding:2px 7px;border-top:1px solid #e0e3e6;background:#f7f8f9;white-space:nowrap;overflow:hidden}.caption{padding:14px}.caption h3{margin:0 0 6px;font-size:15px}.caption p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}.principles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:22px}.principle{padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--card)}.principle b{display:block;margin-bottom:5px}.approval-box{margin-top:20px;padding:14px 16px;border-left:3px solid #1473e6;background:#f3f8ff}@media(max-width:1050px){.state-grid{grid-template-columns:1fr}.screen{height:330px}.principles{grid-template-columns:repeat(2,1fr)}}
+</style>
+
+<h2>推荐方案 A：主任务闭环的三个关键状态</h2>
+<p class="subtitle">目标是让所有能力服务同一条 Agent 执行链，而不是把每项能力拆成独立仪表盘。</p>
+
+<div class="state-grid">
+  <div class="state">
+    <div class="screen">
+      <div class="top">▣　‹　›　文件　编辑　视图<span>—　□　×</span></div>
+      <div class="layout"><div class="side"><div class="logo">HCode</div><div class="nav"><div>＋ 新建任务</div><div>◷ 已安排</div><div>◉ 插件</div><div>⌘ 审批</div></div><b>项目</b><div class="folder">▾ HCode</div><div class="session">修复构建错误</div><div class="folder">› PlantDiary</div></div><div class="stage"><div></div><div class="center"><div class="mark">›_</div><div class="prompt">我们该构建什么？</div><div class="suggestions"><div>⌕ 探索并理解代码</div><div>⚒ 构建新功能或工具</div><div>✓ 审查代码并修改</div><div>⚠ 修复问题和失败</div></div></div><div class="composer">随心输入<br><small>＋　完全访问　　　　　　　　　5.6 · 高　↑</small></div></div></div>
+      <div class="status">connected　workspace HCode　main　toolchain 4/4</div>
+    </div>
+    <div class="caption"><h3>1. 新任务</h3><p>未发送首条消息前不创建“未命名会话”，不显示任务标题栏；只展示项目上下文、建议动作和 Composer。</p></div>
+  </div>
+
+  <div class="state">
+    <div class="screen">
+      <div class="top">▣　‹　›　文件　编辑　视图<span>—　□　×</span></div>
+      <div class="layout"><div class="side"><div class="logo">HCode</div><div class="nav"><div>＋ 新建任务</div><div>◷ 已安排</div><div>◉ 插件</div><div>⌘ 审批</div></div><b>项目</b><div class="folder">▾ HCode</div><div class="session active">修复 ArkTS 构建错误</div><div class="session">迁移 RN 首页</div></div><div class="stage"><div class="task"><span>▱ 修复 ArkTS 构建错误　···</span><span>⌕　▤　◫</span></div><div class="conversation"><div class="message user">运行构建并修复当前错误</div><div class="tool"><b>hvigor assembleHap</b>　运行中<br><small>正在通过 Codex exec / sandbox 执行…</small></div><div class="message">发现 2 个 ArkTS 类型问题，准备修改。</div><div class="tool"><b>已编辑 2 个文件</b><div class="diff"><span>+34　−8</span><span>查看 Diff　›</span></div></div></div><div class="composer">要求后续变更<br><small>＋　完全访问　Skills　　　　　　　　5.6 · 高　↑</small></div></div></div>
+      <div class="status">running　hcode:deepseek　main　Context 68%　1 tool</div>
+    </div>
+    <div class="caption"><h3>2. 执行中</h3><p>Harmony 构建、诊断和修复都作为真实工具调用进入时间线；用户始终知道 Agent 正在做什么、改了什么。</p></div>
+  </div>
+
+  <div class="state">
+    <div class="screen">
+      <div class="top">▣　‹　›　文件　编辑　视图<span>—　□　×</span></div>
+      <div class="layout inspector-layout"><div class="side"><div class="logo">HCode</div><div class="nav"><div>＋ 新建任务</div><div>◷ 已安排</div><div>◉ 插件</div><div>⌘ 审批</div></div><b>项目</b><div class="folder">▾ HCode</div><div class="session active">修复 ArkTS 构建错误</div></div><div class="stage"><div class="task"><span>▱ 修复 ArkTS 构建错误　···</span><span>⌕　▤　◫</span></div><div class="conversation"><div class="message">构建错误已修复，等待批准应用变更。</div><div class="approval"><span>修改 2 个文件<br><small>需要文件写入批准</small></span><button>审查</button></div><div class="tool"><b>验证计划</b><br>批准后重新执行 hvigor assembleHap</div></div><div class="composer">补充要求或调整方案</div></div><div class="inspect"><div class="tabs"><span>文件</span><span class="active">更改</span><span>HCode</span></div><div class="inspect-card"><b>2 个文件</b><br>+34 −8</div><div class="inspect-card"><b>诊断</b><br>2 resolved<br>0 remaining</div><div class="inspect-card"><b>工具链</b><br>hvigor ready</div></div></div>
+      <div class="status">waiting approval　Context 62%　Cache 41%　Toolchain ready</div>
+    </div>
+    <div class="caption"><h3>3. 审批与验证</h3><p>Inspector 只在需要时展开，集中显示 Diff、诊断和工具链结果；批准后继续同一会话中的验证闭环。</p></div>
+  </div>
+</div>
+
+<div class="principles">
+  <div class="principle"><b>一个主焦点</b><span>中央始终是 Agent 会话。</span></div>
+  <div class="principle"><b>真实事件流</b><span>工具、Diff、Approval 来自 app-server。</span></div>
+  <div class="principle"><b>Harmony 内嵌</b><span>专业能力进入工具链与 Inspector。</span></div>
+  <div class="principle"><b>渐进披露</b><span>状态和详情只在需要时出现。</span></div>
+</div>
+
+<div class="approval-box"><strong>需要确认的设计边界：</strong>主界面不再保留“项目分析、诊断、文档、迁移、Bot、统计”等十几个常驻一级图标；这些能力进入插件/命令入口、Composer 快捷动作、任务时间线和 Inspector，深度页面仍保留但不抢占主导航。</div>

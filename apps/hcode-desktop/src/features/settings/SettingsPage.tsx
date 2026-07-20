@@ -12,6 +12,7 @@ import { SecretsSettings } from "./pages/SecretsSettings";
 import { SettingsDataList } from "./pages/SettingsDataList";
 import { SettingsFieldGroup } from "./pages/SettingsFieldGroup";
 import { SkillsSettings } from "./pages/SkillsSettings";
+import { GitWorktreesPanel } from "./pages/GitWorktreesPanel";
 import { readRecentWorkspaces } from "../layout/recentWorkspaces";
 import {
   appServerModeLabel,
@@ -249,7 +250,7 @@ function PermissionsPanel({ runtime }: { runtime: AppServerRuntimeController }) 
         <header className="settings-card-header">
           <div>
             <h2>Permission runtime</h2>
-            <p>展示当前线程实际使用的审批策略、sandbox、安全边界和待处理审批，不只是静态 requirements。</p>
+            <p>展示当前任务实际使用的审批策略、sandbox、安全边界和待处理审批，不只是静态 requirements。</p>
           </div>
         </header>
         <div className="settings-metric-row">
@@ -292,7 +293,7 @@ function PermissionsPanel({ runtime }: { runtime: AppServerRuntimeController }) 
 
       <SettingsDataList
         title="Pending approvals"
-        emptyLabel="当前线程没有待处理审批请求。"
+        emptyLabel="当前任务没有待处理审批请求。"
         items={pendingApprovals.map((approval) => ({
           id: String(approval.id),
           label: approval.title,
@@ -634,8 +635,8 @@ function UsageSettingsPanel({ runtime }: { runtime: AppServerRuntimeController }
       <section className="settings-field-group">
         <header className="settings-card-header">
           <div>
-            <h2>Thread context and cost</h2>
-            <p>来自当前真实线程 usage 和 thread/tokenUsage 事件，展示 Reasonix 风格上下文、缓存命中和费用统计。</p>
+            <h2>任务上下文与费用</h2>
+            <p>来自当前真实任务 usage 和 thread/tokenUsage 事件，展示上下文、缓存命中和费用统计。</p>
           </div>
           <span className="settings-state-pill">{thread?.status ?? "no thread"}</span>
         </header>
@@ -660,8 +661,8 @@ function UsageSettingsPanel({ runtime }: { runtime: AppServerRuntimeController }
       </section>
 
       <SettingsDataList
-        title="Thread usage breakdown"
-        emptyLabel="当前没有选中线程，无法展示线程级 token 统计。"
+        title="任务用量明细"
+        emptyLabel="当前没有选中任务，无法展示任务级 token 统计。"
         items={threadUsage && thread ? [
           {
             id: "context-window",
@@ -1025,7 +1026,7 @@ function WorkspacePanel({
     }
 
     setRecentWorkspaces(readRecentWorkspaces());
-    onOpenWorkspace(workspacePath, "projects");
+    onOpenWorkspace(workspacePath, "transcript");
   }
 
   async function readDirectory() {
@@ -1079,7 +1080,7 @@ function WorkspacePanel({
         items={entries}
       />
       <SettingsDataList
-        title="Thread workspaces"
+        title="任务工作区"
         emptyLabel="thread/list 未返回工作区。"
         items={(runtime.threadList?.data ?? []).map((thread) => ({
           id: thread.id,
@@ -1116,7 +1117,7 @@ function WorkspacePanel({
                   <strong>{workspace}</strong>
                   <p>切换当前桌面工作区</p>
                 </div>
-                <button type="button" onClick={() => onOpenWorkspace(workspace, "projects")}>
+                <button type="button" onClick={() => onOpenWorkspace(workspace, "transcript")}>
                   打开
                 </button>
               </article>
@@ -1143,6 +1144,7 @@ export function SettingsPage({
   const desktopRuntime = runtime.connection.desktopRuntime;
   const desktopVersion = desktopRuntime?.appVersion ?? "未返回";
   const desktopName = desktopRuntime?.appName ?? "HCode";
+  const selectedTaskRecord = runtime.threadList?.data.find((item) => item.id === runtime.selectedThreadId) ?? null;
   const docsIndexPath = runtime.docsSummary ? "由 hcodeDocs/index/summary 当前索引提供" : "未返回";
   const content = (() => {
     if (page.id === "models") return <ModelProviderSettings runtime={runtime} />;
@@ -1186,13 +1188,13 @@ export function SettingsPage({
             title={page.label}
             fields={settingsDefaultFields[page.id]}
             values={{
-              "上下文窗口": runtime.selectedThread ? `${runtime.selectedThread.usage.contextWindow} tokens` : "未选择线程",
-              "输入 token": runtime.selectedThread ? String(runtime.selectedThread.usage.promptTokens) : "未选择线程",
-              "输出 token": runtime.selectedThread ? String(runtime.selectedThread.usage.completionTokens) : "未选择线程",
-              "缓存命中率": runtime.selectedThread ? `${selectCacheHitPercent(runtime.selectedThread)}%` : "未选择线程",
-              "费用估算": runtime.selectedThread ? formatCost(runtime.selectedThread.usage.totalCostUsd) : "未选择线程",
+              "上下文窗口": runtime.selectedThread ? `${runtime.selectedThread.usage.contextWindow} tokens` : "未选择任务",
+              "输入 token": runtime.selectedThread ? String(runtime.selectedThread.usage.promptTokens) : "未选择任务",
+              "输出 token": runtime.selectedThread ? String(runtime.selectedThread.usage.completionTokens) : "未选择任务",
+              "缓存命中率": runtime.selectedThread ? `${selectCacheHitPercent(runtime.selectedThread)}%` : "未选择任务",
+              "费用估算": runtime.selectedThread ? formatCost(runtime.selectedThread.usage.totalCostUsd) : "未选择任务",
               "费用明细": runtime.selectedThread?.usage.totalCostUsd
-                ? "由当前 Provider 返回的线程费用提供"
+                ? "由当前 Provider 返回的任务费用提供"
                 : "Provider 未返回可核算费用",
               "工具调用统计": `${activityStats.toolActivityCount} tool runs · ${activityStats.approvalCount} approvals · ${activityStats.traceCount} trace`,
               "统计来源": runtime.selectedThread ? "thread/tokenUsage + Provider cost" : runtime.connection.status,
@@ -1217,11 +1219,11 @@ export function SettingsPage({
             title={page.label}
             fields={settingsDefaultFields[page.id]}
             values={{
-              "当前 branch": runtime.selectedThread?.threadId ?? "未选择线程",
+              "当前 branch": selectedTaskRecord?.gitInfo?.branch ?? "未返回",
               Checkout: runtime.selectedThread?.cwd ?? "未返回",
               "变更检测": runtime.gitDiffToRemote ? `${runtime.gitDiffToRemote.diff.split("\n").length} diff lines` : "未返回",
               "默认 diff 行为": "gitDiffToRemote",
-              "提交前 review": runtime.selectedThreadId ? "可用" : "未选择线程",
+              "提交前 review": runtime.selectedThreadId ? "可用" : "未选择任务",
               "GitHub CLI 状态": "未纳入 Harmony 工具链检测",
               "CI 状态展示": runtime.connection.status,
             }}
@@ -1241,6 +1243,7 @@ export function SettingsPage({
       return (
         <div className="settings-form-surface">
           <WorkspacePanel onOpenWorkspace={onOpenWorkspace} runtime={runtime} />
+          <GitWorktreesPanel onOpenWorkspace={onOpenWorkspace} runtime={runtime} />
           <GitPanel runtime={runtime} />
         </div>
       );
@@ -1275,7 +1278,7 @@ export function SettingsPage({
           fields={settingsDefaultFields[page.id]}
           values={{
             "App-server 版本": runtime.connection.userAgent ?? "未连接",
-            "当前 branch": runtime.selectedThread?.threadId ?? "未选择线程",
+            "当前 branch": selectedTaskRecord?.gitInfo?.branch ?? "未返回",
             "Auth 状态": authStatusLabel(runtime),
             "客户端版本": desktopVersion,
             "审查视图": runtime.selectedThread?.status ?? "idle",
@@ -1292,11 +1295,11 @@ export function SettingsPage({
             "本地配置目录": runtime.connection.codexHome ?? "未连接",
             "本地环境": runtime.connection.platformOs ?? "未连接",
             "模型与 Provider": providerLabel,
-            "上下文窗口": runtime.selectedThread ? `${runtime.selectedThread.usage.contextWindow} tokens` : "未选择线程",
-            "输入 token": runtime.selectedThread ? String(runtime.selectedThread.usage.promptTokens) : "未选择线程",
-            "输出 token": runtime.selectedThread ? String(runtime.selectedThread.usage.completionTokens) : "未选择线程",
-            "缓存命中率": runtime.selectedThread ? `${selectCacheHitPercent(runtime.selectedThread)}%` : "未选择线程",
-            "费用估算": runtime.selectedThread ? formatCost(runtime.selectedThread.usage.totalCostUsd) : "未选择线程",
+            "上下文窗口": runtime.selectedThread ? `${runtime.selectedThread.usage.contextWindow} tokens` : "未选择任务",
+            "输入 token": runtime.selectedThread ? String(runtime.selectedThread.usage.promptTokens) : "未选择任务",
+            "输出 token": runtime.selectedThread ? String(runtime.selectedThread.usage.completionTokens) : "未选择任务",
+            "缓存命中率": runtime.selectedThread ? `${selectCacheHitPercent(runtime.selectedThread)}%` : "未选择任务",
+            "费用估算": runtime.selectedThread ? formatCost(runtime.selectedThread.usage.totalCostUsd) : "未选择任务",
             "费用明细": runtime.selectedThread?.usage.totalCostUsd ? "来自 app-server usage" : "app-server 未返回费用",
             "工具调用统计": `${activityStats.toolActivityCount} tool runs · ${activityStats.approvalCount} approvals · ${activityStats.traceCount} trace`,
             "统计来源": runtime.selectedThread ? "真实 thread usage" : runtime.connection.status,
@@ -1309,7 +1312,7 @@ export function SettingsPage({
             "hilog 路径": runtime.hcodeSettings?.toolchainReports.find((report) => report.tool === "hilog")?.detected?.resolvedPath ?? "未检测到",
             "配置冲突": Object.keys(runtime.errors).length > 0 ? Object.keys(runtime.errors).join(", ") : "无",
             "重新同步": runtime.docsSummary ? "可用" : "索引未就绪",
-            "远程环境": runtime.selectedThread?.cwd ?? "未选择线程",
+            "远程环境": runtime.selectedThread?.cwd ?? "未选择任务",
             "当前版本": desktopVersion,
             "产品名称": desktopName,
           }}

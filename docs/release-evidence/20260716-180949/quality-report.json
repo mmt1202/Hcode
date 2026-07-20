@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-07-16T10:09:49.9922399Z",
+  "mode": "plan",
+  "repository": "D:\\Hcode",
+  "git": {
+    "diffStat": [
+      " .../src/features/integration/MatureDesktop.tsx     | 83 ++++++++++++++++++++--",
+      " .../apps/hcode-desktop/src/features/layout/App.tsx | 23 ++++--",
+      " codex-rs/apps/hcode-desktop/src/stores/appStore.ts | 12 +++-",
+      " 3 files changed, 108 insertions(+), 10 deletions(-)"
+    ],
+    "status": [
+      " M codex-rs/apps/hcode-desktop/src/features/integration/MatureDesktop.tsx",
+      " M codex-rs/apps/hcode-desktop/src/features/layout/App.tsx",
+      " M codex-rs/apps/hcode-desktop/src/stores/appStore.ts",
+      "?? codex-rs/apps/hcode-desktop/src/features/task-lifecycle-mature/",
+      "?? docs/release-evidence/",
+      "?? examples/",
+      "?? scripts/hcode-quality/"
+    ],
+    "head": "ccd1a29752c4357cb3bdb169ad29a8a4089e4c19"
+  },
+  "checks": [
+    {
+      "id": "rel-017-typecheck",
+      "requirement": "REL-017",
+      "command": "pnpm --filter @hcode/desktop typecheck",
+      "status": "not-run",
+      "exitCode": null,
+      "log": "D:\\Hcode\\docs\\release-evidence\\20260716-180949\\rel-017-typecheck.log",
+      "note": "Use -Mode run to execute this command."
+    },
+    {
+      "id": "rel-018-desktop-tests",
+      "requirement": "REL-018,NFR-005",
+      "command": "pnpm --filter @hcode/desktop test",
+      "status": "not-run",
+      "exitCode": null,
+      "log": "D:\\Hcode\\docs\\release-evidence\\20260716-180949\\rel-018-desktop-tests.log",
+      "note": "Use -Mode run to execute this command."
+    },
+    {
+      "id": "rel-019-production-build",
+      "requirement": "REL-019",
+      "command": "pnpm --filter @hcode/desktop desktop:build",
+      "status": "not-run",
+      "exitCode": null,
+      "log": "D:\\Hcode\\docs\\release-evidence\\20260716-180949\\rel-019-production-build.log",
+      "note": "Use -Mode run to execute this command."
+    },
+    {
+      "id": "rel-020-targeted-rust",
+      "requirement": "REL-020,NFR-003",
+      "command": "just test -p codex-hcode-harmony -p codex-hcode-provider -p codex-hcode-secrets -p codex-hcode-bot -p codex-hcode-docs -p codex-app-server -p codex-app-server-protocol",
+      "status": "not-run",
+      "exitCode": null,
+      "log": "D:\\Hcode\\docs\\release-evidence\\20260716-180949\\rel-020-targeted-rust.log",
+      "note": "Use -Mode run to execute this command."
+    }
+  ],
+  "bundle": {
+    "status": "not-run",
+    "note": "Bundle budget is evaluated only after an explicit production build."
+  },
+  "securityFindings": null,
+  "performance": {
+    "status": "not-run",
+    "note": "Interactive startup, memory, timeline, search, diff, and index measurements require a clean target-host run. Record them with the performance checklist; this script never fabricates timings."
+  },
+  "declaration": "Only entries with status passed or failed were executed in this invocation. not-run means no execution claim is made."
+}

@@ -1,62 +1,85 @@
+import { CalendarClock, FolderOpen, Pause, Play, Plus, RotateCw, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
-import { useEffect, useState } from "react";
-import type { ThreadGoalStatus } from "../../generated/app-server/v2/ThreadGoalStatus";
-import { selectBotPlatformStats } from "../bots/botIntegrationModels";
-import { SettingsDataList } from "../settings/pages/SettingsDataList";
-import { selectThreadActivityStats } from "../threads/threadActivityStats";
+import type { DesktopAutomationController } from "../scheduled/useDesktopAutomations";
+import type { AutomationCadence, DesktopAutomation, DesktopAutomationDraft } from "../scheduled/automationTypes";
 
-export function ScheduledPage({ runtime }: { runtime: AppServerRuntimeController }) {
-  const runningThreadCount = (runtime.threadList?.data ?? []).filter((thread) => thread.status.type === "active").length;
-  const goal = runtime.selectedThreadGoal;
-  const activityStats = selectThreadActivityStats(runtime.selectedThread, runtime.pendingApprovals);
-  const botStats = selectBotPlatformStats(runtime.botStatus?.connections);
-  const [objective, setObjective] = useState(goal?.objective ?? "");
-  const [tokenBudget, setTokenBudget] = useState(goal?.tokenBudget ? String(goal.tokenBudget) : "");
-  const [goalStatus, setGoalStatus] = useState<ThreadGoalStatus>(goal?.status ?? "active");
+const cadenceLabels: Record<AutomationCadence, string> = {
+  daily: "每天",
+  hourly: "每小时",
+  once: "仅一次",
+  weekly: "每周",
+};
+
+function toLocalDateTime(timestamp: number) {
+  const date = new Date(timestamp - new Date(timestamp).getTimezoneOffset() * 60_000);
+  return date.toISOString().slice(0, 16);
+}
+
+function defaultDraft(runtime: AppServerRuntimeController): DesktopAutomationDraft {
+  return {
+    cadence: "once",
+    cwd: runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? "",
+    enabled: true,
+    name: "",
+    nextRunAt: Date.now() + 60 * 60_000,
+    prompt: "",
+  };
+}
+
+function automationDraft(automation: DesktopAutomation): DesktopAutomationDraft {
+  return {
+    cadence: automation.cadence,
+    cwd: automation.cwd,
+    enabled: automation.enabled,
+    id: automation.id,
+    name: automation.name,
+    nextRunAt: automation.nextRunAt,
+    prompt: automation.prompt,
+  };
+}
+
+export function ScheduledPage({ automations, runtime }: {
+  automations: DesktopAutomationController;
+  runtime: AppServerRuntimeController;
+}) {
+  const [draft, setDraft] = useState<DesktopAutomationDraft>(() => defaultDraft(runtime));
+  const [editorOpen, setEditorOpen] = useState(false);
   const [operationState, setOperationState] = useState<string | null>(null);
+  const sorted = useMemo(
+    () => [...automations.automations].sort((left, right) => left.nextRunAt - right.nextRunAt),
+    [automations.automations],
+  );
 
-  useEffect(() => {
-    setObjective(goal?.objective ?? "");
-    setTokenBudget(goal?.tokenBudget ? String(goal.tokenBudget) : "");
-    setGoalStatus(goal?.status ?? "active");
-  }, [goal]);
+  function openNew() {
+    setDraft(defaultDraft(runtime));
+    setEditorOpen(true);
+    setOperationState(null);
+  }
 
-  async function saveGoal() {
-    if (!runtime.selectedThreadId) {
-      setOperationState("请先选择真实线程");
-      return;
-    }
-
-    setOperationState("正在保存线程目标...");
+  async function saveDraft() {
+    setOperationState("正在保存…");
     try {
-      await runtime.setSelectedThreadGoal({
-        objective: objective.trim() || null,
-        status: goalStatus,
-        tokenBudget: tokenBudget.trim() ? Number(tokenBudget) : null,
-      });
-      setOperationState("线程目标已保存");
+      await automations.save(draft);
+      setEditorOpen(false);
+      setOperationState("已保存");
     } catch (error) {
-      setOperationState(error instanceof Error ? error.message : "保存线程目标失败");
+      setOperationState(error instanceof Error ? error.message : "保存失败");
     }
   }
 
-  async function clearGoal() {
-    setOperationState("正在清除线程目标...");
-    try {
-      await runtime.clearSelectedThreadGoal();
-      setOperationState("线程目标已清除");
-    } catch (error) {
-      setOperationState(error instanceof Error ? error.message : "清除线程目标失败");
-    }
+  async function chooseWorkspace() {
+    const cwd = await window.hcodeDesktop?.selectWorkspaceDirectory();
+    if (cwd) setDraft((current) => ({ ...current, cwd }));
   }
 
-  async function refreshBot() {
-    setOperationState("正在刷新 Bot 状态...");
+  async function runNow(automation: DesktopAutomation) {
+    setOperationState(`正在启动“${automation.name}”…`);
     try {
-      const response = await runtime.controlBot({ action: "refresh", platform: null });
-      setOperationState(response.message);
+      await automations.runNow(automation);
+      setOperationState("已通过 Codex app-server 启动真实任务");
     } catch (error) {
-      setOperationState(error instanceof Error ? error.message : "刷新 Bot 状态失败");
+      setOperationState(error instanceof Error ? error.message : "启动失败");
     }
   }
 
@@ -64,143 +87,56 @@ export function ScheduledPage({ runtime }: { runtime: AppServerRuntimeController
     <div className="workspace-page scheduled-page">
       <header className="workspace-page-header">
         <div>
-          <h2>已安排任务</h2>
-          <p>展示当前 app-server 已返回的线程、审批、Bot readiness 和任务相关状态。</p>
+          <h2>已安排</h2>
+          <p>到期后创建真实 Codex 任务；命令、文件修改和审批继续走现有 Agent Core。</p>
         </div>
         <div className="workspace-page-actions">
-          <span className="settings-state-pill">{runtime.connection.status}</span>
-          <button type="button" className="workspace-action-button" onClick={() => void runtime.refresh()}>
-            刷新
-          </button>
-          <button type="button" className="workspace-action-button" onClick={() => void refreshBot()}>
-            Bot 状态
-          </button>
+          <button className="workspace-action-button" type="button" onClick={() => void automations.refresh()}><RotateCw size={15} />刷新</button>
+          <button className="workspace-action-button primary" type="button" onClick={openNew}><Plus size={15} />新建</button>
         </div>
       </header>
 
-      {operationState ? <p className="integration-note">{operationState}</p> : null}
+      {operationState || automations.error ? <p className="integration-note">{operationState ?? automations.error}</p> : null}
 
-      <section className="workspace-metric-grid">
-        <div>
-          <span>Threads</span>
-          <strong>{runtime.threadList?.data.length ?? 0}</strong>
-        </div>
-        <div>
-          <span>Active</span>
-          <strong>{runningThreadCount}</strong>
-        </div>
-        <div>
-          <span>Approvals</span>
-          <strong>{activityStats.approvalCount}</strong>
-        </div>
-        <div>
-          <span>Tool runs</span>
-          <strong>{activityStats.toolActivityCount}</strong>
-        </div>
-        <div>
-          <span>Goal tokens</span>
-          <strong>{goal ? `${goal.tokensUsed}/${goal.tokenBudget ?? "--"}` : "--"}</strong>
-        </div>
-      </section>
-
-      <SettingsDataList
-        title="Current thread goal"
-        emptyLabel="当前线程没有返回 goal。"
-        items={goal ? [
-          {
-            id: goal.threadId,
-            label: goal.objective,
-            meta: `${goal.tokensUsed} tokens · ${goal.timeUsedSeconds}s used`,
-            status: goal.status,
-            details: [
-              `tokenBudget: ${goal.tokenBudget ?? "--"}`,
-              `createdAt: ${new Date(goal.createdAt * 1000).toLocaleString("zh-CN")}`,
-              `updatedAt: ${new Date(goal.updatedAt * 1000).toLocaleString("zh-CN")}`,
-            ],
-            badges: ["thread/goal/get"],
-          },
-        ] : []}
-      />
-
-      <section className="settings-field-group">
-        <header className="settings-card-header">
-          <div>
-            <h2>Thread goal control</h2>
-            <p>通过真实 <code>thread/goal/set</code> 和 <code>thread/goal/clear</code> 管理当前线程目标。</p>
+      {editorOpen ? (
+        <section className="automation-editor">
+          <header><div><h3>{draft.id ? "编辑安排" : "新建安排"}</h3><p>HCode 在桌面后台运行时会按本地时间启动任务。</p></div></header>
+          <div className="automation-form-grid">
+            <label><span>名称</span><input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="例如：每天检查 HarmonyOS 构建" /></label>
+            <label><span>执行频率</span><select value={draft.cadence} onChange={(event) => setDraft((current) => ({ ...current, cadence: event.target.value as AutomationCadence }))}>{Object.entries(cadenceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label><span>下次执行</span><input type="datetime-local" value={toLocalDateTime(draft.nextRunAt)} onChange={(event) => setDraft((current) => ({ ...current, nextRunAt: new Date(event.target.value).getTime() }))} /></label>
+            <label className="automation-workspace-field"><span>工作区</span><div><input value={draft.cwd} onChange={(event) => setDraft((current) => ({ ...current, cwd: event.target.value }))} /><button type="button" aria-label="选择工作区" onClick={() => void chooseWorkspace()}><FolderOpen size={16} /></button></div></label>
+            <label className="automation-prompt-field"><span>任务指令</span><textarea rows={5} value={draft.prompt} onChange={(event) => setDraft((current) => ({ ...current, prompt: event.target.value }))} placeholder="描述要由 Codex 完成的真实开发任务" /></label>
           </div>
-          <div className="settings-button-row">
-            <button type="button" onClick={() => void saveGoal()}>保存目标</button>
-            <button type="button" onClick={() => void clearGoal()} disabled={!goal}>清除目标</button>
-          </div>
-        </header>
-        <div className="settings-inline-form">
-          <label>
-            <span>Objective</span>
-            <input value={objective} onChange={(event) => setObjective(event.target.value)} />
-          </label>
-          <label>
-            <span>Status</span>
-            <select value={goalStatus} onChange={(event) => setGoalStatus(event.target.value as ThreadGoalStatus)}>
-              <option value="active">active</option>
-              <option value="paused">paused</option>
-              <option value="blocked">blocked</option>
-              <option value="usageLimited">usage limited</option>
-              <option value="budgetLimited">budget limited</option>
-              <option value="complete">complete</option>
-            </select>
-          </label>
-          <label>
-            <span>Token budget</span>
-            <input inputMode="numeric" value={tokenBudget} onChange={(event) => setTokenBudget(event.target.value.replace(/[^\d]/g, ""))} />
-          </label>
-        </div>
-      </section>
+          <footer><button type="button" onClick={() => setEditorOpen(false)}>取消</button><button className="primary" type="button" disabled={!draft.name.trim() || !draft.cwd.trim() || !draft.prompt.trim() || !Number.isFinite(draft.nextRunAt)} onClick={() => void saveDraft()}>保存安排</button></footer>
+        </section>
+      ) : null}
 
-      <SettingsDataList
-        title="Real task inputs"
-        emptyLabel="app-server 当前没有返回线程或审批数据。"
-        items={[
-          ...((runtime.threadList?.data ?? []).slice(0, 8).map((thread) => ({
-            id: `thread:${thread.id}`,
-            label: thread.name ?? thread.preview ?? "未命名线程",
-            meta: thread.preview ?? thread.modelProvider,
-            status: thread.status.type,
-            badges: ["thread", thread.modelProvider],
-          }))),
-          ...runtime.pendingApprovals.slice(0, 8).map((approval) => ({
-            id: `approval:${approval.id}`,
-            label: approval.title,
-            meta: approval.description,
-            status: approval.method,
-            badges: ["approval"],
-          })),
-        ]}
-      />
+      {automations.loading ? <div className="workspace-empty-state">正在读取已安排任务…</div> : null}
+      {!automations.loading && sorted.length === 0 ? (
+        <div className="workspace-empty-state automation-empty"><CalendarClock size={28} /><h3>还没有已安排任务</h3><p>创建一个定时任务，HCode 会在后台通过真实 app-server 启动它。</p><button type="button" onClick={openNew}>新建安排</button></div>
+      ) : null}
 
-      <SettingsDataList
-        title="Automation sources"
-        emptyLabel="当前没有自动化来源。"
-        items={[
-          {
-            id: "scheduled-jobs",
-            label: "Thread queue",
-            meta: `${runtime.threadList?.data.length ?? 0} threads returned by app-server`,
-            status: runtime.connection.status,
-          },
-          {
-            id: "multi-agent-queue",
-            label: "Thread tool activity",
-            meta: `${activityStats.toolActivityCount} tool runs · ${activityStats.approvalCount} pending approvals · ${activityStats.traceCount} trace items`,
-            status: activityStats.toolActivityCount || activityStats.approvalCount ? "active" : "empty",
-          },
-          {
-            id: "remote-tasks",
-            label: "Bot control",
-            meta: runtime.botStatus ? `${botStats.readyPlatforms}/${botStats.totalPlatforms} 已就绪 · ${botStats.configuredCredentials}/${botStats.totalPlatforms} 凭证` : "Bot 状态未配置",
-            status: runtime.botStatus?.enabled ? "enabled" : "disabled",
-          },
-        ]}
-      />
+      <div className="automation-list">
+        {sorted.map((automation) => (
+          <article className="automation-card" key={automation.id}>
+            <div className="automation-card-icon"><CalendarClock size={19} /></div>
+            <div className="automation-card-body">
+              <header><div><h3>{automation.name}</h3><p>{cadenceLabels[automation.cadence]} · {new Date(automation.nextRunAt).toLocaleString("zh-CN")}</p></div><span className={automation.enabled ? "enabled" : "paused"}>{automation.enabled ? "已启用" : "已暂停"}</span></header>
+              <p className="automation-prompt">{automation.prompt}</p>
+              <p className="automation-path" title={automation.cwd}>{automation.cwd}</p>
+              {automation.lastError ? <p className="automation-error">{automation.lastError}</p> : null}
+              {automation.lastRunAt ? <small>上次运行：{new Date(automation.lastRunAt).toLocaleString("zh-CN")}{automation.lastThreadId ? ` · ${automation.lastThreadId}` : ""}</small> : null}
+            </div>
+            <div className="automation-actions">
+              <button type="button" title="立即运行" onClick={() => void runNow(automation)}><Play size={15} /></button>
+              <button type="button" title={automation.enabled ? "暂停" : "启用"} onClick={() => void automations.save({ ...automationDraft(automation), enabled: !automation.enabled })}>{automation.enabled ? <Pause size={15} /> : <Play size={15} />}</button>
+              <button type="button" onClick={() => { setDraft(automationDraft(automation)); setEditorOpen(true); }}>编辑</button>
+              <button className="danger" type="button" title="删除" onClick={() => void automations.remove(automation.id)}><Trash2 size={15} /></button>
+            </div>
+          </article>
+        ))}
+      </div>
     </div>
   );
 }

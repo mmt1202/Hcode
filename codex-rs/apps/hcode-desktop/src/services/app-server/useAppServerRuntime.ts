@@ -2,12 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { AppServerRuntimeClient } from './runtimeClient';
 import { AppServerMethods } from './methods';
 import { useAppStore } from '@/stores/appStore';
+import {
+  approvalRequestKey,
+  commandApprovalResponse,
+  fileChangeApprovalResponse,
+  permissionApprovalResponse,
+} from './approvalResponses';
+import { reconnectDelayMs } from './reconnectPolicy';
 
 const AUTO_APPROVE = false;
 
 export function useAppServerRuntime() {
   const wsUrl = useAppStore((s) => s.wsUrl);
   const setConnectionStatus = useAppStore((s) => s.setConnectionStatus);
+  const setRuntimeConnection = useAppStore((s) => s.setRuntimeConnection);
   const setServerInfo = useAppStore((s) => s.setServerInfo);
   const upsertThread = useAppStore((s) => s.upsertThread);
   const removeThread = useAppStore((s) => s.removeThread);
@@ -17,8 +25,11 @@ export function useAppServerRuntime() {
   const setItemOutput = useAppStore((s) => s.setItemOutput);
   const setDiff = useAppStore((s) => s.setDiff);
   const setWarning = useAppStore((s) => s.setWarning);
+  const setModels = useAppStore((s) => s.setModels);
   const addPendingApproval = useAppStore((s) => s.addPendingApproval);
   const removePendingApproval = useAppStore((s) => s.removePendingApproval);
+  const addPendingUserInput = useAppStore((s) => s.addPendingUserInput);
+  const removePendingUserInput = useAppStore((s) => s.removePendingUserInput);
 
   const clientRef = useRef<AppServerRuntimeClient | null>(null);
   const methodsRef = useRef<AppServerMethods | null>(null);
@@ -27,19 +38,107 @@ export function useAppServerRuntime() {
   useEffect(() => {
     const client = new AppServerRuntimeClient(wsUrl);
     const methods = new AppServerMethods(client);
+    let disposed = false;
+    let connecting = false;
+    let reconnectAttempt = 0;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     clientRef.current = client;
     methodsRef.current = methods;
 
+    const scheduleReconnect = () => {
+      if (disposed || connecting || reconnectTimer) return;
+      const attempt = reconnectAttempt++;
+      const delay = reconnectDelayMs(attempt);
+      const details = client.getConnectionDetails();
+      setRuntimeConnection(details, attempt + 1, Date.now() + delay);
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void initializeRuntime();
+      }, delay);
+    };
+
+    const initializeRuntime = async () => {
+      if (disposed || connecting) return;
+      connecting = true;
+      try {
+        await client.connect();
+        const resp = await methods.initialize({
+          clientInfo: {
+            name: 'hcode-desktop',
+            title: 'HCode Desktop',
+            version: '0.1.0',
+          },
+          capabilities: {
+            experimentalApi: true,
+            requestAttestation: false,
+          },
+        });
+        if (disposed) return;
+        setServerInfo({
+          codexHome: resp.codexHome,
+          platformOs: resp.platformOs,
+        });
+        client.notify('initialized');
+        const [threads, models] = await Promise.all([
+          methods.threadList({
+            limit: 100,
+            sortKey: 'updated_at',
+            sortDirection: 'desc',
+            sourceKinds: ['cli', 'vscode', 'exec', 'appServer', 'subAgent', 'subAgentReview', 'subAgentCompact', 'subAgentThreadSpawn', 'subAgentOther', 'unknown'],
+          }),
+          methods.modelList({ limit: 100 }),
+        ]);
+        if (disposed) return;
+        threads.data.forEach(upsertThread);
+        const activeThreadId = useAppStore.getState().activeThreadId;
+        if (activeThreadId && threads.data.some((thread) => thread.id === activeThreadId)) {
+          try {
+            const restored = await methods.threadRead({ threadId: activeThreadId, includeTurns: true });
+            upsertThread(restored.thread);
+            restored.thread.turns.forEach((turn) => {
+              upsertTurn(restored.thread.id, turn);
+              turn.items.forEach((item) => upsertItem(restored.thread.id, turn.id, item));
+            });
+          } catch (error) {
+            setWarning(`当前任务未能恢复完整时间线：${error instanceof Error ? error.message : String(error)}`);
+          }
+        }
+        setModels(models.data);
+        reconnectAttempt = 0;
+        setRuntimeConnection(client.getConnectionDetails());
+        setIsReady(true);
+      } catch (err) {
+        if (!disposed) {
+          console.error('[AppServer] init failed:', err instanceof Error ? err.message : String(err));
+          setConnectionStatus('error');
+        }
+      } finally {
+        connecting = false;
+        if (!disposed && client.getStatus() !== 'connected') {
+          scheduleReconnect();
+        }
+      }
+    };
+
     // Track connection status
-    const unsubStatus = client.onStatusChange((status) => {
-      setConnectionStatus(status);
-      if (status !== 'connected') setIsReady(false);
+    const unsubStatus = client.onStatusChange((details) => {
+      setConnectionStatus(details.status);
+      setRuntimeConnection(details);
+      if (details.status !== 'connected') {
+        setIsReady(false);
+        scheduleReconnect();
+      }
     });
 
     // --- Notification handlers ---
 
     client.onNotification('thread/started', (params) => {
       upsertThread(params.thread);
+    });
+
+    client.onNotification('thread/status/changed', (params) => {
+      const thread = useAppStore.getState().threads.get(params.threadId);
+      if (thread) upsertThread({ ...thread, status: params.status });
     });
 
     client.onNotification('thread/archived', (params) => {
@@ -113,17 +212,19 @@ export function useAppServerRuntime() {
     // --- Server request handlers ---
 
     client.onServerRequest('item/commandExecution/requestApproval', (params) => {
+      const requestId = approvalRequestKey(params.itemId, params.approvalId);
       if (AUTO_APPROVE) {
-        return Promise.resolve({ decision: 'approve' });
+        return Promise.resolve(commandApprovalResponse('approve'));
       }
-      return new Promise<{ decision: 'approve' | 'deny' }>((resolve) => {
+      return new Promise((resolve) => {
         addPendingApproval({
-          requestId: params.itemId,
+          requestId,
+          threadId: params.threadId,
           type: 'commandExecution',
           payload: params,
           resolve: (decision) => {
-            removePendingApproval(params.itemId);
-            resolve({ decision });
+            removePendingApproval(requestId);
+            resolve(commandApprovalResponse(decision));
           },
         });
       });
@@ -131,16 +232,17 @@ export function useAppServerRuntime() {
 
     client.onServerRequest('item/fileChange/requestApproval', (params) => {
       if (AUTO_APPROVE) {
-        return Promise.resolve({ decision: 'approve' });
+        return Promise.resolve(fileChangeApprovalResponse('approve'));
       }
-      return new Promise<{ decision: 'approve' | 'deny' }>((resolve) => {
+      return new Promise((resolve) => {
         addPendingApproval({
           requestId: params.itemId,
+          threadId: params.threadId,
           type: 'fileChange',
           payload: params,
           resolve: (decision) => {
             removePendingApproval(params.itemId);
-            resolve({ decision });
+            resolve(fileChangeApprovalResponse(decision));
           },
         });
       });
@@ -148,64 +250,42 @@ export function useAppServerRuntime() {
 
     client.onServerRequest('item/permissions/requestApproval', (params) => {
       if (AUTO_APPROVE) {
-        return Promise.resolve({ decision: 'approve' });
+        return Promise.resolve(permissionApprovalResponse('approve', params.permissions));
       }
-      return new Promise<{ decision: 'approve' | 'deny' }>((resolve) => {
+      return new Promise((resolve) => {
         addPendingApproval({
           requestId: params.itemId,
+          threadId: params.threadId,
           type: 'permissions',
           payload: params,
           resolve: (decision) => {
             removePendingApproval(params.itemId);
-            resolve({ decision });
+            resolve(permissionApprovalResponse(decision, params.permissions));
           },
         });
       });
     });
 
     client.onServerRequest('item/tool/requestUserInput', (params) => {
-      return new Promise<{ decision: 'approve' | 'deny' }>((resolve) => {
-        addPendingApproval({
+      return new Promise((resolve) => {
+        addPendingUserInput({
           requestId: params.itemId,
-          type: 'userInput',
-          payload: params,
-          resolve: (decision) => {
-            removePendingApproval(params.itemId);
-            resolve({ decision });
+          threadId: params.threadId,
+          questions: params.questions,
+          resolve: (response) => {
+            removePendingUserInput(params.itemId);
+            resolve(response);
           },
         });
       });
     });
 
     // --- Connect and initialize ---
-    client
-      .connect()
-      .then(() =>
-        methods.initialize({
-          clientInfo: {
-            name: 'hcode-desktop',
-            title: 'HCode Desktop',
-            version: '0.1.0',
-          },
-          capabilities: {
-            experimentalApi: true,
-            requestAttestation: false,
-          },
-        }),
-      )
-      .then((resp) => {
-        setServerInfo({
-          codexHome: resp.codexHome,
-          platformOs: resp.platformOs,
-        });
-        setIsReady(true);
-      })
-      .catch((err: Error) => {
-        console.error('[AppServer] init failed:', err.message);
-        setConnectionStatus('error');
-      });
+    void initializeRuntime();
 
     return () => {
+      disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       unsubStatus();
       client.disconnect();
     };

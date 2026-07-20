@@ -1,12 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAppStore } from '@/stores/appStore';
 import ProjectAnalysisPanel from '@/features/hcode/ProjectAnalysisPanel';
 import DiagnosticsPanel from '@/features/hcode/DiagnosticsPanel';
 import MigrationPanel from '@/features/hcode/MigrationPanel';
 import DocsSearchPanel from '@/features/hcode/DocsSearchPanel';
+import ToolchainPanel from '@/features/hcode/ToolchainPanel';
+import WorkspaceFilesPanel from './WorkspaceFilesPanel';
+import { TaskLifecycleSurface } from '@/features/integration/TaskLifecycleSurface';
+import { ProjectsRuntimeSurface, TerminalRuntimeSurface } from '@/features/integration';
 
 const TABS = [
   { id: 'changes', label: '变更' },
+  { id: 'terminal', label: '终端' },
+  { id: 'task', label: '任务' },
+  { id: 'project', label: '项目' },
   { id: 'hcode', label: 'HCode' },
   { id: 'files', label: '文件' },
 ] as const;
@@ -20,9 +27,19 @@ const HCODE_SUBTABS = [
 ] as const;
 
 export default function Inspector() {
-  const [visible, setVisible] = useState(true);
+  const visible = useAppStore((state) => state.inspectorOpen);
+  const setVisible = useAppStore((state) => state.setInspectorOpen);
   const [activeTab, setActiveTab] = useState<typeof TABS[number]['id']>('changes');
   const [hcodeSubtab, setHcodeSubtab] = useState<typeof HCODE_SUBTABS[number]['id']>('analysis');
+
+  useEffect(() => {
+    const selectTab = (event: Event) => {
+      const tab = (event as CustomEvent<string>).detail;
+      if (TABS.some((candidate) => candidate.id === tab)) setActiveTab(tab as typeof TABS[number]['id']);
+    };
+    window.addEventListener('hcode:inspector-tab', selectTab);
+    return () => window.removeEventListener('hcode:inspector-tab', selectTab);
+  }, []);
 
   const activeThreadId = useAppStore((s) => s.activeThreadId);
   const turnsByThread = useAppStore((s) => s.turnsByThread);
@@ -36,46 +53,23 @@ export default function Inspector() {
 
   if (!visible) {
     return (
-      <div style={{
-        width: 32,
-        borderLeft: '1px solid var(--border-color)',
-        background: 'var(--bg-secondary)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        cursor: 'pointer',
-        flexShrink: 0,
-      }} onClick={() => setVisible(true)}>
-        <span style={{ transform: 'rotate(90deg)', fontSize: 12, color: 'var(--text-muted)' }}>
-          ›
-        </span>
-      </div>
+      <button className="desktop-inspector-collapsed" type="button" onClick={() => setVisible(true)} aria-label="打开 Inspector" title="打开 Inspector">
+        <span>‹</span>
+      </button>
     );
   }
 
   return (
-    <div style={{
-      width: 'var(--inspector-width, 320px)',
-      borderLeft: '1px solid var(--border-color)',
-      background: 'var(--bg-secondary)',
-      display: 'flex',
-      flexDirection: 'column',
-      flexShrink: 0,
-    }}>
+    <aside className="desktop-inspector" aria-label="Inspector">
       {/* Header with tabs */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '6px 8px',
-        borderBottom: '1px solid var(--border-color)',
-        gap: 4,
-      }}>
-        <div style={{ display: 'flex', gap: 4, flex: 1 }}>
+      <div className="desktop-inspector__header">
+        <div className="desktop-inspector__tabs" role="tablist" aria-label="Inspector 面板">
           {TABS.map((tab) => (
             <button
               key={tab.id}
               className={`btn btn-ghost btn-sm`}
+              role="tab"
+              aria-selected={activeTab === tab.id}
               style={{
                 background: activeTab === tab.id ? 'var(--bg-tertiary)' : undefined,
                 fontSize: 11,
@@ -86,13 +80,13 @@ export default function Inspector() {
             </button>
           ))}
         </div>
-        <button className="btn btn-ghost btn-sm" onClick={() => setVisible(false)} style={{ fontSize: 11 }}>
+        <button className="btn btn-ghost btn-sm" onClick={() => setVisible(false)} aria-label="折叠 Inspector" title="折叠 Inspector">
           ›
         </button>
       </div>
 
       {/* Content */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '8px' }}>
+      <div className="desktop-inspector__content">
         {activeTab === 'changes' && (
           <div>
             {diff ? (
@@ -112,6 +106,12 @@ export default function Inspector() {
             )}
           </div>
         )}
+
+        {activeTab === 'terminal' && <TerminalRuntimeSurface />}
+
+        {activeTab === 'task' && <TaskLifecycleSurface />}
+
+        {activeTab === 'project' && <ProjectsRuntimeSurface />}
 
         {activeTab === 'hcode' && (
           <div>
@@ -134,23 +134,13 @@ export default function Inspector() {
             {hcodeSubtab === 'analysis' && <ProjectAnalysisPanel />}
             {hcodeSubtab === 'diagnostics' && <DiagnosticsPanel />}
             {hcodeSubtab === 'migration' && <MigrationPanel />}
-            {hcodeSubtab === 'tools' && (
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                <div className="badge badge-warning" style={{ marginBottom: 8 }}>待接入后端</div>
-                <p>工具检测与构建功能即将上线</p>
-              </div>
-            )}
+            {hcodeSubtab === 'tools' && <ToolchainPanel />}
             {hcodeSubtab === 'docs' && <DocsSearchPanel />}
           </div>
         )}
 
-        {activeTab === 'files' && (
-          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            <div className="badge badge-warning" style={{ marginBottom: 8 }}>待接入后端</div>
-            <p>文件浏览器即将上线</p>
-          </div>
-        )}
+        {activeTab === 'files' && <WorkspaceFilesPanel />}
       </div>
-    </div>
+    </aside>
   );
 }

@@ -166,41 +166,114 @@ function ReasoningItem({ item }: { item: DisplayItem }) {
 function ApprovalItem({ item }: { item: DisplayItem }) {
   if (!item.approval) return null;
 
+  const payload = item.approval.payload as {
+    command?: string | null;
+    cwd?: string | null;
+    reason?: string | null;
+    grantRoot?: string | null;
+    permissions?: unknown;
+  };
+  const title = item.approval.type === 'commandExecution'
+    ? '运行命令'
+    : item.approval.type === 'fileChange'
+      ? '应用文件修改'
+      : '授予额外权限';
+  const primary = payload.command ?? payload.grantRoot ?? payload.reason;
   const payloadStr = JSON.stringify(item.approval.payload, null, 2);
 
   return (
     <div style={{ padding: '4px 16px' }}>
-      <div className="card" style={{ borderColor: 'var(--warning)' }}>
-        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8, color: 'var(--warning)' }}>
-          需要批准 — {item.approval.type}
-        </div>
-        <pre style={{
-          fontSize: 11,
-          maxHeight: 120,
-          overflow: 'auto',
-          background: 'var(--bg-primary)',
-          padding: '6px 8px',
-          borderRadius: 'var(--radius-sm)',
-          border: '1px solid var(--border-color)',
-          marginBottom: 10,
-        }}>
-          {payloadStr.slice(0, 800)}
-        </pre>
-        <div style={{ display: 'flex', gap: 8 }}>
+      <div className="approval-card">
+        <div className="approval-card__eyebrow">需要你的批准</div>
+        <strong className="approval-card__title">{title}</strong>
+        {primary && <div className="approval-card__command">{primary}</div>}
+        {payload.cwd && <div className="approval-card__meta">工作目录 · {payload.cwd}</div>}
+        {item.approval.type === 'permissions' && payload.permissions != null && (
+          <details className="approval-card__details">
+            <summary>查看请求的权限</summary>
+            <pre>{JSON.stringify(payload.permissions, null, 2)}</pre>
+          </details>
+        )}
+        {!primary && item.approval.type !== 'permissions' && (
+          <details className="approval-card__details">
+            <summary>查看请求详情</summary>
+            <pre>{payloadStr.slice(0, 1200)}</pre>
+          </details>
+        )}
+        <div className="approval-card__actions">
           <button
-            className="btn btn-primary btn-sm"
-            onClick={() => item.approval!.resolve('approve')}
-          >
-            批准
-          </button>
-          <button
-            className="btn btn-danger btn-sm"
+            className="btn btn-ghost btn-sm"
             onClick={() => item.approval!.resolve('deny')}
           >
             拒绝
           </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => item.approval!.resolve('approveForSession')}
+          >
+            本次任务允许
+          </button>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() => item.approval!.resolve('approve')}
+          >
+            仅允许这一次
+          </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function UserInputItem({ item }: { item: DisplayItem }) {
+  const [answers, setAnswers] = React.useState<Record<string, string>>({});
+  const request = item.userInput;
+  if (!request) return null;
+
+  const complete = request.questions.every((question) => Boolean(answers[question.id]?.trim()));
+  const submit = () => {
+    request.resolve({
+      answers: Object.fromEntries(
+        request.questions.map((question) => [question.id, { answers: [answers[question.id].trim()] }]),
+      ),
+    });
+  };
+
+  return (
+    <div style={{ padding: '4px 16px' }}>
+      <section className="user-input-card" aria-label="HCode 需要补充信息">
+        <div className="approval-card__eyebrow">HCode 需要补充信息</div>
+        {request.questions.map((question) => (
+          <fieldset key={question.id} className="user-input-card__question">
+            <legend>{question.header}</legend>
+            <p>{question.question}</p>
+            {question.options?.map((option) => (
+              <label key={option.label} className="user-input-card__option">
+                <input
+                  type="radio"
+                  name={`${request.requestId}-${question.id}`}
+                  checked={answers[question.id] === option.label}
+                  onChange={() => setAnswers((current) => ({ ...current, [question.id]: option.label }))}
+                />
+                <span><strong>{option.label}</strong><small>{option.description}</small></span>
+              </label>
+            ))}
+            {(!question.options || question.isOther) && (
+              <input
+                className="input"
+                type={question.isSecret ? 'password' : 'text'}
+                value={question.options?.some((option) => option.label === answers[question.id]) ? '' : (answers[question.id] ?? '')}
+                placeholder={question.isOther ? '其他答案' : '请输入答案'}
+                autoComplete={question.isSecret ? 'off' : undefined}
+                onChange={(event) => setAnswers((current) => ({ ...current, [question.id]: event.target.value }))}
+              />
+            )}
+          </fieldset>
+        ))}
+        <div className="approval-card__actions">
+          <button className="btn btn-primary btn-sm" disabled={!complete} onClick={submit}>提交答案</button>
+        </div>
+      </section>
     </div>
   );
 }
@@ -230,6 +303,7 @@ function renderDisplayItem(item: DisplayItem) {
     case 'fileChange':    return <FileChangeItem key={item.id} item={item} />;
     case 'reasoning':     return <ReasoningItem key={item.id} item={item} />;
     case 'approval':      return <ApprovalItem key={item.id} item={item} />;
+    case 'userInput':     return <UserInputItem key={item.id} item={item} />;
     case 'warning':       return <WarningBanner key={item.id} item={item} />;
     default:              return null;
   }
@@ -258,7 +332,7 @@ export default function Transcript() {
         gap: 8,
       }}>
         <div style={{ fontSize: 32 }}>HCode</div>
-        <div style={{ fontSize: 14 }}>选择或新建一个对话线程</div>
+        <div style={{ fontSize: 14 }}>选择一个项目任务，或从下方开始新任务</div>
       </div>
     );
   }
@@ -275,7 +349,7 @@ export default function Transcript() {
     }}>
       {items.length === 0 ? (
         <div style={{ padding: 32, color: 'var(--text-muted)', textAlign: 'center', fontSize: 13 }}>
-          空线程 — 发送消息开始对话
+          发送第一条消息后，这个任务会保存到当前项目中
         </div>
       ) : (
         items.map(renderDisplayItem)

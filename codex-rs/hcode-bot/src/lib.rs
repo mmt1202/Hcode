@@ -6,7 +6,16 @@
 
 use serde::Deserialize;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::collections::HashSet;
+
+mod automation;
+mod gateway;
+mod state;
+
+pub use automation::*;
+pub use gateway::*;
+pub use state::*;
 
 /// Approval mode mirrors Codex approval policy at the bot level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,6 +37,29 @@ pub enum BotQueueMode {
     DropWhenBusy,
     /// Interrupt current task with new message.
     Interrupt,
+}
+
+/// The action the runtime should take for an incoming message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BotQueueAction {
+    ProcessNow,
+    Enqueue,
+    Drop,
+    Interrupt,
+}
+
+impl BotQueueMode {
+    /// Chooses a deterministic action without performing any task cancellation.
+    pub fn action_for(self, is_busy: bool) -> BotQueueAction {
+        if !is_busy {
+            return BotQueueAction::ProcessNow;
+        }
+        match self {
+            Self::Sequential => BotQueueAction::Enqueue,
+            Self::DropWhenBusy => BotQueueAction::Drop,
+            Self::Interrupt => BotQueueAction::Interrupt,
+        }
+    }
 }
 
 /// Supported chat platform connectors.
@@ -60,6 +92,28 @@ pub struct BotConnection {
     pub endpoint: Option<String>,
 }
 
+/// Runtime readiness that never claims an SDK connection exists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BotRuntimeStatus {
+    Disabled,
+    MissingCredential,
+    Unconnected,
+}
+
+impl BotConnection {
+    /// Reports configuration readiness only; this crate never opens a platform connection.
+    pub fn runtime_status(&self) -> BotRuntimeStatus {
+        if !self.enabled {
+            BotRuntimeStatus::Disabled
+        } else if !has_credential_reference(self) {
+            BotRuntimeStatus::MissingCredential
+        } else {
+            BotRuntimeStatus::Unconnected
+        }
+    }
+}
+
 /// Access control lists for who can talk to the bot.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BotAccessControl {
@@ -75,6 +129,80 @@ pub struct BotAccessControl {
     /// Administrators with full control.
     #[serde(default)]
     pub admins: Vec<String>,
+}
+
+/// The origin identity carried by an incoming platform message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BotSender {
+    pub user_id: String,
+    pub group_id: Option<String>,
+}
+
+impl BotSender {
+    pub fn direct(user_id: impl Into<String>) -> Self {
+        Self {
+            user_id: user_id.into(),
+            group_id: None,
+        }
+    }
+
+    pub fn group(user_id: impl Into<String>, group_id: impl Into<String>) -> Self {
+        Self {
+            user_id: user_id.into(),
+            group_id: Some(group_id.into()),
+        }
+    }
+}
+
+impl BotAccessControl {
+    /// Allows only explicit user, group, or administrator matches.
+    pub fn allows(&self, sender: &BotSender) -> bool {
+        contains_identifier(&self.admins, &sender.user_id)
+            || contains_identifier(&self.allowed_users, &sender.user_id)
+            || sender
+                .group_id
+                .as_ref()
+                .is_some_and(|group_id| contains_identifier(&self.allowed_groups, group_id))
+    }
+
+    pub fn may_approve(&self, user_id: &str) -> bool {
+        contains_identifier(&self.admins, user_id) || contains_identifier(&self.approvers, user_id)
+    }
+}
+
+/// A platform-scoped external conversation identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct BotConversation {
+    pub platform: BotPlatform,
+    pub conversation_id: String,
+}
+
+impl BotConversation {
+    pub fn new(platform: BotPlatform, conversation_id: impl Into<String>) -> Self {
+        Self {
+            platform,
+            conversation_id: conversation_id.into(),
+        }
+    }
+}
+
+/// In-memory mapping from external conversations to Codex thread identifiers.
+#[derive(Debug, Default)]
+pub struct BotSessionMap {
+    sessions: HashMap<BotConversation, String>,
+}
+
+impl BotSessionMap {
+    /// Returns the existing thread for a conversation, or binds it once to the supplied thread.
+    pub fn bind(&mut self, conversation: BotConversation, thread_id: impl Into<String>) -> &str {
+        self.sessions
+            .entry(conversation)
+            .or_insert_with(|| thread_id.into())
+    }
+
+    pub fn thread_for(&self, conversation: &BotConversation) -> Option<&str> {
+        self.sessions.get(conversation).map(String::as_str)
+    }
 }
 
 /// Top-level bot configuration persisted to `bots.toml`.
@@ -153,14 +281,23 @@ pub fn validate_bot_config(config: &BotConfig) -> BotValidationReport {
             });
         }
 
-        // Reject inline secrets masquerading as env_key.
         if let Some(env_key) = &connection.env_key
-            && looks_like_secret(env_key)
+            && !is_env_var_name(env_key)
         {
             issues.push(BotValidationIssue {
                 platform: Some(connection.platform),
                 field: "env_key",
-                message: "env_key 看起来像真实密钥，请改为环境变量名或 secret_ref".to_owned(),
+                message: "env_key 必须是环境变量名，不能填写真实密钥值".to_owned(),
+            });
+        }
+
+        if let Some(secret_ref) = &connection.secret_ref
+            && !is_secret_ref(secret_ref)
+        {
+            issues.push(BotValidationIssue {
+                platform: Some(connection.platform),
+                field: "secret_ref",
+                message: "secret_ref 格式必须为 secret::<namespace>::<key>".to_owned(),
             });
         }
 
@@ -184,6 +321,19 @@ pub fn validate_bot_config(config: &BotConfig) -> BotValidationReport {
         });
     }
 
+    validate_identifiers(
+        &mut issues,
+        "allowed_users",
+        &config.access_control.allowed_users,
+    );
+    validate_identifiers(
+        &mut issues,
+        "allowed_groups",
+        &config.access_control.allowed_groups,
+    );
+    validate_identifiers(&mut issues, "approvers", &config.access_control.approvers);
+    validate_identifiers(&mut issues, "admins", &config.access_control.admins);
+
     BotValidationReport {
         connection_count: config.connections.len(),
         issues,
@@ -201,9 +351,52 @@ fn has_credential_reference(connection: &BotConnection) -> bool {
             .is_some_and(|v| !v.trim().is_empty())
 }
 
-fn looks_like_secret(value: &str) -> bool {
-    let lower = value.trim().to_ascii_lowercase();
-    lower.starts_with("bearer ") || lower.contains("sk-") || lower.starts_with("ak-")
+fn is_env_var_name(value: &str) -> bool {
+    let mut characters = value.chars();
+    let Some(first) = characters.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && characters.all(|character| character.is_ascii_alphanumeric() || character == '_')
+}
+
+fn is_secret_ref(value: &str) -> bool {
+    let Some(value) = value.trim().strip_prefix("secret::") else {
+        return false;
+    };
+    let mut parts = value.split("::");
+    let (Some(namespace), Some(key), None) = (parts.next(), parts.next(), parts.next()) else {
+        return false;
+    };
+    is_secret_ref_component(namespace) && is_secret_ref_component(key)
+}
+
+fn is_secret_ref_component(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
+}
+
+fn validate_identifiers(
+    issues: &mut Vec<BotValidationIssue>,
+    field: &'static str,
+    identifiers: &[String],
+) {
+    if identifiers
+        .iter()
+        .any(|identifier| identifier.trim().is_empty())
+    {
+        issues.push(BotValidationIssue {
+            platform: None,
+            field,
+            message: "白名单标识不能为空".to_owned(),
+        });
+    }
+}
+
+fn contains_identifier(identifiers: &[String], candidate: &str) -> bool {
+    identifiers.iter().any(|identifier| identifier == candidate)
 }
 
 pub fn platform_label(platform: BotPlatform) -> &'static str {
@@ -300,5 +493,85 @@ mod tests {
         let toml_str = serialize_bot_config_toml(&config).unwrap();
         let parsed = parse_bot_config_toml(&toml_str).unwrap();
         assert_eq!(config, parsed);
+    }
+
+    #[test]
+    fn rejects_invalid_credential_references_and_empty_whitelist_entries() {
+        let config = BotConfig {
+            access_control: BotAccessControl {
+                allowed_users: vec![" ".to_owned()],
+                ..Default::default()
+            },
+            connections: vec![BotConnection {
+                platform: BotPlatform::Qq,
+                enabled: true,
+                env_key: Some("sk-real-token".to_owned()),
+                secret_ref: Some("secret::hcode".to_owned()),
+                account_id: None,
+                endpoint: None,
+            }],
+            ..Default::default()
+        };
+
+        let report = validate_bot_config(&config);
+
+        assert_eq!(report.issues.len(), 3);
+    }
+
+    #[test]
+    fn access_control_requires_an_explicit_user_group_or_admin_match() {
+        let access_control = BotAccessControl {
+            allowed_users: vec!["user-1".to_owned()],
+            allowed_groups: vec!["group-1".to_owned()],
+            admins: vec!["admin-1".to_owned()],
+            ..Default::default()
+        };
+
+        assert!(access_control.allows(&BotSender::direct("user-1")));
+        assert!(access_control.allows(&BotSender::group("user-2", "group-1")));
+        assert!(access_control.allows(&BotSender::direct("admin-1")));
+        assert!(!access_control.allows(&BotSender::direct("user-2")));
+    }
+
+    #[test]
+    fn session_mapping_is_platform_scoped_and_stable() {
+        let mut sessions = BotSessionMap::default();
+        let qq = BotConversation::new(BotPlatform::Qq, "conversation-1");
+        let wechat = BotConversation::new(BotPlatform::WeChat, "conversation-1");
+
+        assert_eq!(sessions.bind(qq.clone(), "thread-1"), "thread-1");
+        assert_eq!(sessions.thread_for(&qq), Some("thread-1"));
+        assert_eq!(sessions.thread_for(&wechat), None);
+        assert_eq!(sessions.bind(qq, "thread-2"), "thread-1");
+    }
+
+    #[test]
+    fn queue_mode_selects_a_safe_action_when_busy() {
+        assert_eq!(
+            BotQueueMode::Sequential.action_for(true),
+            BotQueueAction::Enqueue
+        );
+        assert_eq!(
+            BotQueueMode::DropWhenBusy.action_for(true),
+            BotQueueAction::Drop
+        );
+        assert_eq!(
+            BotQueueMode::Interrupt.action_for(true),
+            BotQueueAction::Interrupt
+        );
+    }
+
+    #[test]
+    fn configured_connections_remain_unconnected_without_a_runtime_connector() {
+        let connection = BotConnection {
+            platform: BotPlatform::Feishu,
+            enabled: true,
+            env_key: Some("FEISHU_BOT_TOKEN".to_owned()),
+            secret_ref: None,
+            account_id: None,
+            endpoint: None,
+        };
+
+        assert_eq!(connection.runtime_status(), BotRuntimeStatus::Unconnected);
     }
 }

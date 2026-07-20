@@ -20,12 +20,14 @@ export function UsagePage({ runtime }: { runtime: AppServerRuntimeController }) 
   const pluginsCount = runtime.plugins?.marketplaces.reduce((total, marketplace) => total + marketplace.plugins.length, 0) ?? 0;
   const botStats = selectBotPlatformStats(runtime.botStatus?.connections);
   const workspacePath = selectWorkspacePath(runtime);
+  const primaryRateLimit = runtime.accountRateLimits?.rateLimits.primary ?? null;
   const [refreshState, setRefreshState] = useState<string | null>(null);
 
   async function refreshUsage() {
     setRefreshState("正在刷新统计...");
     try {
       await Promise.all([
+        runtime.refreshAccountState(),
         runtime.refreshCapabilityState(),
         workspacePath
           ? runtime.readGitDiffToRemote({ cwd: workspacePath })
@@ -42,10 +44,10 @@ export function UsagePage({ runtime }: { runtime: AppServerRuntimeController }) 
       <header className="workspace-page-header">
         <div>
           <h2>运行统计</h2>
-          <p>显示 app-server 返回的真实线程 usage、缓存命中、上下文余量和 HCode runtime 状态。</p>
+          <p>显示当前任务的真实 token 用量、缓存命中、上下文余量和 HCode 运行状态。</p>
         </div>
         <div className="workspace-page-actions">
-          <span className="settings-state-pill">{thread?.title ?? "未选择线程"}</span>
+          <span className="settings-state-pill">{thread?.title ?? "未选择任务"}</span>
           {refreshState ? <span className="settings-state-pill">{refreshState}</span> : null}
           <button type="button" className="workspace-action-button" onClick={() => void refreshUsage()}>
             刷新统计
@@ -67,14 +69,14 @@ export function UsagePage({ runtime }: { runtime: AppServerRuntimeController }) 
           <strong>{thread ? `${selectCacheHitPercent(thread)}%` : "--"}</strong>
         </div>
         <div>
-          <span>Provider bill</span>
-          <strong>{usage && usage.totalCostUsd > 0 ? `$${usage.totalCostUsd.toFixed(3)}` : "--"}</strong>
+          <span>额度使用</span>
+          <strong>{primaryRateLimit ? `${Math.round(primaryRateLimit.usedPercent)}%` : "--"}</strong>
         </div>
       </section>
 
       <SettingsDataList
         title="Usage breakdown"
-        emptyLabel="当前没有真实线程 usage 数据。"
+        emptyLabel="当前没有任务用量数据。"
         items={usage && thread ? [
           {
             id: "prompt",
@@ -106,8 +108,8 @@ export function UsagePage({ runtime }: { runtime: AppServerRuntimeController }) 
         items={[
           {
             id: "thread-usage",
-            label: "Thread token usage",
-            meta: thread ? `${formatCount(usage?.promptTokens ?? 0)} prompt tokens` : "未选择线程",
+            label: "任务 token 用量",
+            meta: thread ? `${formatCount(usage?.promptTokens ?? 0)} prompt tokens` : "未选择任务",
             status: thread ? "connected" : "empty",
             badges: ["app-server"],
           },
@@ -133,6 +135,58 @@ export function UsagePage({ runtime }: { runtime: AppServerRuntimeController }) 
             badges: ["gitDiffToRemote"],
           },
         ]}
+      />
+
+      <SettingsDataList
+        title="账户用量"
+        emptyLabel="当前账号或 Provider 没有返回 account/usage/read 数据。"
+        items={runtime.accountUsage ? [
+          {
+            id: "account-lifetime",
+            label: "累计 token",
+            meta: runtime.accountUsage.summary.lifetimeTokens === null
+              ? "未返回"
+              : formatCount(runtime.accountUsage.summary.lifetimeTokens),
+            status: runtime.accountUsage.summary.currentStreakDays === null
+              ? "--"
+              : `${formatCount(runtime.accountUsage.summary.currentStreakDays)} 天连续使用`,
+            details: [
+              `单日峰值: ${runtime.accountUsage.summary.peakDailyTokens === null ? "--" : formatCount(runtime.accountUsage.summary.peakDailyTokens)}`,
+              `最长 turn: ${runtime.accountUsage.summary.longestRunningTurnSec === null ? "--" : `${formatCount(runtime.accountUsage.summary.longestRunningTurnSec)} 秒`}`,
+            ],
+            badges: ["account/usage/read"],
+          },
+          ...(runtime.accountUsage.dailyUsageBuckets ?? []).slice(-14).reverse().map((bucket) => ({
+            id: `daily:${bucket.startDate}`,
+            label: bucket.startDate,
+            meta: `${formatCount(bucket.tokens)} tokens`,
+            status: "daily",
+            badges: ["usage"],
+          })),
+        ] : []}
+      />
+
+      <SettingsDataList
+        title="账户额度"
+        emptyLabel="当前账号或 Provider 没有返回 account/rateLimits/read 数据。"
+        items={runtime.accountRateLimits ? Object.entries(
+          runtime.accountRateLimits.rateLimitsByLimitId ?? { default: runtime.accountRateLimits.rateLimits },
+        ).flatMap(([limitId, snapshot]) => snapshot ? [
+          {
+            id: `rate:${limitId}`,
+            label: snapshot.limitName ?? limitId,
+            meta: snapshot.primary
+              ? `${Math.round(snapshot.primary.usedPercent)}% 已使用`
+              : "未返回主额度窗口",
+            status: snapshot.rateLimitReachedType ?? "available",
+            details: [
+              snapshot.primary?.resetsAt ? `主额度重置: ${new Date(snapshot.primary.resetsAt * 1000).toLocaleString()}` : "主额度重置: --",
+              snapshot.secondary ? `次级额度: ${Math.round(snapshot.secondary.usedPercent)}%` : "次级额度: --",
+              snapshot.credits ? `Credits: ${snapshot.credits.balance ?? "--"}` : "Credits: --",
+            ],
+            badges: [snapshot.planType ?? "account", "rate limit"],
+          },
+        ] : []) : []}
       />
     </div>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import type { HcodeSecretValueStatus } from "../../generated/app-server/v2/HcodeSecretValueStatus";
+import type { BotGatewayHealthResponse, BotGatewaySession } from "../bots/botGatewayTypes";
 import {
   botPlatformProfiles,
   botSecretRef,
@@ -24,6 +25,8 @@ export function BotsControlPage({ runtime }: { runtime: AppServerRuntimeControll
   const [secretKey, setSecretKey] = useState<string>(botPlatformProfiles[0].key);
   const [secretValue, setSecretValue] = useState("");
   const [secretStatuses, setSecretStatuses] = useState<HcodeSecretValueStatus[]>([]);
+  const [gatewayHealth, setGatewayHealth] = useState<BotGatewayHealthResponse | null>(null);
+  const [gatewaySessions, setGatewaySessions] = useState<BotGatewaySession[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,6 +46,32 @@ export function BotsControlPage({ runtime }: { runtime: AppServerRuntimeControll
       cancelled = true;
     };
   }, [runtime.readSecretValueStatus, runtime.botStatus?.connections, runtime.botConfig?.exists]);
+
+  useEffect(() => {
+    const readSessions = () => {
+      void window.hcodeDesktop?.botSessionList().then(setGatewaySessions).catch(() => setGatewaySessions([]));
+    };
+    readSessions();
+    window.addEventListener("hcode:botSessionsChanged", readSessions);
+    return () => window.removeEventListener("hcode:botSessionsChanged", readSessions);
+  }, [runtime.botStatus?.controlServiceUrl]);
+
+  async function testGateway() {
+    const url = runtime.botStatus?.controlServiceUrl?.trim();
+    if (!url || !window.hcodeDesktop) {
+      setControlState("未配置桌面 Bot 控制服务");
+      return;
+    }
+    setControlState("正在连接 Bot 网关...");
+    try {
+      const health = await window.hcodeDesktop.botGatewayHealth(url);
+      setGatewayHealth(health);
+      setControlState(health.connected ? "Bot 网关已连接" : "Bot 网关未就绪");
+    } catch (error) {
+      setGatewayHealth(null);
+      setControlState(error instanceof Error ? error.message : "Bot 网关连接失败");
+    }
+  }
 
   async function controlBot(action: "refresh" | "validate", platform: string | null = null) {
     setControlState(`${action}${platform ? ` · ${platform}` : ""}...`);
@@ -97,6 +126,7 @@ export function BotsControlPage({ runtime }: { runtime: AppServerRuntimeControll
           {controlState ? <span className="settings-state-pill">{controlState}</span> : null}
           <button type="button" onClick={() => void controlBot("refresh")}>刷新</button>
           <button type="button" onClick={() => void controlBot("validate")}>校验</button>
+          <button type="button" onClick={() => void testGateway()}>测试网关</button>
         </div>
       </header>
 
@@ -206,10 +236,28 @@ export function BotsControlPage({ runtime }: { runtime: AppServerRuntimeControll
           {
             id: "control-service",
             label: "Control service",
-            meta: runtime.botStatus?.controlServiceUrl ?? "未配置 control_service_url。",
-            status: runtime.botStatus?.enabled ? "已启用" : "已禁用",
+            meta: gatewayHealth
+              ? `${runtime.botStatus?.controlServiceUrl} · v${gatewayHealth.gatewayVersion ?? "unknown"} · ${gatewayHealth.platforms.join(" / ") || "无平台"}`
+              : runtime.botStatus?.controlServiceUrl ?? "未配置 control_service_url。",
+            status: gatewayHealth?.connected ? "已连接" : runtime.botStatus?.enabled ? "待检测" : "已禁用",
           },
         ]}
+      />
+
+      <SettingsDataList
+        title="会话映射"
+        emptyLabel="尚未有 QQ、微信或飞书消息映射到 Codex 任务。"
+        items={gatewaySessions.map((session) => ({
+          id: `${session.platform}:${session.conversationId}`,
+          label: session.conversationId,
+          meta: `task ${session.threadId}`,
+          status: session.activeTurnId ? "处理中" : "已映射",
+          details: [
+            `last message: ${session.lastMessageId ?? "--"}`,
+            `updated: ${new Date(session.updatedAt).toLocaleString()}`,
+          ],
+          badges: [session.platform, "Codex task"],
+        }))}
       />
 
       <SettingsDataList

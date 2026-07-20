@@ -33,7 +33,7 @@ export const settingsSections: SettingsSectionDefinition[] = [
       { id: "contextCost", label: "上下文与成本", description: "上下文窗口、token、缓存命中、费用和工具调用统计。" },
       { id: "git", label: "Git", description: "分支、diff、提交前 review、GitHub CLI 和 CI 状态。" },
       { id: "environment", label: "环境", description: "Windows、WSL、远程环境和工具链路径。" },
-      { id: "worktrees", label: "工作区", description: "工作区切换、线程工作目录、目录浏览和 Git 工作上下文。" },
+      { id: "worktrees", label: "工作区", description: "工作区切换、任务工作目录、目录浏览和 Git 工作上下文。" },
       { id: "hooks", label: "Hooks", description: "user/project hooks、trust、pre/post tool use。" },
     ],
   },
@@ -53,7 +53,7 @@ export const settingsSections: SettingsSectionDefinition[] = [
     id: "archive",
     label: "归档",
     pages: [
-      { id: "archived", label: "已归档对话", description: "归档线程、恢复和清理。" },
+      { id: "archived", label: "已归档任务", description: "归档任务、恢复和清理。" },
       { id: "data", label: "数据导入导出", description: "对话、记忆、配置和其他 AI 应用导入。" },
       { id: "diagnostics", label: "日志和诊断", description: "日志导出、诊断报告和 app-server 状态。" },
     ],

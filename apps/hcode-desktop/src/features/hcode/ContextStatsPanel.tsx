@@ -18,7 +18,7 @@ export function ContextStatsPanel({ runtime }: { runtime: AppServerRuntimeContro
           <h2>上下文与成本</h2>
           <span>Reasonix 增强</span>
         </header>
-        <p className="integration-note">选择或创建线程后显示 token usage、缓存命中率和费用。</p>
+        <p className="integration-note">选择或创建任务后显示 token usage、缓存命中率和费用。</p>
       </section>
     );
   }

@@ -590,6 +590,10 @@ fn configure_hcode_child_command(command: &mut Command, hcode_home: &Path) {
     command.env("HCODE_HOME", hcode_home);
     command.env("CODEX_PROJECT_CONFIG_DIR", ".hcode");
     command.env(HCODE_BRANDED_ENV, "1");
+    // Mark the spawned `codex` engine as HCode-invoked so its entry guard
+    // (which blocks direct user runs) lets hcode drive it. Children of codex
+    // inherit this env, so internal re-execs (sandbox, app-server, …) pass too.
+    command.env("HCODE_CODEX_INVOKED", "1");
 }
 
 fn normalize_hcode_client_args(args: &[OsString]) -> Vec<OsString> {

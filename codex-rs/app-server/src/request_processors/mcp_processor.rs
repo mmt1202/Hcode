@@ -3,11 +3,177 @@ use super::*;
 const MCP_TOOL_THREAD_ID_META_KEY: &str = "threadId";
 
 #[derive(Clone)]
+struct OauthCallbackStatus {
+    state: McpServerOauthCallbackState,
+    error: Option<String>,
+}
+#[derive(Clone, Copy)]
+enum McpMutation {
+    Create,
+    Update,
+    Delete,
+}
+
+struct ManagementConfigError {
+    reason: McpServerManagementUnavailableReason,
+    message: String,
+}
+
+#[derive(Clone)]
 pub(crate) struct McpRequestProcessor {
     auth_manager: Arc<AuthManager>,
     thread_manager: Arc<ThreadManager>,
     outgoing: Arc<OutgoingMessageSender>,
     config_manager: ConfigManager,
+    oauth_callback_statuses: Arc<std::sync::Mutex<HashMap<String, OauthCallbackStatus>>>,
+}
+
+fn valid_server_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-')
+        })
+}
+
+fn valid_env_reference(name: &str) -> bool {
+    let mut characters = name.chars();
+    characters
+        .next()
+        .is_some_and(|character| character.is_ascii_alphabetic() || character == '_')
+        && characters.all(|character| character.is_ascii_alphanumeric() || character == '_')
+}
+
+fn definition_to_config(
+    definition: McpServerManagementDefinition,
+) -> Result<codex_config::McpServerConfig, ManagementConfigError> {
+    let mut value = serde_json::Map::new();
+    match definition.transport {
+        McpServerManagementTransport::Stdio {
+            command,
+            args,
+            env_vars,
+            cwd,
+        } => {
+            if command.trim().is_empty() {
+                return Err(ManagementConfigError {
+                    reason: McpServerManagementUnavailableReason::InvalidTransport,
+                    message: "stdio command cannot be empty".to_owned(),
+                });
+            }
+            if env_vars.iter().any(|name| !valid_env_reference(name)) {
+                return Err(ManagementConfigError {
+                    reason: McpServerManagementUnavailableReason::InlineSecretUnsupported,
+                    message: "envVars entries must be environment variable names".to_owned(),
+                });
+            }
+            value.insert("command".to_owned(), command.into());
+            value.insert("args".to_owned(), args.into());
+            value.insert("env_vars".to_owned(), env_vars.into());
+            if let Some(cwd) = cwd {
+                value.insert("cwd".to_owned(), cwd.into());
+            }
+        }
+        McpServerManagementTransport::StreamableHttp {
+            url,
+            bearer_token_env_var,
+            env_http_headers,
+        } => {
+            if !(url.starts_with("https://")
+                || url.starts_with("http://localhost")
+                || url.starts_with("http://127.0.0.1"))
+            {
+                return Err(ManagementConfigError {
+                    reason: McpServerManagementUnavailableReason::InvalidTransport,
+                    message: "HTTP MCP URL must use HTTPS or loopback HTTP".to_owned(),
+                });
+            }
+            if bearer_token_env_var
+                .as_deref()
+                .is_some_and(|name| !valid_env_reference(name))
+                || env_http_headers
+                    .values()
+                    .any(|name| !valid_env_reference(name))
+            {
+                return Err(ManagementConfigError {
+                    reason: McpServerManagementUnavailableReason::InlineSecretUnsupported,
+                    message: "HTTP credential references must be environment variable names"
+                        .to_owned(),
+                });
+            }
+            value.insert("url".to_owned(), url.into());
+            if let Some(env_var) = bearer_token_env_var {
+                value.insert("bearer_token_env_var".to_owned(), env_var.into());
+            }
+            value.insert(
+                "env_http_headers".to_owned(),
+                serde_json::to_value(env_http_headers).map_err(|err| ManagementConfigError {
+                    reason: McpServerManagementUnavailableReason::InvalidTransport,
+                    message: err.to_string(),
+                })?,
+            );
+        }
+    }
+    value.insert("enabled".to_owned(), definition.enabled.into());
+    value.insert("required".to_owned(), definition.required.into());
+    if let Some(environment_id) = definition.environment_id {
+        value.insert("environment_id".to_owned(), environment_id.into());
+    }
+    if let Some(timeout) = definition.startup_timeout_sec {
+        value.insert("startup_timeout_sec".to_owned(), timeout.into());
+    }
+    if let Some(timeout) = definition.tool_timeout_sec {
+        value.insert("tool_timeout_sec".to_owned(), timeout.into());
+    }
+    if let Some(scopes) = definition.scopes {
+        value.insert("scopes".to_owned(), scopes.into());
+    }
+    if let Some(client_id) = definition.oauth_client_id {
+        value.insert(
+            "oauth".to_owned(),
+            serde_json::json!({ "client_id": client_id }),
+        );
+    }
+    if let Some(resource) = definition.oauth_resource {
+        value.insert("oauth_resource".to_owned(), resource.into());
+    }
+    let raw: codex_config::RawMcpServerConfig =
+        serde_json::from_value(value.into()).map_err(|err| ManagementConfigError {
+            reason: McpServerManagementUnavailableReason::InvalidTransport,
+            message: err.to_string(),
+        })?;
+    raw.try_into().map_err(|message| ManagementConfigError {
+        reason: McpServerManagementUnavailableReason::InvalidTransport,
+        message,
+    })
+}
+
+fn management_unavailable(
+    name: String,
+    unavailable_reason: McpServerManagementUnavailableReason,
+    message: String,
+) -> McpServerManagementResponse {
+    McpServerManagementResponse {
+        available: false,
+        unavailable_reason: Some(unavailable_reason),
+        name,
+        enabled: None,
+        refreshed: false,
+        message,
+    }
+}
+fn management_oauth_unavailable(
+    name: String,
+    unavailable_reason: McpServerManagementUnavailableReason,
+    message: String,
+) -> McpServerOauthStatusResponse {
+    McpServerOauthStatusResponse {
+        available: false,
+        unavailable_reason: Some(unavailable_reason),
+        name,
+        auth_status: None,
+        callback_state: McpServerOauthCallbackState::Idle,
+        error: Some(message),
+    }
 }
 
 impl McpRequestProcessor {
@@ -22,7 +188,115 @@ impl McpRequestProcessor {
             thread_manager,
             outgoing,
             config_manager,
+            oauth_callback_statuses: Arc::new(std::sync::Mutex::new(HashMap::new())),
         }
+    }
+
+    pub(crate) async fn mcp_server_create(
+        &self,
+        params: McpServerCreateParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        Ok(Some(
+            McpServerCreateResponse::from(
+                self.mutate_server(params.name, Some(params.definition), McpMutation::Create)
+                    .await,
+            )
+            .into(),
+        ))
+    }
+    pub(crate) async fn mcp_server_update(
+        &self,
+        params: McpServerUpdateParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        Ok(Some(
+            McpServerUpdateResponse::from(
+                self.mutate_server(params.name, Some(params.definition), McpMutation::Update)
+                    .await,
+            )
+            .into(),
+        ))
+    }
+    pub(crate) async fn mcp_server_delete(
+        &self,
+        params: McpServerDeleteParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        Ok(Some(
+            McpServerDeleteResponse::from(
+                self.mutate_server(params.name, None, McpMutation::Delete)
+                    .await,
+            )
+            .into(),
+        ))
+    }
+    pub(crate) async fn mcp_server_enabled_set(
+        &self,
+        params: McpServerEnabledSetParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        Ok(Some(
+            McpServerEnabledSetResponse::from(
+                self.set_server_enabled(params.name, params.enabled).await,
+            )
+            .into(),
+        ))
+    }
+    pub(crate) async fn mcp_server_oauth_status(
+        &self,
+        params: McpServerOauthStatusParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        let config = match self
+            .config_manager
+            .load_latest_config(/*fallback_cwd*/ None)
+            .await
+        {
+            Ok(config) => config,
+            Err(err) => {
+                return Ok(Some(
+                    management_oauth_unavailable(
+                        params.name,
+                        McpServerManagementUnavailableReason::PersistenceFailed,
+                        err.to_string(),
+                    )
+                    .into(),
+                ));
+            }
+        };
+        if !config.mcp_servers.get().contains_key(&params.name) {
+            return Ok(Some(
+                management_oauth_unavailable(
+                    params.name,
+                    McpServerManagementUnavailableReason::NotFound,
+                    "MCP server is not configured".to_owned(),
+                )
+                .into(),
+            ));
+        }
+        let status = self
+            .oauth_callback_statuses
+            .lock()
+            .ok()
+            .and_then(|statuses| statuses.get(&params.name).cloned())
+            .unwrap_or(OauthCallbackStatus {
+                state: McpServerOauthCallbackState::Idle,
+                error: None,
+            });
+        let auth_status = match status.state {
+            McpServerOauthCallbackState::Succeeded => Some(McpAuthStatus::OAuth),
+            McpServerOauthCallbackState::Pending | McpServerOauthCallbackState::Failed => {
+                Some(McpAuthStatus::NotLoggedIn)
+            }
+            McpServerOauthCallbackState::Idle => None,
+        };
+        Ok(Some(
+            McpServerOauthStatusResponse {
+                available: true,
+                unavailable_reason: None,
+                name: params.name,
+                auth_status,
+                callback_state: status.state,
+                error: status.error,
+            }
+            .into(),
+        ))
     }
 
     pub(crate) async fn mcp_server_oauth_login(
@@ -81,6 +355,200 @@ impl McpRequestProcessor {
             .await
             .map_err(|err| internal_error(format!("failed to refresh MCP servers: {err}")))?;
         Ok(McpServerRefreshResponse {})
+    }
+
+    async fn mutate_server(
+        &self,
+        name: String,
+        definition: Option<McpServerManagementDefinition>,
+        mutation: McpMutation,
+    ) -> McpServerManagementResponse {
+        if !valid_server_name(&name) {
+            return management_unavailable(
+                name,
+                McpServerManagementUnavailableReason::InvalidName,
+                "MCP server name must contain only letters, digits, '.', '_' or '-'".to_owned(),
+            );
+        }
+        let mut servers =
+            match codex_config::load_global_mcp_servers(self.config_manager.codex_home()).await {
+                Ok(servers) => servers,
+                Err(err) => {
+                    return management_unavailable(
+                        name,
+                        McpServerManagementUnavailableReason::PersistenceFailed,
+                        err.to_string(),
+                    );
+                }
+            };
+        let effective_config = match self
+            .config_manager
+            .load_latest_config(/*fallback_cwd*/ None)
+            .await
+        {
+            Ok(config) => config,
+            Err(err) => {
+                return management_unavailable(
+                    name,
+                    McpServerManagementUnavailableReason::PersistenceFailed,
+                    err.to_string(),
+                );
+            }
+        };
+        let managed_only =
+            effective_config.mcp_servers.get().contains_key(&name) && !servers.contains_key(&name);
+        if managed_only {
+            return management_unavailable(
+                name,
+                McpServerManagementUnavailableReason::ManagedConfiguration,
+                "MCP server is supplied by a managed or non-user configuration layer".to_owned(),
+            );
+        }
+        match mutation {
+            McpMutation::Create if servers.contains_key(&name) => {
+                return management_unavailable(
+                    name,
+                    McpServerManagementUnavailableReason::AlreadyExists,
+                    "MCP server already exists".to_owned(),
+                );
+            }
+            McpMutation::Update | McpMutation::Delete if !servers.contains_key(&name) => {
+                return management_unavailable(
+                    name,
+                    McpServerManagementUnavailableReason::NotFound,
+                    "MCP server is not configured".to_owned(),
+                );
+            }
+            _ => {}
+        }
+        let enabled = if let Some(definition) = definition {
+            let enabled = definition.enabled;
+            let config = match definition_to_config(definition) {
+                Ok(config) => config,
+                Err(err) => {
+                    return management_unavailable(name, err.reason, err.message);
+                }
+            };
+            servers.insert(name.clone(), config);
+            Some(enabled)
+        } else {
+            servers.remove(&name);
+            None
+        };
+        if let Err(err) = codex_config::ConfigEditsBuilder::new(self.config_manager.codex_home())
+            .replace_mcp_servers(&servers)
+            .apply()
+            .await
+        {
+            return management_unavailable(
+                name,
+                McpServerManagementUnavailableReason::PersistenceFailed,
+                err.to_string(),
+            );
+        }
+        match crate::mcp_refresh::queue_strict_refresh(&self.thread_manager, &self.config_manager)
+            .await
+        {
+            Ok(()) => McpServerManagementResponse {
+                available: true,
+                unavailable_reason: None,
+                name,
+                enabled,
+                refreshed: true,
+                message: "MCP configuration persisted and loaded tasks were refreshed".to_owned(),
+            },
+            Err(err) => McpServerManagementResponse {
+                available: false,
+                unavailable_reason: Some(McpServerManagementUnavailableReason::RefreshFailed),
+                name,
+                enabled,
+                refreshed: false,
+                message: format!("configuration persisted but refresh failed: {err}"),
+            },
+        }
+    }
+
+    async fn set_server_enabled(&self, name: String, enabled: bool) -> McpServerManagementResponse {
+        if !valid_server_name(&name) {
+            return management_unavailable(
+                name,
+                McpServerManagementUnavailableReason::InvalidName,
+                "invalid MCP server name".to_owned(),
+            );
+        }
+        let mut servers =
+            match codex_config::load_global_mcp_servers(self.config_manager.codex_home()).await {
+                Ok(servers) => servers,
+                Err(err) => {
+                    return management_unavailable(
+                        name,
+                        McpServerManagementUnavailableReason::PersistenceFailed,
+                        err.to_string(),
+                    );
+                }
+            };
+        let effective_config = match self
+            .config_manager
+            .load_latest_config(/*fallback_cwd*/ None)
+            .await
+        {
+            Ok(config) => config,
+            Err(err) => {
+                return management_unavailable(
+                    name,
+                    McpServerManagementUnavailableReason::PersistenceFailed,
+                    err.to_string(),
+                );
+            }
+        };
+        let managed_only =
+            effective_config.mcp_servers.get().contains_key(&name) && !servers.contains_key(&name);
+        if managed_only {
+            return management_unavailable(
+                name,
+                McpServerManagementUnavailableReason::ManagedConfiguration,
+                "MCP server is supplied by a managed or non-user configuration layer".to_owned(),
+            );
+        }
+        let Some(server) = servers.get_mut(&name) else {
+            return management_unavailable(
+                name,
+                McpServerManagementUnavailableReason::NotFound,
+                "MCP server is not configured".to_owned(),
+            );
+        };
+        server.enabled = enabled;
+        if let Err(err) = codex_config::ConfigEditsBuilder::new(self.config_manager.codex_home())
+            .replace_mcp_servers(&servers)
+            .apply()
+            .await
+        {
+            return management_unavailable(
+                name,
+                McpServerManagementUnavailableReason::PersistenceFailed,
+                err.to_string(),
+            );
+        }
+        match crate::mcp_refresh::queue_strict_refresh(&self.thread_manager, &self.config_manager)
+            .await
+        {
+            Ok(()) => McpServerManagementResponse {
+                available: true,
+                unavailable_reason: None,
+                name,
+                enabled: Some(enabled),
+                refreshed: true,
+                message: "MCP enabled state persisted and loaded tasks were refreshed".to_owned(),
+            },
+            Err(err) => McpServerManagementResponse {
+                available: false,
+                unavailable_reason: Some(McpServerManagementUnavailableReason::RefreshFailed),
+                name,
+                enabled: Some(enabled),
+                refreshed: false,
+                message: format!("enabled state persisted but refresh failed: {err}"),
+            },
+        }
     }
 
     async fn load_latest_config(
@@ -201,12 +669,35 @@ impl McpRequestProcessor {
         let notification_name = name.clone();
         let notification_thread_id = thread_id;
         let outgoing = Arc::clone(&self.outgoing);
+        if let Ok(mut statuses) = self.oauth_callback_statuses.lock() {
+            statuses.insert(
+                name.clone(),
+                OauthCallbackStatus {
+                    state: McpServerOauthCallbackState::Pending,
+                    error: None,
+                },
+            );
+        }
+        let oauth_callback_statuses = Arc::clone(&self.oauth_callback_statuses);
 
         tokio::spawn(async move {
             let (success, error) = match handle.wait().await {
                 Ok(()) => (true, None),
                 Err(err) => (false, Some(err.to_string())),
             };
+            if let Ok(mut statuses) = oauth_callback_statuses.lock() {
+                statuses.insert(
+                    notification_name.clone(),
+                    OauthCallbackStatus {
+                        state: if success {
+                            McpServerOauthCallbackState::Succeeded
+                        } else {
+                            McpServerOauthCallbackState::Failed
+                        },
+                        error: error.clone(),
+                    },
+                );
+            }
 
             let notification = ServerNotification::McpServerOauthLoginCompleted(
                 McpServerOauthLoginCompletedNotification {

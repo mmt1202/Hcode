@@ -1,13 +1,29 @@
+import { ClipboardCheck, SearchCode } from "lucide-react";
 import { useState } from "react";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import type { HcodeProjectAnalyzeResponse } from "../../generated/app-server/v2/HcodeProjectAnalyzeResponse";
 import { SettingsDataList } from "../settings/pages/SettingsDataList";
 
-export function AppGalleryPage({ runtime }: { runtime: AppServerRuntimeController }) {
-  const thread = runtime.selectedThread;
-  const tools = runtime.hcodeSettings?.toolchainReports ?? [];
-  const apps = runtime.apps?.data ?? [];
-  const projectRoot = thread?.cwd
+const appGalleryAuditPrompt = `$hcode-appgallery-launch
+请对当前 HarmonyOS/OpenHarmony 工程执行一次真实 AppGallery 上架审计。
+
+必须读取工程中的 app.json5、module.json5、build-profile.json5、oh-package.json5、权限声明、签名配置、图标与资源；必要时运行只读命令。逐项检查：
+1. bundleName、versionCode、versionName、targetAPIVersion、compatibleSdkVersion；
+2. module 类型、abilities、extensionAbilities、路由和入口配置；
+3. 权限最小化、敏感权限用途说明、网络与明文传输风险；
+4. 签名配置是否完整，但不要输出或读取任何私钥内容；
+5. 应用名称、图标、截图/资源、国际化与无障碍缺口；
+6. 隐私政策、数据采集、账号注销和儿童隐私风险；
+7. WebView、视频、后台任务和设备能力相关合规风险；
+8. 构建产物和发布前 hvigor 校验。
+
+输出“通过 / 警告 / 阻塞”清单，给出证据文件路径和修复建议。除非我明确要求，否则不要修改文件。`;
+
+export function AppGalleryPage({ onOpenTask, runtime }: {
+  onOpenTask: () => void;
+  runtime: AppServerRuntimeController;
+}) {
+  const projectRoot = runtime.selectedThread?.cwd
     ?? runtime.connection.workspaceRoot
     ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
     ?? "";
@@ -15,124 +31,68 @@ export function AppGalleryPage({ runtime }: { runtime: AppServerRuntimeControlle
   const [status, setStatus] = useState<string | null>(null);
 
   async function runAnalysis() {
-    if (!projectRoot) {
-      setStatus("缺少真实项目路径");
-      return;
-    }
-
-    setStatus("正在调用 hcodeProject/analyze...");
+    if (!projectRoot) return;
+    setStatus("正在分析真实工程结构…");
     try {
       const response = await runtime.analyzeProject({ projectRoot });
       setAnalysis(response);
       setStatus(response.summary);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "上架基础分析失败");
+      setStatus(error instanceof Error ? error.message : "工程分析失败");
+    }
+  }
+
+  async function startAudit() {
+    if (!projectRoot) return;
+    setStatus("正在当前任务中启动 AppGallery 审计…");
+    try {
+      await runtime.sendMessage(appGalleryAuditPrompt);
+      onOpenTask();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "无法启动上架审计");
     }
   }
 
   return (
     <div className="workspace-page appgallery-page">
       <header className="workspace-page-header">
-        <div>
-          <h2>AppGallery 上架检查</h2>
-          <p>manifest、权限、资源、签名、隐私、WebView 和视频风险入口；检查结果必须来自真实后端能力。</p>
-        </div>
+        <div><h2>AppGallery 上架检查</h2><p>检查结果来自真实项目文件、HCode 分析 API 和当前 Codex 任务。</p></div>
         <div className="workspace-page-actions">
-          <span className="settings-state-pill">{projectRoot || "未选择工作区"}</span>
-          <button type="button" className="workspace-action-button" disabled={!projectRoot} onClick={() => void runAnalysis()}>
-            基础分析
-          </button>
+          <button type="button" className="workspace-action-button" disabled={!projectRoot} onClick={() => void runAnalysis()}><SearchCode size={15} />分析结构</button>
+          <button type="button" className="workspace-action-button primary" disabled={!projectRoot} onClick={() => void startAudit()}><ClipboardCheck size={15} />启动完整审计</button>
         </div>
       </header>
 
       {status ? <p className="integration-note">{status}</p> : null}
+      {!projectRoot ? <div className="workspace-empty-state"><h3>请选择 HarmonyOS 工程</h3><p>打开真实工作区后才能运行上架检查。</p></div> : null}
 
       <SettingsDataList
-        title="Available local signals"
-        emptyLabel="当前没有可用的上架检查信号。"
-        items={[
-          {
-            id: "workspace",
-            label: "Workspace",
-            meta: thread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未选择真实线程。",
-            status: thread ? "selected" : "waiting",
-            badges: ["project"],
-          },
-          ...tools.map((tool) => ({
-            id: tool.tool,
-            label: tool.tool,
-            meta: (tool.detected?.resolvedPath ?? tool.candidateCommands.join(", ")) || "no candidate",
-            status: tool.status,
-            badges: ["toolchain"],
-          })),
-        ]}
-      />
-
-      <SettingsDataList
-        title="App connectors"
-        emptyLabel={runtime.errors["app/list"] ?? "app-server 当前没有返回 app/connector。"}
-        items={apps.map((app) => ({
-          id: app.id,
-          label: app.name,
-          meta: app.description ?? app.distributionChannel ?? "app-server app/list",
-          status: app.isEnabled ? "enabled" : app.isAccessible ? "accessible" : "disabled",
+        title="工程结构分析"
+        emptyLabel="尚未分析当前工程。"
+        items={analysis ? [{
+          id: analysis.projectRoot,
+          label: analysis.projectType,
+          meta: analysis.summary,
+          status: analysis.isHarmonyProject ? "Harmony project" : "non-Harmony",
           details: [
-            `Install URL: ${app.installUrl ?? "未返回"}`,
-            `Plugins: ${app.pluginDisplayNames.join(", ") || "none"}`,
+            `Modules: ${analysis.moduleCount}`,
+            `Pages: ${analysis.pageCount}`,
+            `Components: ${analysis.componentCount}`,
+            `APIs: ${analysis.apiFileCount}`,
+            `Resources: ${analysis.resourceDirCount}`,
+            `Risks: ${analysis.risks.join("；") || "none"}`,
           ],
-          badges: [
-            ...(app.labels ? Object.values(app.labels).filter((label): label is string => Boolean(label)).slice(0, 4) : []),
-            ...(app.distributionChannel ? [app.distributionChannel] : []),
-          ],
-        }))}
+          badges: ["hcodeProject/analyze", ...analysis.recommendations.slice(0, 3)],
+        }] : []}
       />
 
-      <SettingsDataList
-        title="AppGallery base analysis"
-        emptyLabel="尚未执行真实上架基础分析。"
-        items={analysis ? [
-          {
-            id: analysis.projectRoot,
-            label: analysis.projectType,
-            meta: analysis.summary,
-            status: analysis.isHarmonyProject ? "Harmony project" : "non-Harmony",
-            details: [
-              `Modules: ${analysis.moduleCount}`,
-              `Pages: ${analysis.pageCount}`,
-              `Components: ${analysis.componentCount}`,
-              `APIs: ${analysis.apiFileCount}`,
-              `Resources: ${analysis.resourceDirCount}`,
-              `Risks: ${analysis.risks.join("；") || "none"}`,
-            ],
-            badges: ["hcodeProject/analyze", ...analysis.recommendations.slice(0, 3)],
-          },
-        ] : []}
-      />
-
-      <SettingsDataList
-        title="AppGallery check signals"
-        emptyLabel="当前没有 AppGallery 检查信号。"
-        items={[
-          {
-            id: "manifest",
-            label: "Manifest / permission / version",
-            meta: analysis ? `${analysis.moduleCount} modules / ${analysis.pageCount} pages` : "运行基础分析后读取项目结构信号。",
-            status: analysis ? "analyzed" : "ready",
-          },
-          {
-            id: "signing-privacy",
-            label: "签名 / 隐私 / API 风险",
-            meta: analysis ? `${analysis.risks.length} risks returned` : "基础分析结果会汇总可见项目风险。",
-            status: analysis?.risks.length ? "review" : analysis ? "clear" : "ready",
-          },
-          {
-            id: "media-webview",
-            label: "WebView / 视频风险",
-            meta: "与视频和 WebView 页面共享真实日志诊断入口，不使用静态报告。",
-            status: runtime.connection.status,
-          },
-        ]}
-      />
+      <section className="appgallery-audit-scope">
+        <h3>完整审计范围</h3>
+        <div><span>配置</span><p>bundle、版本、API、module、abilities、路由</p></div>
+        <div><span>安全</span><p>权限、网络、签名引用、敏感数据与隐私</p></div>
+        <div><span>质量</span><p>资源、国际化、无障碍、WebView、视频与后台任务</p></div>
+        <div><span>发布</span><p>构建产物、hvigor 校验和阻塞项清单</p></div>
+      </section>
     </div>
   );
 }

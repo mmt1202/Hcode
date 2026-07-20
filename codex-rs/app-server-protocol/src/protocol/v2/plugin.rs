@@ -784,6 +784,66 @@ pub struct SkillsConfigWriteResponse {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
+pub struct SkillsScopeStatusParams {
+    #[ts(optional = nullable)]
+    pub cwds: Option<Vec<PathBuf>>,
+    #[ts(optional = nullable)]
+    pub scope: Option<SkillScope>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub force_reload: bool,
+}
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase", export_to = "v2/")]
+pub enum SkillsScopeStatusUnavailableReason {
+    LoadFailed,
+}
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct SkillScopeCount {
+    pub scope: SkillScope,
+    pub total: usize,
+    pub enabled: usize,
+}
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct SkillsScopeStatusResponse {
+    pub available: bool,
+    pub unavailable_reason: Option<SkillsScopeStatusUnavailableReason>,
+    pub data: Vec<SkillsListEntry>,
+    pub counts: Vec<SkillScopeCount>,
+    pub errors: Vec<String>,
+}
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase", export_to = "v2/")]
+pub enum PluginStatusUnavailableReason {
+    InvalidPluginId,
+    NotInstalledOrUnavailable,
+    DisabledByAdmin,
+    PluginManagerError,
+}
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct PluginStatusParams {
+    pub plugin_id: String,
+}
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct PluginStatusResponse {
+    pub available: bool,
+    pub unavailable_reason: Option<PluginStatusUnavailableReason>,
+    pub plugin: Option<PluginSummary>,
+    pub message: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
 pub struct PluginInstallParams {
     #[ts(optional = nullable)]
     pub marketplace_path: Option<AbsolutePathBuf>,

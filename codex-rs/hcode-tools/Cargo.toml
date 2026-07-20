@@ -12,5 +12,8 @@ path = "src/lib.rs"
 [lints]
 workspace = true
 
+[dependencies]
+codex-hcode-harmony = { workspace = true }
+
 [dev-dependencies]
 pretty_assertions = { workspace = true }

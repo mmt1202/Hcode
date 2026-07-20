@@ -4,7 +4,11 @@
 
 HCode Desktop / Studio 是基于 Codex app-server 和 Codex Agent Core 的 HarmonyOS / OpenHarmony 垂直 AI 开发工作台。
 
-产品目标不是做一个聊天壳，也不是复制 Reasonix。HCode 的完整客户端应继承 Codex 客户端的主界面、任务流、approval、diff、工具调用和工作区体验，并把 Reasonix 中有价值但 Codex 客户端缺失或弱化的功能吸收为 HCode 的局部能力。
+客户端工程保持 `codex-rs/apps/hcode-desktop` 为正式主体，直接从 `Agentcode/` 迁移成熟前端功能并连接现有 HCode Runtime。产品目标不是做一个聊天壳，也不是照着参考项目重新实现一套成熟 UI。
+
+HCode 的完整客户端保留 AionUi 成熟的 Electron 壳、工作区、文件预览、Diff、设置、MCP、Bot、定时任务和多平台能力；移除 AionCore、自有 Provider 执行链和重复状态源；继承 Codex 的任务流、approval、Patch、Exec、Sandbox 和工具调用语义；把 Reasonix 中有价值的交互吸收为局部能力。
+
+现有客户端、app-server 通信、协议类型、Provider 配置和 HarmonyOS 专属功能全部保留；新增能力通过直接复制成熟客户端模块并替换 Runtime 依赖实现。完整边界见 `docs/需求文档/33-HCode客户端成熟功能直接迁移架构决策.md`。
 
 HCode Desktop 的产品形态必须是真正的桌面客户端。React/Vite 只能作为桌面客户端 renderer 的工程实现方式；`localhost`、Vite dev server、浏览器预览页都不能被定义为产品交付。开发调试可以临时使用 renderer dev server，但用户实际安装和启动的 HCode Desktop 必须通过桌面壳加载 renderer，并连接真实 app-server / CodexCLI 能力。
 
@@ -12,9 +16,17 @@ HCode Desktop 运行期不得使用 seeded thread、mock transport 或假 usage/
 
 本文档定义完整目标形态。工程实现可以按依赖顺序推进，但每个实现步骤都必须朝本文档定义的完整产品收敛，不能把中间状态定义成缩水版产品。
 
-## 设计基准
+## 客户端框架与设计基准
 
-### 主基准：Codex 客户端
+### 工程主体：现有 HCode Desktop
+
+- 正式客户端目录为 `codex-rs/apps/hcode-desktop`。
+- AionUi 是主要成熟组件来源，其他 Agentcode 项目按功能补充。
+- 成熟 UI 组件优先直接复制并替换数据源，不在现有客户端中照着重新实现。
+- 用户可见品牌、导航、首页、设置和任务页面替换为 HCode。
+- 所有 Agent 数据和动作必须通过 HCode Adapter 接入真实 app-server。
+
+### 交互主基准：Codex Desktop
 
 HCode 的主界面和主交互以 Codex 客户端为基准：
 
@@ -51,6 +63,8 @@ HCode Desktop 不做以下事情：
 - 不在客户端保存明文 API key。
 - 不绕过 Codex app-server 的 approval、权限和 sandbox 机制。
 - 不使用 HarmonyOS 或华为官方商标作为 HCode 品牌资产。
+- 不继续扩建旧 `apps/hcode-desktop` 作为最终产品。
+- 不把 AionCore、AionUi 自有 Provider Runtime 或 conversation 数据库作为 HCode 任务事实源。
 
 ## 主界面信息架构
 
@@ -58,12 +72,12 @@ HCode Desktop 不做以下事情：
 
 左侧导航按 Codex 客户端组织，保持轻量、稳定、可扫描：
 
-- 新对话：创建新的 HCode/Codex-like 任务线程。
-- 搜索：搜索项目、对话、任务、文件、docs 和设置项。
+- 新任务：在选定项目中创建新的 HCode 任务。
+- 搜索：搜索项目、任务、文件、docs 和设置项。
 - 已安排：展示计划任务、自动化任务、定时检查和远程任务。
 - 插件：进入 MCP / Skills / Plugins / Apps 的能力中心。
 - 项目：列出最近项目、固定项目、Harmony 项目、迁移源项目。
-- 对话：列出最近任务线程和归档对话。
+- 任务：列出最近任务和归档任务。
 - 设置：进入完整设置中心。
 
 项目列表应展示项目名、最近活动时间、状态、是否运行中、是否有未处理 approval、是否是 Harmony 项目。Reasonix 的项目树只作为“项目/会话组织能力”参考，视觉和密度应回到 Codex 风格。

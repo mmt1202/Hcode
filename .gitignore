@@ -97,3 +97,13 @@ __pycache__/
 apps/hcode-desktop/release/
 apps/hcode-desktop/resources/
 apps/hcode-desktop/release/
+
+Agentcode/
+.tmp/
+
+examples/
+
+.superpowers/
+codex-rs/apps/hcode-desktop/release/
+.workbuddy/memory/2026-07-20.md
+.workbuddy/memory/MEMORY.md

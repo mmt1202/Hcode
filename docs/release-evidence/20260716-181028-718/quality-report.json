@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-07-16T10:10:29.4142268Z",
+  "mode": "security",
+  "repository": "D:\\Hcode",
+  "git": {
+    "diffStat": [
+      " .../app-server-protocol/src/protocol/common.rs     |  10 ++",
+      " .../app-server-protocol/src/protocol/v2/hcode.rs   |  66 +++++++++++++",
+      " codex-rs/app-server/src/message_processor.rs       |   6 ++",
+      " .../src/request_processors/hcode_bot_processor.rs  | 105 +++++++++++++++++++++",
+      " .../src/features/integration/MatureDesktop.tsx     |  83 +++++++++++++++-",
+      " .../apps/hcode-desktop/src/features/layout/App.tsx |  23 ++++-",
+      " codex-rs/apps/hcode-desktop/src/stores/appStore.ts |  12 ++-",
+      " codex-rs/hcode-bot/src/lib.rs                      |   2 +",
+      " 8 files changed, 297 insertions(+), 10 deletions(-)"
+    ],
+    "status": [
+      " M codex-rs/app-server-protocol/src/protocol/common.rs",
+      " M codex-rs/app-server-protocol/src/protocol/v2/hcode.rs",
+      " M codex-rs/app-server/src/message_processor.rs",
+      " M codex-rs/app-server/src/request_processors/hcode_bot_processor.rs",
+      " M codex-rs/apps/hcode-desktop/src/features/integration/MatureDesktop.tsx",
+      " M codex-rs/apps/hcode-desktop/src/features/layout/App.tsx",
+      " M codex-rs/apps/hcode-desktop/src/stores/appStore.ts",
+      " M codex-rs/hcode-bot/src/lib.rs",
+      "?? codex-rs/apps/hcode-desktop/src/features/task-lifecycle-mature/",
+      "?? codex-rs/hcode-bot/src/automation.rs",
+      "?? docs/release-evidence/",
+      "?? examples/",
+      "?? scripts/hcode-harmony-acceptance.cmd",
+      "?? scripts/hcode-harmony-acceptance.ps1",
+      "?? scripts/hcode-quality/"
+    ],
+    "head": "ccd1a29752c4357cb3bdb169ad29a8a4089e4c19"
+  },
+  "checks": [
+    {
+      "id": "rel-017-typecheck",
+      "requirement": "REL-017",
+      "command": "pnpm --filter @hcode/desktop typecheck",
+      "status": "not-run",
+      "exitCode": null,
+      "log": "D:\\Hcode\\docs\\release-evidence\\20260716-181028-718\\rel-017-typecheck.log",
+      "note": "Use -Mode run to execute this command."
+    },
+    {
+      "id": "rel-018-desktop-tests",
+      "requirement": "REL-018,NFR-005",
+      "command": "pnpm --filter @hcode/desktop test",
+      "status": "not-run",
+      "exitCode": null,
+      "log": "D:\\Hcode\\docs\\release-evidence\\20260716-181028-718\\rel-018-desktop-tests.log",
+      "note": "Use -Mode run to execute this command."
+    },
+    {
+      "id": "rel-019-production-build",
+      "requirement": "REL-019",
+      "command": "pnpm --filter @hcode/desktop desktop:build",
+      "status": "not-run",
+      "exitCode": null,
+      "log": "D:\\Hcode\\docs\\release-evidence\\20260716-181028-718\\rel-019-production-build.log",
+      "note": "Use -Mode run to execute this command."
+    },
+    {
+      "id": "rel-020-targeted-rust",
+      "requirement": "REL-020,NFR-003",
+      "command": "just test -p codex-hcode-harmony -p codex-hcode-provider -p codex-hcode-secrets -p codex-hcode-bot -p codex-hcode-docs -p codex-app-server -p codex-app-server-protocol",
+      "status": "not-run",
+      "exitCode": null,
+      "log": "D:\\Hcode\\docs\\release-evidence\\20260716-181028-718\\rel-020-targeted-rust.log",
+      "note": "Use -Mode run to execute this command."
+    }
+  ],
+  "bundle": {
+    "status": "not-run",
+    "note": "Bundle budget is evaluated only after an explicit production build."
+  },
+  "securityFindings": [
+    {
+      "rule": "unsafe-shell",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\main.ts",
+      "line": 363,
+      "text": "appServerProcess = spawn(runtimeCommand.command, [\"app-server\", \"--listen\", appServerWsUrl], {"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\botGatewayServer.ts",
+      "line": 23,
+      "text": "const parsed = JSON.parse(readFileSync(path, \"utf8\")) as Partial<GatewayState>;"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\botGatewayServer.ts",
+      "line": 37,
+      "text": "writeFileSync(temporaryPath, `${JSON.stringify(state, null, 2)}\\n`, \"utf8\");"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\botGatewayServer.ts",
+      "line": 38,
+      "text": "rmSync(path, { force: true });"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\botGatewayServer.ts",
+      "line": 39,
+      "text": "renameSync(temporaryPath, path);"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\main.ts",
+      "line": 57,
+      "text": "const value = JSON.parse(readFileSync(path, \"utf8\")) as unknown;"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\main.ts",
+      "line": 75,
+      "text": "writeFileSync(temporaryPath, `${JSON.stringify(automations, null, 2)}\\n`, \"utf8\");"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\main.ts",
+      "line": 76,
+      "text": "rmSync(path, { force: true });"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\main.ts",
+      "line": 77,
+      "text": "renameSync(temporaryPath, path);"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\main.ts",
+      "line": 125,
+      "text": "const value = JSON.parse(readFileSync(path, \"utf8\")) as unknown;"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\main.ts",
+      "line": 143,
+      "text": "writeFileSync(temporaryPath, `${JSON.stringify(sessions, null, 2)}\\n`, \"utf8\");"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\main.ts",
+      "line": 144,
+      "text": "rmSync(path, { force: true });"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\main.ts",
+      "line": 145,
+      "text": "renameSync(temporaryPath, path);"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\main.ts",
+      "line": 312,
+      "text": "return JSON.parse(readFileSync(manifestPath, \"utf8\")) as HCodeRuntimeManifest;"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\main.ts",
+      "line": 644,
+      "text": "const content = readFileSync(filePath, \"utf8\").slice(0, 64 * 1024).trim();"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\scripts\\stage-hcode-runtime.mjs",
+      "line": 85,
+      "text": "writeFileSync("
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\scripts\\verify-hcode-runtime.mjs",
+      "line": 21,
+      "text": "const manifest = JSON.parse(readFileSync(manifestPath, \"utf8\"));"
+    },
+    {
+      "rule": "unsafe-path",
+      "requirement": "REL-022,NFR-003",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\app-server\\desktopMainStartup.test.ts",
+      "line": 7,
+      "text": "const source = readFileSync(resolve(process.cwd(), \"electron/main.ts\"), \"utf8\");"
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\electron\\botGatewayServer.ts",
+      "line": 98,
+      "text": "const url = new URL(request.url ?? \"/\", `http://${host}:${port}`);"
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\app-server\\client.test.ts",
+      "line": 12,
+      "text": "'[providers.deepseek]\\nbase_url = \"https://api.deepseek.com\"\\nsecret_ref = \"env:DEEPSEEK_API_KEY\"',"
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\bots\\botIntegrationModels.ts",
+      "line": 8,
+      "text": "endpoint: \"http://127.0.0.1:43180/feishu\","
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\bots\\botIntegrationModels.ts",
+      "line": 14,
+      "text": "endpoint: \"http://127.0.0.1:43180/wechat\","
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\bots\\botIntegrationModels.ts",
+      "line": 20,
+      "text": "endpoint: \"http://127.0.0.1:43180/qq\","
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\hcode\\providerClient.test.ts",
+      "line": 27,
+      "text": "sourceUrl: \"https://gitee.com/openharmony/docs\","
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\inspector\\previewCandidates.test.ts",
+      "line": 7,
+      "text": "expect(findPreviewCandidates(\"Local: http://localhost:1420/\\nNetwork: http://192.168.1.8:1420\\nDocs https://example.com\"))"
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\inspector\\previewCandidates.test.ts",
+      "line": 9,
+      "text": "{ label: \"localhost:1420\", url: \"http://localhost:1420/\" },"
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\inspector\\previewCandidates.test.ts",
+      "line": 10,
+      "text": "{ label: \"192.168.1.8:1420\", url: \"http://192.168.1.8:1420/\" },"
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\inspector\\previewCandidates.test.ts",
+      "line": 15,
+      "text": "const output = Array.from({ length: 10 }, (_, index) => `http://127.0.0.1:${3000 + index}`).join(\" \");"
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\inspector\\previewCandidates.test.ts",
+      "line": 16,
+      "text": "expect(findPreviewCandidates(`${output} http://127.0.0.1:3000`)).toHaveLength(5);"
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\settings\\pages\\BotSettings.tsx",
+      "line": 45,
+      "text": "control_service_url = \"http://127.0.0.1:43180\""
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\settings\\pages\\BotSettings.tsx",
+      "line": 59,
+      "text": "endpoint = \"http://127.0.0.1:43180/feishu\""
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\settings\\pages\\BotSettings.tsx",
+      "line": 66,
+      "text": "endpoint = \"http://127.0.0.1:43180/wechat\""
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\settings\\pages\\BotSettings.tsx",
+      "line": 73,
+      "text": "endpoint = \"http://127.0.0.1:43180/qq\""
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\settings\\pages\\ModelProviderSettings.tsx",
+      "line": 103,
+      "text": "return providerTemplate(\"deepseek\", \"DeepSeek\", \"deepSeek\", \"https://api.deepseek.com/v1\", \"deepseek-chat\");"
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\features\\settings\\ProviderOnboarding.tsx",
+      "line": 285,
+      "text": "placeholder=\"https://api.example.com/v1\""
+    },
+    {
+      "rule": "external-url",
+      "requirement": "REL-022,NFR-004",
+      "severity": "review",
+      "file": "apps\\hcode-desktop\\src\\test\\runtimeFixture.ts",
+      "line": 151,
+      "text": "return { authorizationUrl: \"https://example.invalid/oauth\" };"
+    }
+  ],
+  "performance": {
+    "status": "not-run",
+    "note": "Interactive startup, memory, timeline, search, diff, and index measurements require a clean target-host run. Record them with the performance checklist; this script never fabricates timings."
+  },
+  "declaration": "Only entries with status passed or failed were executed in this invocation. not-run means no execution claim is made."
+}

@@ -230,6 +230,161 @@ pub struct McpServerOauthLoginCompletedNotification {
     pub error: Option<String>,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum McpServerManagementUnavailableReason {
+    NotFound,
+    AlreadyExists,
+    InvalidName,
+    InvalidTransport,
+    InlineSecretUnsupported,
+    ManagedConfiguration,
+    PersistenceFailed,
+    RefreshFailed,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(tag = "type", rename_all = "camelCase")]
+#[ts(tag = "type", rename_all = "camelCase", export_to = "v2/")]
+pub enum McpServerManagementTransport {
+    Stdio {
+        command: String,
+        args: Vec<String>,
+        env_vars: Vec<String>,
+        #[ts(optional = nullable)]
+        cwd: Option<String>,
+    },
+    StreamableHttp {
+        url: String,
+        #[ts(optional = nullable)]
+        bearer_token_env_var: Option<String>,
+        env_http_headers: BTreeMap<String, String>,
+    },
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpServerManagementDefinition {
+    pub transport: McpServerManagementTransport,
+    #[ts(optional = nullable)]
+    pub environment_id: Option<String>,
+    pub enabled: bool,
+    pub required: bool,
+    #[ts(optional = nullable)]
+    pub startup_timeout_sec: Option<u64>,
+    #[ts(optional = nullable)]
+    pub tool_timeout_sec: Option<u64>,
+    #[ts(optional = nullable)]
+    pub scopes: Option<Vec<String>>,
+    #[ts(optional = nullable)]
+    pub oauth_client_id: Option<String>,
+    #[ts(optional = nullable)]
+    pub oauth_resource: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpServerCreateParams {
+    pub name: String,
+    pub definition: McpServerManagementDefinition,
+}
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpServerUpdateParams {
+    pub name: String,
+    pub definition: McpServerManagementDefinition,
+}
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpServerDeleteParams {
+    pub name: String,
+}
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpServerEnabledSetParams {
+    pub name: String,
+    pub enabled: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpServerManagementResponse {
+    pub available: bool,
+    pub unavailable_reason: Option<McpServerManagementUnavailableReason>,
+    pub name: String,
+    pub enabled: Option<bool>,
+    pub refreshed: bool,
+    pub message: String,
+}
+
+macro_rules! mcp_management_operation_response {
+    ($name:ident) => {
+        #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+        #[serde(rename_all = "camelCase")]
+        #[ts(export_to = "v2/")]
+        pub struct $name {
+            pub available: bool,
+            pub unavailable_reason: Option<McpServerManagementUnavailableReason>,
+            pub name: String,
+            pub enabled: Option<bool>,
+            pub refreshed: bool,
+            pub message: String,
+        }
+
+        impl From<McpServerManagementResponse> for $name {
+            fn from(response: McpServerManagementResponse) -> Self {
+                Self {
+                    available: response.available,
+                    unavailable_reason: response.unavailable_reason,
+                    name: response.name,
+                    enabled: response.enabled,
+                    refreshed: response.refreshed,
+                    message: response.message,
+                }
+            }
+        }
+    };
+}
+
+mcp_management_operation_response!(McpServerCreateResponse);
+mcp_management_operation_response!(McpServerUpdateResponse);
+mcp_management_operation_response!(McpServerDeleteResponse);
+mcp_management_operation_response!(McpServerEnabledSetResponse);
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpServerOauthStatusParams {
+    pub name: String,
+}
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase", export_to = "v2/")]
+pub enum McpServerOauthCallbackState {
+    Idle,
+    Pending,
+    Succeeded,
+    Failed,
+}
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct McpServerOauthStatusResponse {
+    pub available: bool,
+    pub unavailable_reason: Option<McpServerManagementUnavailableReason>,
+    pub name: String,
+    pub auth_status: Option<McpAuthStatus>,
+    pub callback_state: McpServerOauthCallbackState,
+    pub error: Option<String>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]

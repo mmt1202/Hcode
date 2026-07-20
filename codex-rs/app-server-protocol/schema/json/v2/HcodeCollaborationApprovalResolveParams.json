@@ -1,0 +1,1 @@
+{"$schema":"http://json-schema.org/draft-07/schema#","title":"HcodeCollaborationApprovalResolveParams","type":"object","properties":{"actorId":{"type":"string"},"teamId":{"type":"string"},"approvalId":{"type":"string"},"approved":{"type":"boolean"},"now":{"type":"integer","format":"int64"}},"required":["actorId","teamId","approvalId","approved","now"]}

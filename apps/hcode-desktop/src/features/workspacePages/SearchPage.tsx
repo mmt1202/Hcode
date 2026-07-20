@@ -16,7 +16,7 @@ type SearchEntry = {
 function buildSearchEntries(runtime: AppServerRuntimeController): SearchEntry[] {
   const threadEntries = (runtime.threadList?.data ?? []).map((thread) => ({
     id: `thread:${thread.id}`,
-    label: thread.name ?? thread.preview ?? "未命名线程",
+    label: thread.name ?? thread.preview ?? "未命名任务",
     meta: [thread.preview, thread.modelProvider].filter(Boolean).join(" · "),
     section: "threads",
     status: thread.status.type,
@@ -134,12 +134,12 @@ export function SearchPage({ runtime }: { runtime: AppServerRuntimeController })
 
   async function openThread(entryId: string) {
     const threadId = entryId.replace(/^thread:/, "");
-    setOperationStatus("正在打开真实线程...");
+    setOperationStatus("正在打开任务...");
     try {
       await runtime.selectThread(threadId);
-      setOperationStatus("线程已打开");
+      setOperationStatus("任务已打开");
     } catch (error) {
-      setOperationStatus(error instanceof Error ? error.message : "打开线程失败");
+      setOperationStatus(error instanceof Error ? error.message : "打开任务失败");
     }
   }
 
@@ -166,7 +166,7 @@ export function SearchPage({ runtime }: { runtime: AppServerRuntimeController })
       <header className="workspace-page-header">
         <div>
           <h2>全局搜索</h2>
-          <p>搜索当前真实 runtime 已返回的线程、MCP、Skills、Plugins、Provider、Docs 摘要，并通过 fuzzyFileSearch 搜索工作区文件。</p>
+          <p>搜索当前任务、MCP、Skills、Plugins、Provider、Docs 摘要，并通过 fuzzyFileSearch 搜索工作区文件。</p>
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{visibleEntries.length} results</span>
@@ -186,7 +186,7 @@ export function SearchPage({ runtime }: { runtime: AppServerRuntimeController })
               void runFileSearch();
             }
           }}
-          placeholder="搜索线程、技能、MCP、插件、docs、provider"
+          placeholder="搜索任务、技能、MCP、插件、docs、provider"
         />
         <button type="button" onClick={() => void runFileSearch()}>文件</button>
       </label>
@@ -255,7 +255,7 @@ export function SearchPage({ runtime }: { runtime: AppServerRuntimeController })
 
       {visibleEntries.some((entry) => entry.section === "threads") ? (
         <section className="settings-field-group">
-          <h2>Thread actions</h2>
+          <h2>任务操作</h2>
           <div className="settings-data-list">
             {visibleEntries.filter((entry) => entry.section === "threads").slice(0, 10).map((entry) => (
               <article className="settings-data-row" key={`${entry.id}:actions`}>

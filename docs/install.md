@@ -31,11 +31,12 @@ cargo install --locked dotslash
 # Install nextest for the `just test` helper.
 cargo install --locked cargo-nextest
 
-# Build Codex.
+# Build HCode (this also builds the internal `codex` engine binary that `hcode` drives).
 cargo build
 
-# Launch the TUI with a sample prompt.
-cargo run --bin codex -- "explain this codebase to me"
+# Launch the HCode client with a sample prompt. `codex` is an internal engine
+# invoked only by `hcode`; running it directly just prints a hint to use `hcode`.
+cargo run --bin hcode -- "explain this codebase to me"
 
 # After making changes, use the root justfile helpers (they default to codex-rs):
 just fmt
@@ -56,7 +57,7 @@ Codex is written in Rust, so it honors the `RUST_LOG` environment variable to co
 The TUI records diagnostics in bounded local stores by default. Set `log_dir` explicitly to enable a plaintext TUI log for a run:
 
 ```bash
-codex -c log_dir=./.codex-log
+hcode -c log_dir=./.codex-log
 tail -F ./.codex-log/codex-tui.log
 ```
 

@@ -955,6 +955,12 @@ fn stage_str(stage: Stage) -> &'static str {
 }
 
 fn main() -> anyhow::Result<()> {
+    // HCode: `codex` is an internal engine binary that is only ever invoked by
+    // `hcode`. Block direct user invocation so there is a single entry point.
+    if std::env::var_os("HCODE_CODEX_INVOKED").is_none() {
+        eprintln!("Codex 已整合进 HCode，请通过 `hcode` 命令启动。");
+        std::process::exit(0);
+    }
     let remote_control_disabled = codex_app_server::take_remote_control_disabled_env();
     arg0_dispatch_or_else(move |arg0_paths: Arg0DispatchPaths| async move {
         cli_main(arg0_paths, remote_control_disabled).await?;

@@ -137,7 +137,7 @@ export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
       }
     }).catch((error) => {
       if (!cancelled) {
-        setArchiveState(error instanceof Error ? error.message : "读取已归档线程失败");
+        setArchiveState(error instanceof Error ? error.message : "读取已归档任务失败");
       }
     });
 
@@ -147,7 +147,7 @@ export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
   }, [runtime.connection.workspaceRoot, runtime.selectedThreadId, runtime.listThreads]);
 
   async function refreshArchivedThreads() {
-    setArchiveState("正在读取已归档线程...");
+    setArchiveState("正在读取已归档任务...");
     try {
       const response = await runtime.listThreads({
         archived: true,
@@ -157,19 +157,19 @@ export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
         sortKey: "recency_at",
       });
       setArchivedThreads(response.data);
-      setArchiveState(`已返回 ${response.data.length} 个已归档线程`);
+      setArchiveState(`已返回 ${response.data.length} 个已归档任务`);
     } catch (error) {
-      setArchiveState(error instanceof Error ? error.message : "读取已归档线程失败");
+      setArchiveState(error instanceof Error ? error.message : "读取已归档任务失败");
     }
   }
 
   async function openArchivedThread(threadId: string) {
-    setArchiveState("正在打开归档线程...");
+    setArchiveState("正在打开归档任务...");
     try {
       await runtime.selectThread(threadId);
-      setArchiveState("归档线程已打开，可继续恢复或查看详情");
+      setArchiveState("归档任务已打开，可继续恢复或查看详情");
     } catch (error) {
-      setArchiveState(error instanceof Error ? error.message : "打开归档线程失败");
+      setArchiveState(error instanceof Error ? error.message : "打开归档任务失败");
     }
   }
 
@@ -178,15 +178,15 @@ export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
       <section className="settings-field-group">
         <header className="settings-card-header">
           <div>
-            <h2>Thread archive</h2>
-            <p>基于真实 <code>thread/list</code> 和当前线程状态展示归档入口；不生成静态归档列表。</p>
+            <h2>任务归档</h2>
+            <p>基于真实 <code>thread/list</code> 和当前任务状态展示归档入口；不生成静态归档列表。</p>
           </div>
           <div className="settings-button-row">
             <button type="button" onClick={() => void runtime.archiveSelectedThread()} disabled={!runtime.selectedThreadId}>
-              归档当前线程
+              归档当前任务
             </button>
             <button type="button" onClick={() => void runtime.deleteSelectedThread()} disabled={!runtime.selectedThreadId}>
-              删除当前线程
+              删除当前任务
             </button>
             <button type="button" onClick={() => void refreshArchivedThreads()}>
               刷新归档列表
@@ -196,7 +196,7 @@ export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
         {archiveState ? <p className="integration-note">{archiveState}</p> : null}
         <div className="settings-metric-row">
           <div>
-            <span>Threads</span>
+            <span>任务</span>
             <strong>{threads.length}</strong>
           </div>
           <div>
@@ -216,7 +216,7 @@ export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
 
       <SettingsDataList
         title="Archive capability"
-        emptyLabel="当前没有选中线程，无法展示归档操作上下文。"
+        emptyLabel="当前没有选中任务，无法展示归档操作上下文。"
         items={runtime.selectedThread ? [
           {
             id: runtime.selectedThread.threadId,
@@ -234,7 +234,7 @@ export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
       />
 
       <SettingsDataList
-        title="Recent threads"
+        title="最近任务"
         emptyLabel="thread/list 未返回会话。"
         items={threads.slice(0, 12).map((thread) => ({
           id: thread.id,
@@ -251,7 +251,7 @@ export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
       />
 
       <SettingsDataList
-        title="Archived threads"
+        title="已归档任务"
         emptyLabel="thread/list archived=true 未返回归档会话。"
         items={archivedThreads.slice(0, 24).map((thread) => ({
           id: `archived:${thread.id}`,
@@ -269,7 +269,7 @@ export function ArchiveSettingsPanel({ runtime }: { runtime: AppServerRuntimeCon
 
       {archivedThreads.length ? (
         <section className="settings-field-group">
-          <h2>Archived thread actions</h2>
+          <h2>归档任务操作</h2>
           <div className="settings-data-list">
             {archivedThreads.slice(0, 12).map((thread) => (
               <article className="settings-data-row" key={`${thread.id}:action`}>
@@ -345,10 +345,10 @@ export function LicenseTelemetrySettingsPanel({
             },
             {
               id: "usage-summary",
-              label: "Thread usage summary",
+              label: "任务用量摘要",
               meta: runtime.selectedThread
                 ? `${formatNumber(runtime.selectedThread.usage.promptTokens)} prompt tokens`
-                : "未选择线程",
+                : "未选择任务",
               status: runtime.selectedThread?.status ?? "empty",
               badges: ["thread/tokenUsage"],
             },

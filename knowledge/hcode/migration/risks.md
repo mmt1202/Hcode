@@ -18,3 +18,4 @@
 - Separate skeleton generation from behavior migration.
 - Keep manual review tasks visible in the migration report.
 - Verify generated HarmonyOS code with project analysis and an approved module build.
+- Treat analysis-only output as unbuilt; clearly preserve that status until a permitted build has executed.

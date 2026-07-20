@@ -1,4 +1,6 @@
-# HCode Desktop Client Implementation Plan
+# HCode Desktop Client Implementation Plan（历史基础计划）
+
+> **状态：基础任务已并入成熟功能迁移计划。** 正式客户端仍是 `codex-rs/apps/hcode-desktop`；后续不再从零补 UI，而按 `2026-07-15-hcode-desktop-ui-rebuild-roadmap.md` 直接迁入 Agentcode 成熟客户端功能。本文件保留 Runtime、协议和历史任务参考。
 
 ## Product Target
 

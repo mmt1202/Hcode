@@ -25,3 +25,5 @@ Migration is a planning-first workflow. HCode should identify source structure, 
 - Do not read or write model provider keys.
 - Do not use Codex/OpenAI login as an HCode product login boundary.
 - Do not copy Reasonix or source app code unless license and semantics are explicitly handled.
+- Generated ArkTS/ArkUI must be returned as patch candidates or file contents. Migration analysis must not write a target project.
+- Do not claim a build passed from analysis or skeleton generation; only report a build result after the approved module build executes.

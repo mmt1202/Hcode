@@ -6,6 +6,11 @@ import { WindowControls } from "./WindowControls";
 type MenuName = "edit" | "file" | "help" | "view";
 
 export function DesktopTitleBar({
+  canNavigateBack,
+  canNavigateForward,
+  onNavigateBack,
+  onNavigateForward,
+  onOpenCommandPalette,
   onNewThread,
   onOpenSettings,
   onOpenWorkspace,
@@ -14,6 +19,11 @@ export function DesktopTitleBar({
   onToggleThreads,
   platform,
 }: {
+  canNavigateBack: boolean;
+  canNavigateForward: boolean;
+  onNavigateBack: () => void;
+  onNavigateForward: () => void;
+  onOpenCommandPalette: () => void;
   onNewThread: () => void;
   onOpenSettings: () => void;
   onOpenWorkspace: () => void;
@@ -48,10 +58,10 @@ export function DesktopTitleBar({
         <button className="titlebar-icon" type="button" aria-label="显示或隐藏导航" onClick={onToggleThreads}>
           <PanelLeft size={17} />
         </button>
-        <button className="titlebar-icon" type="button" aria-label="后退" onClick={() => history.back()}>
+        <button className="titlebar-icon" type="button" aria-label="后退" disabled={!canNavigateBack} onClick={onNavigateBack}>
           <ChevronLeft size={18} />
         </button>
-        <button className="titlebar-icon" type="button" aria-label="前进" onClick={() => history.forward()}>
+        <button className="titlebar-icon" type="button" aria-label="前进" disabled={!canNavigateForward} onClick={onNavigateForward}>
           <ChevronRight size={18} />
         </button>
         <TitleMenu label="文件" name="file" openMenu={openMenu} setOpenMenu={setOpenMenu}>
@@ -71,6 +81,8 @@ export function DesktopTitleBar({
           <MenuButton label="全选" shortcut="Ctrl+A" onClick={() => edit("selectAll")} />
         </TitleMenu>
         <TitleMenu label="视图" name="view" openMenu={openMenu} setOpenMenu={setOpenMenu}>
+          <MenuButton label="命令面板" shortcut="Ctrl+Shift+P" onClick={() => run(onOpenCommandPalette)} />
+          <MenuDivider />
           <MenuButton label="任务列表" onClick={() => run(onToggleThreads)} />
           <MenuButton label="上下文面板" onClick={() => run(onToggleInspector)} />
           <MenuDivider />
@@ -78,6 +90,7 @@ export function DesktopTitleBar({
           <MenuButton label="搜索" shortcut="Ctrl+2" onClick={() => run(() => onSelectView("search"))} />
           <MenuButton label="文件" shortcut="Ctrl+3" onClick={() => run(() => onSelectView("files"))} />
           <MenuButton label="文档" shortcut="Ctrl+4" onClick={() => run(() => onSelectView("docs"))} />
+          <MenuButton label="拉取请求" onClick={() => run(() => onSelectView("pullRequests"))} />
         </TitleMenu>
         <TitleMenu label="帮助" name="help" openMenu={openMenu} setOpenMenu={setOpenMenu}>
           <MenuButton label="HCode 设置与运行状态" onClick={() => run(onOpenSettings)} />

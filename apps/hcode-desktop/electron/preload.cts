@@ -1,8 +1,25 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import type { DesktopAutomation, DesktopAutomationDraft, DesktopAutomationRunUpdate } from "../src/features/scheduled/automationTypes.js";
+import type {
+  BotGatewayPullRequest,
+  BotGatewayPullResponse,
+  BotGatewayHealthResponse,
+  BotGatewayReplyRequest,
+  BotGatewaySession,
+} from "../src/features/bots/botGatewayTypes.js";
 
 type HCodeDesktopPlatform = "aix" | "android" | "darwin" | "freebsd" | "haiku" | "linux" | "openbsd" | "sunos" | "win32" | "cygwin" | "netbsd";
 
 export type HCodeDesktopBridge = {
+  automationList: () => Promise<DesktopAutomation[]>;
+  automationRemove: (id: string) => Promise<{ removed: boolean }>;
+  automationUpdateRun: (update: DesktopAutomationRunUpdate) => Promise<DesktopAutomation>;
+  automationUpsert: (draft: DesktopAutomationDraft) => Promise<DesktopAutomation>;
+  botGatewayPull: (request: BotGatewayPullRequest) => Promise<BotGatewayPullResponse>;
+  botGatewayHealth: (baseUrl: string) => Promise<BotGatewayHealthResponse>;
+  botGatewayReply: (request: BotGatewayReplyRequest) => Promise<{ accepted: boolean }>;
+  botSessionList: () => Promise<BotGatewaySession[]>;
+  botSessionUpsert: (session: BotGatewaySession) => Promise<BotGatewaySession>;
   getAppServerWsUrl: () => Promise<string>;
   notify: (options: { body?: string; title?: string }) => Promise<{ shown: boolean; supported: boolean }>;
   onDeepLink: (listener: (links: string[]) => void) => () => void;
@@ -10,6 +27,10 @@ export type HCodeDesktopBridge = {
   onMenuCommand: (listener: (command: string) => void) => () => void;
   selectWorkspaceDirectory: () => Promise<string | null>;
   selectComposerFiles: () => Promise<string[]>;
+  openPath: (path: string) => Promise<{ error: string | null }>;
+  openExternal: (url: string) => Promise<void>;
+  showItemInFolder: (path: string) => Promise<void>;
+  saveClipboardFile: (name: string, bytes: number[]) => Promise<string>;
   editCommand: (command: "copy" | "cut" | "paste" | "redo" | "selectAll" | "undo") => Promise<boolean>;
   quit: () => Promise<void>;
   windowControl: (action: "close" | "maximize" | "minimize") => Promise<{
@@ -28,6 +49,7 @@ export type HCodeDesktopBridge = {
     exePath: string;
     expectedRuntimePath: string;
     homePath: string;
+    hcodeSkillsRoot: string;
     isPackaged: boolean;
     logsPath: string;
     pendingDeepLinks: string[];
@@ -53,6 +75,15 @@ export type HCodeDesktopBridge = {
 };
 
 const bridge: HCodeDesktopBridge = {
+  automationList: () => ipcRenderer.invoke("hcode:automationList") as Promise<DesktopAutomation[]>,
+  automationRemove: (id) => ipcRenderer.invoke("hcode:automationRemove", id) as Promise<{ removed: boolean }>,
+  automationUpdateRun: (update) => ipcRenderer.invoke("hcode:automationUpdateRun", update) as Promise<DesktopAutomation>,
+  automationUpsert: (draft) => ipcRenderer.invoke("hcode:automationUpsert", draft) as Promise<DesktopAutomation>,
+  botGatewayPull: (request) => ipcRenderer.invoke("hcode:botGatewayPull", request) as Promise<BotGatewayPullResponse>,
+  botGatewayHealth: (baseUrl) => ipcRenderer.invoke("hcode:botGatewayHealth", baseUrl) as Promise<BotGatewayHealthResponse>,
+  botGatewayReply: (request) => ipcRenderer.invoke("hcode:botGatewayReply", request) as Promise<{ accepted: boolean }>,
+  botSessionList: () => ipcRenderer.invoke("hcode:botSessionList") as Promise<BotGatewaySession[]>,
+  botSessionUpsert: (botSession) => ipcRenderer.invoke("hcode:botSessionUpsert", botSession) as Promise<BotGatewaySession>,
   getAppServerWsUrl: () => ipcRenderer.invoke("hcode:getAppServerWsUrl") as Promise<string>,
   notify: (options) => ipcRenderer.invoke("hcode:notify", options) as Promise<{ shown: boolean; supported: boolean }>,
   onDeepLink: (listener) => {
@@ -72,6 +103,10 @@ const bridge: HCodeDesktopBridge = {
   },
   selectWorkspaceDirectory: () => ipcRenderer.invoke("hcode:selectWorkspaceDirectory") as Promise<string | null>,
   selectComposerFiles: () => ipcRenderer.invoke("hcode:selectComposerFiles") as Promise<string[]>,
+  openPath: (path) => ipcRenderer.invoke("hcode:openPath", path) as Promise<{ error: string | null }>,
+  openExternal: (url) => ipcRenderer.invoke("hcode:openExternal", url) as Promise<void>,
+  showItemInFolder: (path) => ipcRenderer.invoke("hcode:showItemInFolder", path) as Promise<void>,
+  saveClipboardFile: (name, bytes) => ipcRenderer.invoke("hcode:saveClipboardFile", name, bytes) as Promise<string>,
   editCommand: (command) => ipcRenderer.invoke("hcode:editCommand", command) as Promise<boolean>,
   quit: () => ipcRenderer.invoke("hcode:quit") as Promise<void>,
   windowControl: (action) => ipcRenderer.invoke("hcode:windowControl", action) as Promise<{
@@ -90,6 +125,7 @@ const bridge: HCodeDesktopBridge = {
     exePath: string;
     expectedRuntimePath: string;
     homePath: string;
+    hcodeSkillsRoot: string;
     isPackaged: boolean;
     logsPath: string;
     pendingDeepLinks: string[];

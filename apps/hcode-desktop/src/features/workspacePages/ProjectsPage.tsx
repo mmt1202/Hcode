@@ -60,12 +60,12 @@ export function ProjectsPage({ runtime }: { runtime: AppServerRuntimeController 
   }
 
   async function selectThread(threadId: string) {
-    setStatus("正在打开真实线程...");
+    setStatus("正在打开任务...");
     try {
       await runtime.selectThread(threadId);
-      setStatus("线程已打开");
+      setStatus("任务已打开");
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "打开线程失败");
+      setStatus(error instanceof Error ? error.message : "打开任务失败");
     }
   }
 
@@ -74,7 +74,7 @@ export function ProjectsPage({ runtime }: { runtime: AppServerRuntimeController 
       <header className="workspace-page-header">
         <div>
           <h2>项目与工作区</h2>
-          <p>以真实线程、当前工作目录和 HCode 工具链检测结果组织项目视图。</p>
+          <p>按工作区文件夹组织项目，并展示其中的真实 Codex 任务和 HarmonyOS 工具链状态。</p>
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{workspaceRoot || "未选择工作区"}</span>
@@ -94,7 +94,7 @@ export function ProjectsPage({ runtime }: { runtime: AppServerRuntimeController 
 
       <section className="workspace-metric-grid">
         <div>
-          <span>Threads</span>
+          <span>任务</span>
           <strong>{threads.length}</strong>
         </div>
         <div>
@@ -118,8 +118,8 @@ export function ProjectsPage({ runtime }: { runtime: AppServerRuntimeController 
       <section className="settings-field-group">
         <header className="settings-card-header">
           <div>
-            <h2>Thread launcher</h2>
-            <p>直接打开 app-server 返回的真实线程，保持 HCode 的线程工作流。</p>
+            <h2>项目任务</h2>
+            <p>直接打开 app-server 返回的真实任务；项目始终对应工作区文件夹。</p>
           </div>
         </header>
         <div className="project-thread-actions">
@@ -130,7 +130,7 @@ export function ProjectsPage({ runtime }: { runtime: AppServerRuntimeController 
               aria-pressed={runtime.selectedThreadId === thread.id}
               onClick={() => void selectThread(thread.id)}
             >
-              <strong>{thread.name ?? thread.preview ?? "未命名线程"}</strong>
+              <strong>{thread.name ?? thread.preview ?? "未命名任务"}</strong>
               <span>{thread.cwd}</span>
               <small>{thread.status.type} · {thread.modelProvider} · {sourceLabel(thread.source)}</small>
             </button>
@@ -139,11 +139,11 @@ export function ProjectsPage({ runtime }: { runtime: AppServerRuntimeController 
       </section>
 
       <SettingsDataList
-        title="Recent project threads"
-        emptyLabel="app-server 当前没有返回项目线程。"
+        title="最近项目任务"
+        emptyLabel="当前项目还没有任务。"
         items={threads.map((thread) => ({
           id: thread.id,
-          label: thread.name ?? thread.preview ?? "未命名线程",
+          label: thread.name ?? thread.preview ?? "未命名任务",
           meta: thread.cwd,
           status: thread.status.type,
           details: [

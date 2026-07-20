@@ -4,6 +4,44 @@ use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 
+mod build_loop;
+mod generator;
+mod semantic;
+
+pub use build_loop::MigrationBuildDiagnostic;
+pub use build_loop::MigrationBuildFeedback;
+pub use build_loop::MigrationBuildFeedbackAnalyzer;
+pub use build_loop::MigrationBuildIssueKind;
+pub use build_loop::MigrationBuildSeverity;
+pub use generator::MigrationBuildCommand;
+pub use generator::MigrationBuildStage;
+pub use generator::MigrationContentEncoding;
+pub use generator::MigrationGeneration;
+pub use generator::MigrationPatchCandidate;
+pub use generator::MigrationPatchKind;
+pub use generator::RequirementCoverage;
+pub use generator::VisualInteractionComparison;
+pub use generator::VisualReviewStatus;
+pub use generator::generate_semantic_migration;
+pub use semantic::MigrationSemanticModel;
+pub use semantic::PlatformCapability;
+pub use semantic::PlatformCapabilityUse;
+pub use semantic::SemanticApi;
+pub use semantic::SemanticApiOperation;
+pub use semantic::SemanticComponent;
+pub use semantic::SemanticInteraction;
+pub use semantic::SemanticNode;
+pub use semantic::SemanticNodeKind;
+pub use semantic::SemanticPage;
+pub use semantic::SemanticProperty;
+pub use semantic::SemanticResource;
+pub use semantic::SemanticResourceKind;
+pub use semantic::SemanticRoute;
+pub use semantic::SemanticState;
+pub use semantic::SemanticStorageKind;
+pub use semantic::SemanticStorageOperation;
+pub use semantic::SemanticValueType;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceStack {
     Unknown,
@@ -18,14 +56,21 @@ pub enum SourceStack {
 pub enum SourceFeature {
     AndroidManifest,
     GradleBuild,
+    AndroidCompose,
+    AndroidXmlLayout,
     ReactNativePackage,
     ReactNativeAppEntry,
+    ReactNativeNativeModule,
     FlutterPubspec,
     FlutterLib,
+    FlutterPlugin,
     MiniProgramAppJson,
     MiniProgramPages,
+    MiniProgramStyles,
     WebPackage,
     WebIndexHtml,
+    WebStyles,
+    LocalizationResources,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,13 +161,13 @@ impl MigrationAnalyzer {
 
     pub fn analyze(&self) -> io::Result<MigrationReport> {
         let source_project = SourceProjectDetector::new(&self.source_root).detect()?;
-        let page_mapping = map_paths(
+        let mut page_mapping = map_paths(
             &source_project.pages,
             &self.target_project,
             MigrationTaskKind::PageMapping,
             "entry/src/main/ets/pages",
         );
-        let component_mapping = map_paths(
+        let mut component_mapping = map_paths(
             &source_project.components,
             &self.target_project,
             MigrationTaskKind::ComponentMapping,
@@ -134,24 +179,30 @@ impl MigrationAnalyzer {
             MigrationTaskKind::RouteMapping,
             "entry/src/main/resources/base/profile",
         );
-        let api_mapping = map_paths(
+        let mut api_mapping = map_paths(
             &source_project.api_files,
             &self.target_project,
             MigrationTaskKind::ApiLayerMapping,
             "entry/src/main/ets/api",
         );
-        let state_mapping = map_paths(
+        let mut state_mapping = map_paths(
             &source_project.state_files,
             &self.target_project,
             MigrationTaskKind::StateManagementMapping,
             "entry/src/main/ets/state",
         );
-        let resource_mapping = map_paths(
+        let mut resource_mapping = map_paths(
             &source_project.resource_files,
             &self.target_project,
             MigrationTaskKind::ResourceMigration,
             "entry/src/main/resources/base/media",
         );
+        disambiguate_mapping_targets(&mut page_mapping);
+        disambiguate_mapping_targets(&mut component_mapping);
+        disambiguate_mapping_targets(&mut api_mapping);
+        disambiguate_mapping_targets(&mut state_mapping);
+        disambiguate_mapping_targets(&mut resource_mapping);
+
         let risks = migration_risks(&source_project);
         let risk_level = risk_level(&risks);
         let task_plan = migration_tasks(
@@ -197,6 +248,7 @@ impl SourceProjectDetector {
         detect_root_features(&self.root, &mut detected_features);
 
         let files = collect_source_files(&self.root)?;
+        detect_file_features(&files, &mut detected_features);
         let source_stack = classify_source_stack(&detected_features);
         let pages = classify_files(&files, source_stack, FileBucket::Page);
         let components = classify_files(&files, source_stack, FileBucket::Component);
@@ -216,6 +268,55 @@ impl SourceProjectDetector {
             state_files,
             resource_files,
         })
+    }
+}
+
+fn detect_file_features(files: &[PathBuf], features: &mut Vec<SourceFeature>) {
+    for path in files {
+        let normalized = render_path(path).to_ascii_lowercase();
+        let extension = path
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or_default();
+        if matches!(extension, "kt" | "kts")
+            && std::fs::read_to_string(path).is_ok_and(|source| {
+                source.contains("androidx.compose") || source.contains("@Composable")
+            })
+        {
+            push_feature(features, SourceFeature::AndroidCompose);
+        }
+        if normalized.contains("/res/layout/") && extension == "xml" {
+            push_feature(features, SourceFeature::AndroidXmlLayout);
+        }
+        if matches!(extension, "java" | "kt" | "m" | "mm" | "swift")
+            && std::fs::read_to_string(path).is_ok_and(|source| {
+                source.contains("ReactContextBaseJavaModule")
+                    || source.contains("RCTBridgeModule")
+                    || source.contains("NativeModules")
+            })
+        {
+            push_feature(features, SourceFeature::ReactNativeNativeModule);
+        }
+        if extension == "dart"
+            && std::fs::read_to_string(path).is_ok_and(|source| {
+                source.contains("MethodChannel") || source.contains("EventChannel")
+            })
+        {
+            push_feature(features, SourceFeature::FlutterPlugin);
+        }
+        if extension == "wxss" {
+            push_feature(features, SourceFeature::MiniProgramStyles);
+        }
+        if matches!(extension, "css" | "scss" | "sass" | "less") {
+            push_feature(features, SourceFeature::WebStyles);
+        }
+        if normalized.contains("/values-")
+            || normalized.contains("/i18n/")
+            || normalized.contains("/locales/")
+            || matches!(extension, "arb")
+        {
+            push_feature(features, SourceFeature::LocalizationResources);
+        }
     }
 }
 
@@ -274,6 +375,12 @@ impl MigrationReport {
         lines.push(format!("- 状态映射: {}", self.state_mapping.len()));
         lines.push(format!("- 资源映射: {}", self.resource_mapping.len()));
         lines.push(String::new());
+        render_mapping_section(&mut lines, "页面映射", &self.page_mapping);
+        render_mapping_section(&mut lines, "组件映射", &self.component_mapping);
+        render_mapping_section(&mut lines, "路由映射", &self.route_mapping);
+        render_mapping_section(&mut lines, "API 映射", &self.api_mapping);
+        render_mapping_section(&mut lines, "状态映射", &self.state_mapping);
+        render_mapping_section(&mut lines, "资源映射", &self.resource_mapping);
         render_risks(&mut lines, &self.risks);
         lines.push(String::new());
         render_tasks(&mut lines, &self.task_plan);
@@ -309,14 +416,14 @@ fn detect_root_features(root: &Path, features: &mut Vec<SourceFeature>) {
     }
     if root.join("package.json").is_file() {
         push_feature(features, SourceFeature::WebPackage);
-        if root.join("index.js").is_file()
-            || root.join("App.js").is_file()
-            || root.join("App.tsx").is_file()
-        {
-            push_feature(features, SourceFeature::ReactNativeAppEntry);
-        }
         if package_json_mentions(root, "react-native") {
             push_feature(features, SourceFeature::ReactNativePackage);
+            if root.join("index.js").is_file()
+                || root.join("App.js").is_file()
+                || root.join("App.tsx").is_file()
+            {
+                push_feature(features, SourceFeature::ReactNativeAppEntry);
+            }
         }
     }
     if root.join("pubspec.yaml").is_file() {
@@ -368,7 +475,7 @@ fn classify_source_stack(features: &[SourceFeature]) -> SourceStack {
     }
 }
 
-fn collect_source_files(root: &Path) -> io::Result<Vec<PathBuf>> {
+pub(crate) fn collect_source_files(root: &Path) -> io::Result<Vec<PathBuf>> {
     if !root.is_dir() {
         return Ok(Vec::new());
     }
@@ -494,12 +601,20 @@ fn is_route_file(path: &Path, stack: SourceStack) -> bool {
 }
 
 fn is_resource_file(path: &Path) -> bool {
-    has_any_component(
-        path,
-        &[
-            "res", "assets", "asset", "images", "image", "public", "static",
-        ],
-    ) && !is_source_code_file(path)
+    let extension = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default();
+    matches!(
+        extension,
+        "css" | "scss" | "sass" | "less" | "arb" | "ttf" | "otf" | "woff" | "woff2"
+    ) || has_any_component(path, &["i18n", "locales"])
+        || has_any_component(
+            path,
+            &[
+                "res", "assets", "asset", "images", "image", "public", "static",
+            ],
+        ) && !is_source_code_file(path)
 }
 
 fn is_source_code_file(path: &Path) -> bool {
@@ -713,14 +828,21 @@ fn source_feature_label(feature: SourceFeature) -> &'static str {
     match feature {
         SourceFeature::AndroidManifest => "AndroidManifest.xml",
         SourceFeature::GradleBuild => "Gradle 构建文件",
+        SourceFeature::AndroidCompose => "Android Jetpack Compose",
+        SourceFeature::AndroidXmlLayout => "Android XML 布局",
         SourceFeature::ReactNativePackage => "react-native package.json 依赖",
         SourceFeature::ReactNativeAppEntry => "React Native App 入口",
+        SourceFeature::ReactNativeNativeModule => "React Native Native Module",
         SourceFeature::FlutterPubspec => "Flutter pubspec.yaml",
         SourceFeature::FlutterLib => "Flutter lib/main.dart",
+        SourceFeature::FlutterPlugin => "Flutter 平台插件/Channel",
         SourceFeature::MiniProgramAppJson => "小程序 app.json/project.config.json",
         SourceFeature::MiniProgramPages => "小程序 pages 目录",
+        SourceFeature::MiniProgramStyles => "小程序 WXSS 样式",
         SourceFeature::WebPackage => "Web package.json",
         SourceFeature::WebIndexHtml => "Web index.html",
+        SourceFeature::WebStyles => "Web CSS/预处理样式",
+        SourceFeature::LocalizationResources => "本地化资源",
     }
 }
 
@@ -805,169 +927,64 @@ fn task_kind_label(kind: MigrationTaskKind) -> &'static str {
     }
 }
 
-/// A single generated skeleton file, ready to write via file-change approval.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SkeletonFile {
-    /// Target path relative to `target_project`.
-    pub target_path: PathBuf,
-    /// File contents – an empty ArkTS/ArkUI template with `// TODO` comments.
-    pub content: String,
+/// Generate reviewable semantic migration candidates without changing the target project.
+pub fn generate_migration_patch_candidates(
+    report: &MigrationReport,
+) -> io::Result<Vec<MigrationPatchCandidate>> {
+    generate_semantic_migration(report).map(|generation| generation.patch_candidates)
 }
 
-/// Generate skeleton ArkTS files from a `MigrationReport`.
-///
-/// Returns a list of `SkeletonFile`s.  The caller should turn these into
-/// file-change approval patches rather than writing them directly.
-pub fn generate_migration_skeletons(report: &MigrationReport) -> Vec<SkeletonFile> {
-    let mut files = Vec::new();
-
-    for mapping in report
-        .page_mapping
-        .iter()
-        .chain(report.component_mapping.iter())
-        .chain(report.api_mapping.iter())
-        .chain(report.state_mapping.iter())
-    {
-        if let Some(content) = skeleton_content_for_mapping(mapping, report) {
-            files.push(SkeletonFile {
-                target_path: mapping.target.clone(),
-                content,
-            });
+fn disambiguate_mapping_targets(mappings: &mut [MigrationMapping]) {
+    for index in 0..mappings.len() {
+        let target = mappings[index].target.clone();
+        if mappings[..index]
+            .iter()
+            .any(|mapping| mapping.target == target)
+        {
+            let parent = mappings[index]
+                .source
+                .parent()
+                .and_then(Path::file_name)
+                .and_then(|name| name.to_str())
+                .filter(|name| !name.is_empty())
+                .unwrap_or("Migrated");
+            let filename = mappings[index]
+                .target
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("Migrated.ets");
+            mappings[index]
+                .target
+                .set_file_name(format!("{parent}_{filename}"));
         }
     }
-
-    // Route / main_pages.json skeleton, listing the actual migrated pages
-    // (route_mapping targets are always `main_pages.json` itself, so the
-    // page list must come from page_mapping instead).
-    if !report.route_mapping.is_empty() {
-        let route_paths: Vec<String> = report
-            .page_mapping
-            .iter()
-            .filter_map(|m| {
-                m.target
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .map(|stem| format!("    \"pages/{stem}\""))
-            })
-            .collect();
-        let target = report
-            .target_project
-            .join("entry/src/main/resources/base/profile/main_pages.json");
-        let content = format!("{{\n  \"src\": [\n{}\n  ]\n}}\n", route_paths.join(",\n"));
-        files.push(SkeletonFile {
-            target_path: target,
-            content,
-        });
-    }
-
-    files
 }
 
-fn skeleton_content_for_mapping(
-    mapping: &MigrationMapping,
-    report: &MigrationReport,
-) -> Option<String> {
-    // Only generate .ets files.
-    if mapping.target.extension().and_then(|e| e.to_str()) != Some("ets") {
-        return None;
+fn render_mapping_section(lines: &mut Vec<String>, title: &str, mappings: &[MigrationMapping]) {
+    if mappings.is_empty() {
+        return;
     }
-
-    let component_name = mapping
-        .target
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("Migrated");
-
-    let source_path = mapping.source.display();
-    let stack = source_stack_label(report.source_project.source_stack);
-
-    let content = match mapping.kind {
-        MigrationTaskKind::PageMapping => format!(
-            r#"// AUTO-GENERATED by HCode Migration — edit as needed
-// Source ({stack}): {source_path}
-// TODO: Migrate page logic and layout to ArkUI
-
-import router from '@ohos.router';
-
-@Entry
-@Component
-struct {component_name} {{
-  @State message: string = '';
-
-  build() {{
-    Column() {{
-      // TODO: Replace with migrated UI components
-      Text(this.message)
-        .fontSize(20)
-
-      Button('返回')
-        .onClick(() => {{ router.back(); }})
-    }}
-    .width('100%')
-    .height('100%')
-    .padding(16)
-  }}
-}}
-"#
-        ),
-        MigrationTaskKind::ComponentMapping => format!(
-            r#"// AUTO-GENERATED by HCode Migration — edit as needed
-// Source ({stack}): {source_path}
-// TODO: Migrate component props and render logic to ArkUI
-
-@Component
-export struct {component_name} {{
-  @Prop value: string = '';
-
-  build() {{
-    // TODO: Replace with migrated component layout
-    Text(this.value)
-      .fontSize(16)
-  }}
-}}
-"#
-        ),
-        MigrationTaskKind::ApiLayerMapping => format!(
-            r#"// AUTO-GENERATED by HCode Migration — edit as needed
-// Source ({stack}): {source_path}
-// TODO: Migrate API calls and data fetching logic
-
-import http from '@ohos.net.http';
-
-/**
- * API layer for {component_name}
- */
-export class {component_name} {{
-  // TODO: Implement API methods
-  async fetchData(): Promise<void> {{
-    // TODO: Replace with actual API call using @ohos.net.http
-    throw new Error('Not implemented — migrate from source');
-  }}
-}}
-"#
-        ),
-        MigrationTaskKind::StateManagementMapping => format!(
-            r#"// AUTO-GENERATED by HCode Migration — edit as needed
-// Source ({stack}): {source_path}
-// TODO: Migrate state management logic
-
-// @Observed marks the class for ArkUI reactivity.
-@Observed
-export class {component_name} {{
-  // TODO: Add observable state properties
-  count: number = 0;
-
-  increment(): void {{
-    this.count++;
-  }}
-}}
-"#
-        ),
-        _ => return None,
-    };
-
-    Some(content)
+    const MAX_RENDERED_MAPPINGS: usize = 50;
+    lines.push(format!("## {title}"));
+    for mapping in mappings.iter().take(MAX_RENDERED_MAPPINGS) {
+        lines.push(format!(
+            "- {} -> {}",
+            render_path(&mapping.source),
+            render_path(&mapping.target)
+        ));
+    }
+    if mappings.len() > MAX_RENDERED_MAPPINGS {
+        lines.push(format!(
+            "- 其余 {} 条映射已省略",
+            mappings.len() - MAX_RENDERED_MAPPINGS
+        ));
+    }
+    lines.push(String::new());
 }
+
+#[cfg(test)]
+#[path = "migration_integration_tests.rs"]
+mod migration_integration_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1076,11 +1093,11 @@ mod tests {
         std::fs::write(root.join("pages/detail/detail.wxml"), "<view />")?;
 
         let report = MigrationAnalyzer::new(root, root.join("harmony-target")).analyze()?;
-        let skeletons = generate_migration_skeletons(&report);
+        let skeletons = generate_migration_patch_candidates(&report)?;
 
         let page_files: Vec<_> = skeletons
             .iter()
-            .filter(|f| f.target_path.extension().and_then(|e| e.to_str()) == Some("ets"))
+            .filter(|f| f.target_path.starts_with("entry/src/main/ets/pages"))
             .collect();
         assert_eq!(page_files.len(), 2);
         let index_file = page_files
@@ -1088,7 +1105,7 @@ mod tests {
             .find(|f| f.target_path.ends_with("index.ets"))
             .expect("index page skeleton should be generated");
         assert!(index_file.content.contains("@Entry"));
-        assert!(index_file.content.contains("struct index"));
+        assert!(index_file.content.contains("struct Index"));
 
         let route_file = skeletons
             .iter()

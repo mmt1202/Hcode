@@ -1,0 +1,117 @@
+.ui-button,
+.ui-icon-button {
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
+}
+
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+.ui-button-sm {
+  min-height: var(--control-height-sm);
+  font-size: 12px;
+}
+
+.ui-button-md {
+  min-height: var(--control-height-md);
+  font-size: 13px;
+}
+
+.ui-button-primary {
+  color: var(--accent-contrast);
+  background: var(--accent);
+}
+
+.ui-button-secondary {
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+  background: var(--surface-raised);
+  box-shadow: 0 1px 1px rgb(20 28 36 / 5%);
+}
+
+.ui-button-ghost {
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.ui-button-danger {
+  color: #fff;
+  background: var(--danger);
+}
+
+.ui-icon-button {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.ui-icon-button-sm {
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+}
+
+.ui-icon-button-md {
+  width: var(--control-height-md);
+  height: var(--control-height-md);
+}
+
+.ui-button:hover:not(:disabled),
+.ui-icon-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.ui-button-secondary:hover:not(:disabled),
+.ui-button-ghost:hover:not(:disabled),
+.ui-icon-button:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.ui-button-primary:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.ui-button-danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.ui-button:active:not(:disabled),
+.ui-icon-button:active:not(:disabled) {
+  transform: translateY(0) scale(.98);
+}
+
+.ui-button:focus-visible,
+.ui-icon-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ui-button:disabled,
+.ui-icon-button:disabled {
+  cursor: not-allowed;
+  opacity: .46;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-button,
+  .ui-icon-button {
+    transition: none;
+  }
+}

@@ -1,12 +1,88 @@
 .composer {
-  background: color-mix(in srgb, var(--surface-raised) 96%, transparent);
-  border-color: var(--border-subtle);
-  box-shadow: var(--shadow-float);
+  width: min(940px, calc(100% - 28px));
+  margin: 0 auto 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface-raised) 98%, transparent);
+  box-shadow: var(--shadow-panel);
+  overflow: visible;
   transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 
-.composer:focus-within { border-color: var(--border-strong); }
-.composer textarea { max-height: min(240px, 35vh); color: var(--text-primary); }
+.composer:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--border-strong) 38%, transparent), var(--shadow-panel);
+  transform: none;
+}
+
+.composer[data-dragging="true"] {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 16%, transparent), var(--shadow-panel);
+}
+
+.composer textarea {
+  min-height: 46px;
+  max-height: min(220px, 35vh);
+  padding: 14px 14px 6px;
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.composer-actions {
+  min-height: 46px;
+  padding: 5px 8px 7px;
+}
+
+.composer-actions button {
+  min-height: 32px;
+}
+
+.composer-actions .composer-round-button,
+.composer-actions .composer-send-button {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+}
+
+.composer-actions .composer-send-button {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.composer-actions .composer-primary-stop {
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface-raised));
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.composer-actions .composer-primary-stop:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 18%, var(--surface-raised));
+}
+
+.composer-action-state {
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.composer-submit-error {
+  margin: 0;
+  padding: 0 14px 4px;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.composer-model-button {
+  max-width: 230px !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--surface-hover) !important;
+}
+
+.composer-access-button {
+  color: var(--accent-harmony) !important;
+}
+
 .composer-panel,
 .composer-trigger-popover { background: var(--surface-raised); border-color: var(--border-subtle); box-shadow: var(--shadow-float); }
 .attachment-chip { background: var(--surface-hover); border-color: var(--border-subtle); }

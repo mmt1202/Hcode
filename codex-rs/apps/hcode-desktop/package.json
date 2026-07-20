@@ -3,13 +3,27 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "main": "electron-dist/main.cjs",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && tsc -p tsconfig.electron.json",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "electron:dev": "electron .",
-    "electron:build": "electron-builder"
+    "runtime:stage": "node scripts/stage-hcode-runtime.mjs",
+    "runtime:verify": "node scripts/verify-hcode-runtime.mjs",
+    "release:preflight": "node scripts/release/preflight.mjs",
+    "release:stage-runtime": "node scripts/release/stage-runtime.mjs",
+    "release:verify-inputs": "node scripts/release/verify-release-inputs.mjs",
+    "release:manifest": "node scripts/release/generate-update-manifest.mjs",
+    "package:win:x64": "npm run release:preflight -- --platform win32 --arch x64 && npm run release:stage-runtime -- --platform win32 --arch x64 && npm run release:verify-inputs -- --platform win32 --arch x64 && electron-builder --config electron-builder.config.cjs --win nsis zip --x64 --publish never",
+    "package:win:arm64": "npm run release:preflight -- --platform win32 --arch arm64 && npm run release:stage-runtime -- --platform win32 --arch arm64 && npm run release:verify-inputs -- --platform win32 --arch arm64 && electron-builder --config electron-builder.config.cjs --win nsis zip --arm64 --publish never",
+    "package:mac:x64": "npm run release:preflight -- --platform darwin --arch x64 && npm run release:stage-runtime -- --platform darwin --arch x64 && npm run release:verify-inputs -- --platform darwin --arch x64 && electron-builder --config electron-builder.config.cjs --mac dmg zip --x64 --publish never",
+    "package:mac:arm64": "npm run release:preflight -- --platform darwin --arch arm64 && npm run release:stage-runtime -- --platform darwin --arch arm64 && npm run release:verify-inputs -- --platform darwin --arch arm64 && electron-builder --config electron-builder.config.cjs --mac dmg zip --arm64 --publish never",
+    "package:linux:x64": "npm run release:preflight -- --platform linux --arch x64 && npm run release:stage-runtime -- --platform linux --arch x64 && npm run release:verify-inputs -- --platform linux --arch x64 && electron-builder --config electron-builder.config.cjs --linux AppImage deb rpm --x64 --publish never",
+    "package:linux:arm64": "npm run release:preflight -- --platform linux --arch arm64 && npm run release:stage-runtime -- --platform linux --arch arm64 && npm run release:verify-inputs -- --platform linux --arch arm64 && electron-builder --config electron-builder.config.cjs --linux AppImage deb rpm --arm64 --publish never",
+    "electron:build": "npm run build && npm run package:win:x64"
   },
   "dependencies": {
     "marked": "^12.0.0",
@@ -27,6 +41,7 @@
     "electron": "^28.0.0",
     "electron-builder": "^24.9.0",
     "typescript": "^5.3.3",
-    "vite": "^5.0.0"
+    "vite": "^5.0.0",
+    "vitest": "^3.2.7"
   }
 }

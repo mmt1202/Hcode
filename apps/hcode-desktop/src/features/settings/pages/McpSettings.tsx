@@ -115,7 +115,7 @@ export function McpSettings({ runtime }: { runtime: AppServerRuntimeController }
       return;
     }
     if (!runtime.selectedThreadId) {
-      setOperationState("MCP tool call 需要先选择真实线程");
+      setOperationState("MCP tool call 需要先选择真实任务");
       return;
     }
 
@@ -230,7 +230,7 @@ export function McpSettings({ runtime }: { runtime: AppServerRuntimeController }
           <div>
             <h2>MCP tool call</h2>
             <p>
-              调用真实 <code>mcpServer/tool/call</code>，参数必须是 JSON，并绑定当前线程。
+              调用真实 <code>mcpServer/tool/call</code>，参数必须是 JSON，并绑定当前任务。
             </p>
           </div>
           <span className="settings-state-pill">{runtime.selectedThreadId ?? "no thread"}</span>

@@ -1,0 +1,4 @@
+import type { WorkbenchCapabilities, WorkbenchCapability, WorkbenchRuntimeError } from './types';
+const DEFAULT_UNAVAILABLE = '当前 app-server 尚未暴露该工作台能力。';
+export function workbenchCapabilityReason(capabilities: WorkbenchCapabilities, capability: WorkbenchCapability) { const value = capabilities[capability]; return value?.available ? undefined : value?.reason ?? DEFAULT_UNAVAILABLE; }
+export function normalizeWorkbenchError(error: unknown, fallback = '工作台操作失败'): WorkbenchRuntimeError { if (error && typeof error === 'object' && 'title' in error && 'message' in error) return error as WorkbenchRuntimeError; if (error instanceof Error) return { title: fallback, message: error.message, details: error.stack, recoverable: true }; return { title: fallback, message: String(error), recoverable: true }; }

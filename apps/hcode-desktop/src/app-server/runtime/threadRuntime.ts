@@ -3,7 +3,14 @@ import type { ReviewStartParams } from "../../generated/app-server/v2/ReviewStar
 import type { ThreadGoalSetParams } from "../../generated/app-server/v2/ThreadGoalSetParams";
 import type { ThreadListParams } from "../../generated/app-server/v2/ThreadListParams";
 import type { TurnStartedNotification } from "../../generated/app-server/v2/TurnStartedNotification";
-import type { AppServerRuntimeController, AppServerRuntimeState } from "../runtimeTypes";
+import type { UserInput } from "../../generated/app-server/v2/UserInput";
+import type {
+  AppServerRuntimeController,
+  AppServerRuntimeState,
+  AutomationRunParams,
+  BotMessageRunParams,
+  RuntimeMessageAttachment,
+} from "../runtimeTypes";
 import {
   appendPendingUserMessage,
   applyTurnStartedNotification,
@@ -25,6 +32,7 @@ type ThreadRuntimeController = Pick<
   | "loadMoreThreads"
   | "resumeSelectedThread"
   | "forkSelectedThread"
+  | "submitMessageFeedback"
   | "archiveSelectedThread"
   | "deleteSelectedThread"
   | "setSelectedThreadName"
@@ -36,8 +44,30 @@ type ThreadRuntimeController = Pick<
   | "reviewCurrentThread"
   | "startThread"
   | "sendMessage"
+  | "steerSelectedTurn"
   | "answerApproval"
+  | "answerUserInput"
+  | "answerMcpElicitation"
+  | "answerDynamicToolInput"
+  | "runAutomation"
+  | "runBotMessage"
+  | "readBotTurnResult"
 >;
+
+function messageInputs(text: string, attachments: RuntimeMessageAttachment[]): UserInput[] {
+  return [
+    ...(text.trim() ? [{ text: text.trim(), text_elements: [], type: "text" as const }] : []),
+    ...attachments.map<UserInput>((attachment) => attachment.kind === "image"
+      ? { type: "localImage", path: attachment.path }
+      : attachment.kind === "skill"
+        ? { type: "skill", name: attachment.name, path: attachment.path }
+        : { type: "mention", name: attachment.name, path: attachment.path }),
+  ];
+}
+
+function timelineAttachments(attachments: RuntimeMessageAttachment[]) {
+  return attachments.map((attachment) => ({ kind: attachment.kind === "image" ? "localImage" as const : attachment.kind === "skill" ? "skill" as const : "mention" as const, label: attachment.name, source: attachment.path }));
+}
 
 function createThreadStartParams(cwd: string, modelProvider: string | null | undefined) {
   return {
@@ -56,6 +86,14 @@ function createClientUserMessageId() {
     return `hcode-${crypto.randomUUID()}`;
   }
   return `hcode-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function isMissingThreadError(error: unknown) {
+  return error instanceof Error && /thread\s+not\s+found/i.test(error.message);
+}
+
+function isStaleTurnError(error: unknown) {
+  return error instanceof Error && /(turn\s+not\s+found|expected\s+turn|active\s+turn|turn.*(?:completed|interrupted|mismatch))/i.test(error.message);
 }
 
 export function addOrReplaceThreadListItem(
@@ -109,9 +147,48 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
         threadRead,
       }));
     } catch (error) {
+      if (isMissingThreadError(error)) {
+        try {
+          const threadList = await client.threadList({ cwd: workspaceRootRef.current, limit: 20 });
+          const unavailableThreadIds = new Set([threadId]);
+          const candidates = threadList.data.filter((thread) => thread.id !== threadId);
+          let recovered: Awaited<ReturnType<typeof client.threadRead>> | null = null;
+          for (const candidate of candidates) {
+            try {
+              recovered = await client.threadRead({ includeTurns: true, threadId: candidate.id });
+              break;
+            } catch (candidateError) {
+              if (!isMissingThreadError(candidateError)) throw candidateError;
+              unavailableThreadIds.add(candidate.id);
+            }
+          }
+          const remainingThreads = threadList.data.filter((thread) => !unavailableThreadIds.has(thread.id));
+          const selectedThread = recovered ? mapThreadToThreadState(recovered.thread) : null;
+          const extras = recovered ? await loadThreadExtras(client, recovered.thread.id) : null;
+          setState((previous) => ({
+            ...previous,
+            errors: extras
+              ? [extras.threadGoal, extras.experimentalFeatures].reduce(mergeOptionalRequestError, previous.errors)
+              : previous.errors,
+            experimentalFeatures: extras?.experimentalFeatures.data ?? previous.experimentalFeatures,
+            lastActionError: remainingThreads.length && !recovered
+              ? "任务列表中包含已失效记录，已清理；请新建任务继续"
+              : null,
+            pendingApprovals: previous.pendingApprovals.filter((item) => item.threadId !== threadId),
+            selectedThread,
+            selectedThreadGoal: extras?.threadGoal.data?.goal ?? null,
+            selectedThreadId: recovered?.thread.id ?? null,
+            threadList: { ...threadList, data: remainingThreads },
+            threadRead: recovered,
+          }));
+          return;
+        } catch (recoveryError) {
+          error = recoveryError;
+        }
+      }
       setState((previous) => ({
         ...previous,
-        lastActionError: error instanceof Error ? error.message : "读取线程失败",
+        lastActionError: error instanceof Error ? error.message : "读取任务失败",
       }));
     }
   };
@@ -119,7 +196,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
   const reloadThreads = async (preferredThreadId: string | null = null) => {
     const client = clientRef.current;
     if (!client) {
-      throw new Error("app-server 未连接，无法刷新线程");
+      throw new Error("app-server 未连接，无法刷新任务");
     }
 
     const workspaceRoot = workspaceRootRef.current;
@@ -156,7 +233,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
   const listThreads = async (params: Omit<ThreadListParams, "cwd">) => {
     const client = clientRef.current;
     if (!client) {
-      throw new Error("app-server 未连接，无法读取线程");
+      throw new Error("app-server 未连接，无法读取任务");
     }
 
     return client.threadList({ ...params, cwd: workspaceRootRef.current });
@@ -196,7 +273,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     const client = clientRef.current;
     const threadId = stateRef.current?.selectedThreadId;
     if (!client || !threadId) {
-      throw new Error("没有可恢复的真实线程");
+      throw new Error("没有可恢复的真实任务");
     }
 
     const response = await client.threadResume({ threadId });
@@ -224,7 +301,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     const client = clientRef.current;
     const threadId = stateRef.current?.selectedThreadId;
     if (!client || !threadId) {
-      throw new Error("没有可 fork 的真实线程");
+      throw new Error("没有可创建侧边任务的真实任务");
     }
 
     const response = await client.threadFork({
@@ -251,11 +328,27 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     return response;
   };
 
+  const submitMessageFeedback = async (classification: "positive" | "negative", itemId: string) => {
+    const client = clientRef.current;
+    const threadId = stateRef.current?.selectedThreadId;
+    if (!client || !threadId) throw new Error("没有可反馈的真实任务");
+    const response = await client.feedbackUpload({
+      classification,
+      extraLogFiles: null,
+      includeLogs: false,
+      reason: null,
+      tags: { itemId, source: "hcode-desktop" },
+      threadId,
+    });
+    setState((previous) => ({ ...previous, lastActionError: null }));
+    return response;
+  };
+
   const archiveSelectedThread = async () => {
     const client = clientRef.current;
     const threadId = stateRef.current?.selectedThreadId;
     if (!client || !threadId) {
-      throw new Error("没有可归档的真实线程");
+      throw new Error("没有可归档的真实任务");
     }
 
     const response = await client.threadArchive({ threadId });
@@ -267,7 +360,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     const client = clientRef.current;
     const threadId = stateRef.current?.selectedThreadId;
     if (!client || !threadId) {
-      throw new Error("没有可删除的真实线程");
+      throw new Error("没有可删除的真实任务");
     }
 
     const response = await client.threadDelete({ threadId });
@@ -280,10 +373,10 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     const threadId = stateRef.current?.selectedThreadId;
     const trimmed = name.trim();
     if (!client || !threadId) {
-      throw new Error("没有可重命名的真实线程");
+      throw new Error("没有可重命名的真实任务");
     }
     if (!trimmed) {
-      throw new Error("线程名称不能为空");
+      throw new Error("任务名称不能为空");
     }
 
     const response = await client.threadSetName({ name: trimmed, threadId });
@@ -313,7 +406,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     const client = clientRef.current;
     const threadId = stateRef.current?.selectedThreadId;
     if (!client || !threadId) {
-      throw new Error("没有可设置目标的真实线程");
+      throw new Error("没有可设置目标的真实任务");
     }
 
     const response = await client.threadGoalSet({ ...params, threadId });
@@ -330,7 +423,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     const client = clientRef.current;
     const threadId = stateRef.current?.selectedThreadId;
     if (!client || !threadId) {
-      throw new Error("没有可清除目标的真实线程");
+      throw new Error("没有可清除目标的真实任务");
     }
 
     const response = await client.threadGoalClear({ threadId });
@@ -347,7 +440,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     const client = clientRef.current;
     const threadId = stateRef.current?.selectedThreadId;
     if (!client || !threadId) {
-      throw new Error("没有可压缩上下文的真实线程");
+      throw new Error("没有可压缩上下文的真实任务");
     }
 
     const response = await client.threadCompactStart({ threadId });
@@ -367,7 +460,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     const threadId = stateRef.current?.selectedThreadId;
     const trimmed = command.trim();
     if (!client || !threadId) {
-      throw new Error("没有可执行 shell command 的真实线程");
+      throw new Error("没有可执行 shell command 的真实任务");
     }
     if (!trimmed) {
       throw new Error("Shell command 不能为空");
@@ -386,7 +479,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     const client = clientRef.current;
     const thread = stateRef.current?.selectedThread;
     if (!client || !thread?.threadId || !thread.activeTurnId) {
-      throw new Error("当前真实线程没有运行中的 turn");
+      throw new Error("当前真实任务没有运行中的 turn");
     }
 
     const response = await client.turnInterrupt({
@@ -408,7 +501,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     const client = clientRef.current;
     const threadId = stateRef.current?.selectedThreadId;
     if (!client || !threadId) {
-      throw new Error("没有可 review 的真实线程");
+      throw new Error("没有可 review 的真实任务");
     }
 
     const response = await client.reviewStart({
@@ -437,7 +530,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
       const currentState = stateRef.current;
       const workspaceRoot = requireWorkspaceRootForAction(
         workspaceRootRef.current,
-        "新建会话",
+        "新建任务",
       );
       const response = await client.threadStart(
         createThreadStartParams(workspaceRoot, currentState?.config?.config.model_provider),
@@ -455,18 +548,20 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
         selectedThread,
         selectedThreadGoal: threadGoal.data?.goal ?? null,
         selectedThreadId: response.thread.id,
+        threadList: addOrReplaceThreadListItem(previous.threadList, response.thread),
+        threadRead: { thread: response.thread },
       }));
     } catch (error) {
       setState((previous) => ({
         ...previous,
-        lastActionError: error instanceof Error ? error.message : "新建会话失败",
+        lastActionError: error instanceof Error ? error.message : "新建任务失败",
       }));
     }
   };
 
-  const sendMessage = async (text: string) => {
+  const sendMessage = async (text: string, attachments: RuntimeMessageAttachment[] = []) => {
     const client = clientRef.current;
-    if (!client || !text.trim()) {
+    if (!client || (!text.trim() && attachments.length === 0)) {
       return;
     }
 
@@ -492,6 +587,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
         selectedThreadGoal: null,
         selectedThreadId: threadId,
         threadList: addOrReplaceThreadListItem(previous.threadList, started.thread),
+        threadRead: { thread: started.thread },
       }));
     }
 
@@ -501,10 +597,12 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
         previous.selectedThread,
         clientUserMessageId,
         trimmed,
+        activeTurnId ? "steer" : "start",
+        timelineAttachments(attachments),
       ),
     }));
 
-    const input = [{ text: trimmed, text_elements: [], type: "text" as const }];
+    const input = messageInputs(trimmed, attachments);
     try {
       if (activeTurnId) {
         await client.turnSteer({
@@ -518,21 +616,264 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
 
       await client.turnStart({ clientUserMessageId, input, threadId });
     } catch (error) {
+      if (isMissingThreadError(error)) {
+        try {
+          const staleThreadId = threadId;
+          const started = await client.threadStart(
+            createThreadStartParams(workspaceRoot, currentState?.config?.config.model_provider),
+          );
+          const selectedThread = appendPendingUserMessage(
+            mapThreadToThreadState(started.thread),
+            clientUserMessageId,
+            trimmed,
+            "start",
+            timelineAttachments(attachments),
+          );
+          setState((previous) => ({
+            ...previous,
+            lastActionError: null,
+            pendingApprovals: previous.pendingApprovals.filter((item) => item.threadId !== staleThreadId),
+            selectedThread,
+            selectedThreadGoal: null,
+            selectedThreadId: started.thread.id,
+            threadList: addOrReplaceThreadListItem(
+              previous.threadList ? {
+                ...previous.threadList,
+                data: previous.threadList.data.filter((item) => item.id !== staleThreadId),
+              } : null,
+              started.thread,
+            ),
+            threadRead: { thread: started.thread },
+          }));
+          await client.turnStart({ clientUserMessageId, input, threadId: started.thread.id });
+          return;
+        } catch (retryError) {
+          error = retryError;
+        }
+      }
       setState((previous) => ({
         ...previous,
         lastActionError: error instanceof Error ? error.message : "发送失败",
+        selectedThread: previous.selectedThread ? {
+          ...previous.selectedThread,
+          items: previous.selectedThread.items.filter((item) => item.id !== clientUserMessageId),
+        } : null,
       }));
       throw error;
     }
   };
 
-  const answerApproval = (id: string | number, decision: "accept" | "decline") => {
+  const steerSelectedTurn = async (text: string, attachments: RuntimeMessageAttachment[] = []) => {
+    const client = clientRef.current;
+    const thread = stateRef.current?.selectedThread;
+    const trimmed = text.trim();
+    if (!client || !thread?.threadId || !thread.activeTurnId) {
+      throw new Error("当前真实任务没有运行中的 turn");
+    }
+    if (!trimmed && attachments.length === 0) {
+      throw new Error("追加要求不能为空");
+    }
+
+    const clientUserMessageId = createClientUserMessageId();
+    setState((previous) => ({
+      ...previous,
+      selectedThread: appendPendingUserMessage(
+        previous.selectedThread,
+        clientUserMessageId,
+        trimmed,
+        "steer",
+        timelineAttachments(attachments),
+      ),
+    }));
+
+    try {
+      const response = await client.turnSteer({
+        clientUserMessageId,
+        expectedTurnId: thread.activeTurnId,
+        input: messageInputs(trimmed, attachments),
+        threadId: thread.threadId,
+      });
+      setState((previous) => ({ ...previous, lastActionError: null }));
+      return response;
+    } catch (error) {
+      if (isMissingThreadError(error)) {
+        try {
+          const started = await client.threadStart(createThreadStartParams(
+            requireWorkspaceRootForAction(workspaceRootRef.current, "恢复失效任务"),
+            stateRef.current?.config?.config.model_provider,
+          ));
+          const selectedThread = appendPendingUserMessage(mapThreadToThreadState(started.thread), clientUserMessageId, trimmed, "start", timelineAttachments(attachments));
+          setState((previous) => ({
+            ...previous,
+            lastActionError: null,
+            pendingApprovals: previous.pendingApprovals.filter((item) => item.threadId !== thread.threadId),
+            selectedThread,
+            selectedThreadGoal: null,
+            selectedThreadId: started.thread.id,
+            threadList: addOrReplaceThreadListItem(previous.threadList ? {
+              ...previous.threadList,
+              data: previous.threadList.data.filter((item) => item.id !== thread.threadId),
+            } : null, started.thread),
+            threadRead: { thread: started.thread },
+          }));
+          return await client.turnStart({ clientUserMessageId, input: messageInputs(trimmed, attachments), threadId: started.thread.id });
+        } catch (retryError) {
+          error = retryError;
+        }
+      }
+      if (isStaleTurnError(error)) {
+        try {
+          const refreshed = await client.threadRead({ includeTurns: true, threadId: thread.threadId });
+          const selectedThread = mapThreadToThreadState(refreshed.thread);
+          const activeTurnId = selectedThread.activeTurnId;
+          setState((previous) => ({
+            ...previous,
+            lastActionError: null,
+            selectedThread: appendPendingUserMessage(selectedThread, clientUserMessageId, trimmed, activeTurnId ? "steer" : "start", timelineAttachments(attachments)),
+            threadRead: refreshed,
+          }));
+          if (activeTurnId) return await client.turnSteer({
+            clientUserMessageId,
+            expectedTurnId: activeTurnId,
+            input: messageInputs(trimmed, attachments),
+            threadId: thread.threadId,
+          });
+          return await client.turnStart({ clientUserMessageId, input: messageInputs(trimmed, attachments), threadId: thread.threadId });
+        } catch (retryError) {
+          error = retryError;
+        }
+      }
+      setState((previous) => ({
+        ...previous,
+        lastActionError: error instanceof Error ? error.message : "追加要求失败",
+        selectedThread: previous.selectedThread ? {
+          ...previous.selectedThread,
+          items: previous.selectedThread.items.filter((item) => item.id !== clientUserMessageId),
+        } : null,
+      }));
+      throw error;
+    }
+  };
+
+  const runAutomation = async ({ cwd, prompt, title }: AutomationRunParams) => {
+    const client = clientRef.current;
+    const normalizedCwd = cwd.trim();
+    const normalizedPrompt = prompt.trim();
+    const normalizedTitle = title.trim();
+    if (!client) {
+      throw new Error("app-server 未连接，无法运行已安排任务");
+    }
+    if (!normalizedCwd || !normalizedPrompt || !normalizedTitle) {
+      throw new Error("已安排任务缺少名称、工作区或指令");
+    }
+
+    const started = await client.threadStart({
+      ...createThreadStartParams(normalizedCwd, stateRef.current?.config?.config.model_provider),
+      threadSource: "automation",
+    });
+    await client.threadSetName({ name: normalizedTitle, threadId: started.thread.id });
+    const clientUserMessageId = createClientUserMessageId();
+    const response = await client.turnStart({
+      clientUserMessageId,
+      input: [{ text: normalizedPrompt, text_elements: [], type: "text" }],
+      threadId: started.thread.id,
+    });
+    const thread = { ...started.thread, name: normalizedTitle };
+    setState((previous) => ({
+      ...previous,
+      lastActionError: null,
+      threadList: addOrReplaceThreadListItem(previous.threadList, thread),
+    }));
+
+    return { threadId: started.thread.id, turnId: response.turn.id };
+  };
+
+  const runBotMessage = async ({ cwd, messageId, platform, senderId, text, threadId, title }: BotMessageRunParams) => {
+    const client = clientRef.current;
+    const normalizedCwd = cwd.trim();
+    const normalizedText = text.trim();
+    if (!client) {
+      throw new Error("app-server 未连接，无法处理 Bot 消息");
+    }
+    if (!normalizedCwd || !normalizedText || !messageId.trim() || !senderId.trim()) {
+      throw new Error("Bot 消息缺少工作区、消息 ID、发送者或正文");
+    }
+
+    let targetThreadId = threadId?.trim() || null;
+    if (targetThreadId) {
+      const existing = await client.threadRead({ includeTurns: true, threadId: targetThreadId });
+      if (existing.thread.turns.some((turn) => turn.status === "inProgress")) {
+        throw new Error("映射的 Bot 任务仍在运行，消息将在控制服务中继续排队");
+      }
+    } else {
+      const started = await client.threadStart({
+        ...createThreadStartParams(normalizedCwd, stateRef.current?.config?.config.model_provider),
+        threadSource: `bot:${platform}`,
+      });
+      targetThreadId = started.thread.id;
+      const threadName = title.trim() || `${platform} · ${senderId}`;
+      await client.threadSetName({ name: threadName, threadId: targetThreadId });
+      const thread = { ...started.thread, name: threadName };
+      setState((previous) => ({
+        ...previous,
+        lastActionError: null,
+        threadList: addOrReplaceThreadListItem(previous.threadList, thread),
+      }));
+    }
+
+    const response = await client.turnStart({
+      clientUserMessageId: `hcode-bot-${platform}-${messageId}`,
+      input: [{ text: normalizedText, text_elements: [], type: "text" }],
+      threadId: targetThreadId,
+    });
+    return { threadId: targetThreadId, turnId: response.turn.id };
+  };
+
+  const readBotTurnResult = async (threadId: string, turnId: string) => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法读取 Bot 任务结果");
+    }
+    const response = await client.threadRead({ includeTurns: true, threadId });
+    const turn = response.thread.turns.find((item) => item.id === turnId);
+    if (!turn) {
+      throw new Error("Bot 任务对应的 turn 不存在");
+    }
+    const agentMessages = turn.items.filter((item) => item.type === "agentMessage");
+    const finalMessage = [...agentMessages].reverse().find((item) => item.phase === "final_answer")
+      ?? agentMessages.at(-1);
+    return {
+      error: turn.error?.message ?? null,
+      status: turn.status,
+      text: finalMessage?.text.trim() || null,
+    };
+  };
+
+  const answerApproval = (id: string | number, decision: "accept" | "acceptForSession" | "acceptAlways" | "decline") => {
     const client = clientRef.current;
     const approval = context.getState().pendingApprovals.find((item) => String(item.id) === String(id));
     if (!client || !approval) {
       return;
     }
     const requestId = approval.id;
+
+    if (decision === "acceptAlways") {
+      const payload = approval.payload as {
+        proposedExecpolicyAmendment?: unknown;
+        proposedNetworkPolicyAmendments?: unknown[] | null;
+      };
+      const canPersist = approval.method === "item/commandExecution/requestApproval"
+        && Boolean(payload.proposedExecpolicyAmendment || payload.proposedNetworkPolicyAmendments?.length);
+      if (!canPersist) {
+        setState((previous) => ({
+          ...previous,
+          pendingApprovals: previous.pendingApprovals.map((item) => String(item.id) === String(id)
+            ? { ...item, error: "app-server 未提供可持久化策略，不能将本次审批伪装成始终允许", status: "failed" }
+            : item),
+        }));
+        return;
+      }
+    }
 
     setState((previous) => ({
       ...previous,
@@ -544,19 +885,25 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
 
     try {
       if (approval.method === "item/commandExecution/requestApproval") {
-        client.respond(requestId, { decision });
+        const payload = approval.payload as import("../../generated/app-server/v2/CommandExecutionRequestApprovalParams").CommandExecutionRequestApprovalParams;
+        const finalDecision = decision === "acceptAlways" && payload.proposedExecpolicyAmendment
+          ? { acceptWithExecpolicyAmendment: { execpolicy_amendment: payload.proposedExecpolicyAmendment } }
+          : decision === "acceptAlways" && payload.proposedNetworkPolicyAmendments?.[0]
+            ? { applyNetworkPolicyAmendment: { network_policy_amendment: payload.proposedNetworkPolicyAmendments[0] } }
+            : decision === "acceptAlways" ? "acceptForSession" : decision;
+        client.respond(requestId, { decision: finalDecision });
       } else if (approval.method === "item/fileChange/requestApproval") {
-        client.respond(requestId, { decision });
+        client.respond(requestId, { decision: decision === "acceptAlways" ? "acceptForSession" : decision });
       } else if (approval.method === "item/permissions/requestApproval") {
         const payload = approval.payload as PermissionsRequestApprovalParams;
         client.respond(requestId, {
-          permissions: decision === "accept"
+          permissions: decision !== "decline"
             ? {
                 fileSystem: payload.permissions.fileSystem ?? undefined,
                 network: payload.permissions.network ?? undefined,
               }
             : {},
-          scope: "turn",
+          scope: decision === "acceptForSession" || decision === "acceptAlways" ? "session" : "turn",
         });
       }
     } catch (error) {
@@ -571,12 +918,86 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     }
   };
 
+  const answerMcpElicitation = (id: string | number, action: "accept" | "decline" | "cancel", content?: unknown) => {
+    const client = clientRef.current;
+    const interaction = context.getState().pendingApprovals.find((item) => String(item.id) === String(id));
+    if (!client || interaction?.method !== "mcpServer/elicitation/request") return;
+    setState((previous) => ({
+      ...previous,
+      pendingApprovals: previous.pendingApprovals.map((item) => String(item.id) === String(id)
+        ? { ...item, error: null, status: "submitting" }
+        : item),
+    }));
+    try {
+      client.respond(interaction.requestId, { _meta: null, action, content: action === "accept" ? content ?? {} : null });
+    } catch (error) {
+      setState((previous) => ({
+        ...previous,
+        pendingApprovals: previous.pendingApprovals.map((item) => String(item.id) === String(id)
+          ? { ...item, error: error instanceof Error ? error.message : "提交 MCP 请求失败", status: "failed" }
+          : item),
+      }));
+    }
+  };
+
+  const answerDynamicToolInput = (id: string | number, output: string, success: boolean) => {
+    const client = clientRef.current;
+    const interaction = context.getState().pendingApprovals.find((item) => String(item.id) === String(id));
+    if (!client || interaction?.method !== "item/tool/call") return;
+    setState((previous) => ({
+      ...previous,
+      pendingApprovals: previous.pendingApprovals.map((item) => String(item.id) === String(id)
+        ? { ...item, error: null, status: "submitting" }
+        : item),
+    }));
+    try {
+      client.respond(interaction.requestId, { contentItems: [{ text: output, type: "inputText" }], success });
+    } catch (error) {
+      setState((previous) => ({
+        ...previous,
+        pendingApprovals: previous.pendingApprovals.map((item) => String(item.id) === String(id)
+          ? { ...item, error: error instanceof Error ? error.message : "提交动态工具输入失败", status: "failed" }
+          : item),
+      }));
+    }
+  };
+
+  const answerUserInput = (id: string | number, answers: Record<string, string[]>) => {
+    const client = clientRef.current;
+    const interaction = context.getState().pendingApprovals.find((item) => String(item.id) === String(id));
+    if (!client || interaction?.method !== "item/tool/requestUserInput") return;
+
+    setState((previous) => ({
+      ...previous,
+      lastActionError: null,
+      pendingApprovals: previous.pendingApprovals.map((item) =>
+        String(item.id) === String(id) ? { ...item, error: null, status: "submitting" } : item,
+      ),
+    }));
+
+    try {
+      client.respond(interaction.requestId, {
+        answers: Object.fromEntries(Object.entries(answers).map(([questionId, values]) => [questionId, { answers: values }])),
+      });
+    } catch (error) {
+      setState((previous) => ({
+        ...previous,
+        pendingApprovals: previous.pendingApprovals.map((item) =>
+          String(item.id) === String(id)
+            ? { ...item, error: error instanceof Error ? error.message : "提交回答失败", status: "failed" }
+            : item,
+        ),
+      }));
+    }
+  };
+
   return {
     selectThread,
     listThreads,
     loadMoreThreads,
     resumeSelectedThread,
     forkSelectedThread,
+    submitMessageFeedback,
     archiveSelectedThread,
     deleteSelectedThread,
     setSelectedThreadName,
@@ -588,6 +1009,13 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     reviewCurrentThread,
     startThread,
     sendMessage,
+    steerSelectedTurn,
+    runAutomation,
+    runBotMessage,
+    readBotTurnResult,
     answerApproval,
+    answerUserInput,
+    answerMcpElicitation,
+    answerDynamicToolInput,
   };
 }

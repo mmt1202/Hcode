@@ -64,7 +64,9 @@ export function MigrationPage({ onRunLifecycle, runtime }: {
 
     setStatus("正在调用 hcodeMigration/generate...");
     try {
+      const plan = result ?? await runtime.planMigration({ sourceRoot, targetProject });
       const response = await runtime.generateMigration({ sourceRoot, targetProject });
+      setResult(plan);
       setGenerated(response);
       setStatus(`迁移骨架已返回真实结果：${response.fileCount} 个文件`);
     } catch (error) {
@@ -73,8 +75,8 @@ export function MigrationPage({ onRunLifecycle, runtime }: {
   }
 
   async function applyThroughCurrentTask() {
-    if (!generated || !thread) {
-      setStatus("请先生成迁移骨架并打开一个任务");
+    if (!generated) {
+      setStatus("请先生成迁移骨架");
       return;
     }
     if (!runtime.connection.codexHome) {
@@ -89,6 +91,7 @@ export function MigrationPage({ onRunLifecycle, runtime }: {
       const bundle = {
         files: generated.files,
         generatedAt: new Date().toISOString(),
+        plan: result,
         sourceRoot,
         targetProject,
         version: 1,
@@ -96,11 +99,15 @@ export function MigrationPage({ onRunLifecycle, runtime }: {
       await runtime.createDirectory({ path: directory, recursive: true });
       await runtime.writeFsFile({ dataBase64: encodeTextToBase64(`${JSON.stringify(bundle, null, 2)}\n`), path: bundlePath });
       await runtime.sendMessage([
+        "$hcode-migration",
         "应用 HCode 迁移包到目标 HarmonyOS 工程。",
         `迁移包：${bundlePath}`,
+        `源项目：${sourceRoot}`,
         `目标工程：${targetProject}`,
-        "先读取并核对迁移包中的每个 targetPath/content；所有目标文件必须通过现有 Codex file-change/patch approval 写入，不得绕过审批，也不得静默覆盖已有实现。",
-        "应用后分析目标 HarmonyOS 工程，运行适用的 hvigor 构建，并把尚未迁移的 TODO、构建错误与后续修复列入当前任务。",
+        "迁移包中的 targetPath 都相对于目标工程。先读取迁移规划、源文件和目标已有实现，再把 skeleton 作为目标结构提示；不得只复制带 TODO 的骨架。",
+        "将源页面、组件、路由、状态、API、资源与交互行为实质转换为 ArkTS/ArkUI；对 Android/RN/Flutter/小程序/H5 的平台能力选择 HarmonyOS 等价 API，并明确无法自动迁移的语义。",
+        "所有目标文件必须通过现有 Codex file-change/patch approval 写入，不得绕过审批，不得静默覆盖已有实现，也不得读取或输出签名私钥内容。",
+        "完成后分析目标 HarmonyOS 工程，执行 ohpm/hvigor 构建，按真实错误继续修复，直到可构建或只剩必须由用户提供外部条件的阻塞项；最终给出已迁移能力、验证结果和剩余阻塞清单。",
       ].join("\n"));
       setStatus(`迁移包已加入当前任务：${bundlePath}`);
     } catch (error) {
@@ -139,7 +146,7 @@ export function MigrationPage({ onRunLifecycle, runtime }: {
           <button type="button" className="workspace-action-button" disabled={!sourceRoot} onClick={() => void runGenerate()}>
             生成骨架
           </button>
-          <button type="button" className="workspace-action-button" disabled={!generated || !thread} onClick={() => void applyThroughCurrentTask()}>
+          <button type="button" className="workspace-action-button" disabled={!generated} onClick={() => void applyThroughCurrentTask()}>
             通过审批应用
           </button>
           <button type="button" className="workspace-action-button" disabled={!targetProject || !thread} onClick={() => void verifyTarget()}>
@@ -162,7 +169,7 @@ export function MigrationPage({ onRunLifecycle, runtime }: {
           {
             id: "source-workspace",
             label: "Source workspace",
-            meta: sourceRoot || "选择真实线程后显示源项目路径。",
+            meta: sourceRoot || "选择任务后显示源项目路径。",
             status: thread ? "selected" : "waiting",
             badges: ["workspace"],
           },

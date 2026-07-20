@@ -35,3 +35,5 @@ A useful migration report should include:
 - Counted mappings by page, component, route, API, state, and resource.
 - Risk level and manual review points.
 - A task plan with source path counts and target hints.
+- ArkTS/ArkUI skeletons as candidate file contents or patches only; applying them remains an explicit caller-approved action.
+- Verification status that distinguishes static analysis from an executed, approved HarmonyOS module build.

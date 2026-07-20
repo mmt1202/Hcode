@@ -32,7 +32,7 @@ function delay(ms: number) {
   });
 }
 
-export function createWebSocketTransport(url: string): Promise<JsonRpcTransport> {
+export function createWebSocketTransport(url: string, options: { onDisconnect?: (reason: string) => void } = {}): Promise<JsonRpcTransport> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const pending = new Map<number | string, PendingRequest>();
@@ -115,17 +115,19 @@ export function createWebSocketTransport(url: string): Promise<JsonRpcTransport>
         reject(error);
       }
       rejectPending(error);
+      if (opened) options.onDisconnect?.(error.message);
     });
 
     socket.addEventListener("close", () => {
       rejectPending(new Error("app-server websocket connection closed"));
+      if (opened) options.onDisconnect?.("app-server websocket connection closed");
     });
   });
 }
 
 export async function createWebSocketTransportWithRetry(
   url: string,
-  options: { attempts?: number; delayMs?: number } = {},
+  options: { attempts?: number; delayMs?: number; onDisconnect?: (reason: string) => void } = {},
 ) {
   const attempts = options.attempts ?? 100;
   const delayMs = options.delayMs ?? 300;
@@ -133,7 +135,7 @@ export async function createWebSocketTransportWithRetry(
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      return await createWebSocketTransport(url);
+      return await createWebSocketTransport(url, { onDisconnect: options.onDisconnect });
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
       if (attempt < attempts) {

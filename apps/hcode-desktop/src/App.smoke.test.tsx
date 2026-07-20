@@ -7,8 +7,8 @@ describe("App", () => {
     render(<App />);
 
     expect(
-      screen.getByRole("navigation", { name: "HCode 导航" }),
+      screen.getByRole("navigation", { name: "全局导航" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("main", { name: "任务对话" })).toBeInTheDocument();
+    expect(screen.getByRole("main", { name: "任务工作区" })).toBeInTheDocument();
   });
 });

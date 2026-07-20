@@ -151,6 +151,7 @@ Example with notification opt-out:
 - `thread/settings/update` — experimental; queue a partial update to a loaded thread’s next-turn settings without starting a turn or adding transcript items. Omitted fields leave settings unchanged; `serviceTier: null` clears the tier; deprecated `multiAgentMode` is ignored, while Ultra reasoning effort enables proactive multi-agent behavior; `sandboxPolicy` and `permissions` cannot be combined. Returns `{}` when the update is accepted and emits `thread/settings/updated` with the full effective settings only if they actually change. `turn/start` settings overrides emit the same notification when they change the stored settings.
 - `thread/memoryMode/set` — experimental; set a thread’s persisted memory eligibility to `"enabled"` or `"disabled"` for either a loaded thread or a stored rollout; returns `{}` on success.
 - `memory/reset` — experimental; clear the current `CODEX_HOME/memories` directory and reset persisted memory stage data in sqlite while preserving existing thread memory modes; returns `{}` on success.
+- `hcodeMemory/save`, `hcodeMemory/get`, `hcodeMemory/search`, `hcodeMemory/delete`, `hcodeMemory/archive`, `hcodeMemory/export`, and `hcodeMemory/import` — explicit HCode project/workspace memory stored under `CODEX_HOME/hcode/memory-state.json`. Every operation requires a scope; ID-based operations cannot cross scopes. Entries retain source and Unix-second timestamps, active entries are capped per scope, mutations use same-directory atomic replacement, and sensitive values are rejected or redacted before persistence and export.
 - `thread/goal/set` — create or update the single persisted goal for a materialized thread; returns the current goal and emits `thread/goal/updated`.
 - `thread/goal/get` — fetch the current persisted goal for a materialized thread; returns `goal: null` when no goal exists.
 - `thread/goal/clear` — clear the current persisted goal for a materialized thread; returns whether a goal was removed and emits `thread/goal/cleared` when state changes.
@@ -209,6 +210,26 @@ Example with notification opt-out:
 - `hcodeProvider/recommend` — recommend HCode providers for a task (`sourceAnalysis`, `arkTsFix`, `documentation`, `migration`, `logDiagnosis`, or `uiDesign`) from optional `configToml`; omitted config uses the built-in templates. The method is read-only and does not resolve environment variables or start Codex/OpenAI login.
 - `hcodeDocs/index/summary` — summarize a HCode OpenHarmony docs lightweight index supplied as `indexJson`, returning source repository, source commit, and document count. The method does not read arbitrary file paths or sync the upstream docs repository.
 - `hcodeDocs/search` — search a HCode OpenHarmony docs lightweight index supplied as `indexJson`. Results include relative path, title, headings, snippet, source URL, score, and matched terms. The method is read-only, does not execute git, and does not require Codex/OpenAI login.
+- `hcodeDocs/source/register` — register and immediately index one local documentation directory. Markdown, HTML, and JSON files are supported. The source record includes a required license identifier plus optional notice and source URL. URL-like roots are never fetched and return `available: false` with `unavailableReason: "remoteAccessUnsupported"`.
+- `hcodeDocs/source/list` — list sources persisted in the local HCode Docs index. A missing or unreadable index is represented as an `unavailable` response rather than fabricated source data.
+- `hcodeDocs/index/update` — incrementally update a registered source by fingerprint, reuse unchanged documents, remove deleted documents, and report indexed, reused, removed, oversized, document, and byte counts.
+- `hcodeDocs/index/status` — report local index version, source/document counts, and indexed bytes. Missing indexes return `unavailableReason: "indexMissing"`.
+- `hcodeDocs/local/search` — full-text search the persisted local index, optionally filtered by source and boosted by project context. Results include source and relative path, line/column location, summary, score, source URL, and complete license metadata. Empty queries, missing indexes, capacity failures, and I/O failures are explicit unavailable responses.
+
+### Extension management
+
+Extension management reuses Codex's existing configuration, MCP connection manager, skills service, and plugin manager. It does not create a parallel extension registry.
+
+- `mcpServer/create`, `mcpServer/update`, `mcpServer/delete`, and `mcpServer/enabled/set` mutate the existing user `mcp_servers` configuration and then queue the existing MCP refresh for loaded tasks. Stdio secrets may only be named through `envVars`; HTTP bearer credentials and sensitive headers may only be referenced through `bearerTokenEnvVar` and `envHttpHeaders`. These references are validated as environment-variable names; inline-looking values are rejected as `inlineSecretUnsupported` and are never persisted.
+- `mcpServer/oauth/status` reports the callback state of the existing `mcpServer/oauth/login` flow as `idle`, `pending`, `succeeded`, or `failed`. It does not start another callback listener. Authentication inventory remains available through `mcpServerStatus/list`.
+- `skills/config/write` remains the mutation API for enabling and disabling skills by path or name. `skills/scope/status` reuses `skills/list`, optionally filters by the existing `user`, `repo`, `system`, or `admin` scope, and reports enabled/total counts without moving skill files. Loader failures return `unavailableReason: "loadFailed"` with the collected path errors.
+- `plugin/install` and `plugin/uninstall` remain the only plugin mutation APIs. `plugin/status` reads the existing installed-plugin inventory and normalizes missing, disabled-by-admin, and manager failures into typed `unavailableReason` values.
+
+Management failures that do not represent malformed JSON-RPC are returned with `available: false` and an `unavailableReason`; a successful MCP configuration write followed by a failed runtime refresh is reported distinctly as `refreshFailed` so clients do not repeat the write blindly.
+
+This surface covers EXT-026 through EXT-040 across MCP inventory and mutation, OAuth callback status, refresh and safe secret references, scoped skill status and existing enablement writes, and plugin install, uninstall, inventory, and normalized status errors.
+
+The local HCode Docs backend stores its index below the app-server `codexHome` and never clones, pulls, downloads, or otherwise accesses a remote source. Per-document and total-index limits are enforced before content is persisted. The legacy `indexJson` methods remain available for compatibility and are independent of this local index.
 - `hcodeProject/analyze` — analyze a Harmony/OpenHarmony project rooted at `projectRoot` and return structure counts, risk labels, recommendation labels, and the existing HCode Chinese summary. The method is read-only: it does not execute Harmony tools, mutate the project, or start Codex/OpenAI login.
 - `hcodeDiagnostics/summarize` — convert captured Harmony tool stdout/stderr into structured diagnostics and a Chinese summary. The method only analyzes caller-supplied logs; it does not execute `hvigor`, `ohpm`, `hdc`, or `hilog`.
 - `hcodeMigration/plan` — generate a HCode migration plan from `sourceRoot` to `targetProject`, including mapping counts, migration risk labels, and the existing Chinese migration summary. The method is read-only and does not write files into the target project.
@@ -224,6 +245,12 @@ Example with notification opt-out:
 - `hcodeBot/config/write` — validate and persist HCode bot gateway TOML to `CODEX_HOME/hcode/bots.toml`. Rejects configs with inline secrets masquerading as `env_key`, duplicate platform connections, or enabled connections missing a credential reference; invalid configs are not written. Never stores plaintext bot tokens, only `env_key`/`secret_ref`.
 - `hcodeBot/status/read` — read real Bot readiness from `bots.toml`, managed secrets/env refs, and configured endpoint data for QQ/WeChat/Feishu.
 - `hcodeBot/control` — validate or refresh Bot readiness for the configured connectors and return the refreshed status.
+- `hcodeCollaboration/read` — read a team snapshot containing members, remote task handoffs, shared approvals, and audit events.
+- `hcodeCollaboration/team/create` — create a team and its owner membership. This is the only collaboration write allowed while creating a team with enterprise runtime disabled.
+- `hcodeCollaboration/member/add` — add a role-bearing team member after owner/maintainer and enterprise-runtime checks.
+- `hcodeCollaboration/remoteTask/create` — persist a handoff whose status is always `runtimeRequired`; it never starts another Agent, executor, or remote connection.
+- `hcodeCollaboration/approval/create` — create a shared approval record without executing the approved action.
+- `hcodeCollaboration/approval/resolve` — resolve a pending shared approval as an owner, maintainer, or approver.
 - `hcodeSettings/read` — aggregate a single read across HCode provider config existence/count, bot config existence/connection count, secret reference count, and toolchain detection (same shape as `hcodeTools/detect`) for `workspaceRoot`, to save clients from making four separate round trips on settings-page load. Read-only.
 - `experimentalFeature/list` — list feature flags with stage metadata (`beta`, `underDevelopment`, `stable`, etc.), enabled/default-enabled state, and cursor pagination. Pass `threadId` when showing feature state for an existing loaded thread so `enabled` is computed from that thread's refreshed config, including project-local config for the thread's cwd; if omitted, the server uses its default config resolution context. For non-beta flags, `displayName`/`description`/`announcement` are `null`.
 - `permissionProfile/list` — beta; list available permission profile ids with optional display `description` text and an `allowed` flag reflecting effective requirements, using cursor pagination. Pass `cwd` when the caller needs project-local `[permissions.<id>]` entries to be included in the current catalog view.
@@ -596,6 +623,27 @@ Experimental: use `memory/reset` to clear local memory artifacts and sqlite-back
 { "method": "memory/reset", "id": 27 }
 { "id": 27, "result": {} }
 ```
+
+### HCode explicit memory
+
+The `hcodeMemory/*` v2 methods manage an explicit local store separately from automatic thread
+memory consolidation. Every request requires either a workspace scope
+(`{"kind":"workspace","workspaceRoot":"..."}`) or a project scope
+(`{"kind":"project","workspaceRoot":"...","projectId":"..."}`). Entry IDs are not authority:
+`get`, `delete`, and `archive` return not-found when the supplied scope does not own the entry.
+
+`hcodeMemory/save` accepts `title`, `content`, and optional `tags`; `hcodeMemory/search` accepts a
+bounded query, optional `limit`, and `includeArchived`. Export and import use a versioned document.
+Imports must contain only the requested scope and receive new local IDs, imported-source metadata,
+and local timestamps. Active and archived entries have separate per-scope hard caps, and the
+complete state document is also size-bounded.
+
+The store rejects API keys, bearer credentials, private keys, prompt-injection text, and other
+high-risk token shapes. Assignment-style password, secret, and token values are replaced with
+`[REDACTED]` before entering memory. Export repeats validation and sanitization so plaintext
+sensitive values are never intentionally returned. Mutations are serialized and persist through a
+same-directory temporary file followed by atomic replacement at
+`CODEX_HOME/hcode/memory-state.json`.
 
 ### Example: Set and update a thread goal
 
@@ -1632,6 +1680,8 @@ The client must respond with content items. Use `inputText` for text and `inputI
 
 HCode is a HarmonyOS/OpenHarmony vertical AI development workbench built on top of app-server. All `hcode*` methods below are additive: they never bypass or duplicate Codex's own sandbox, approval, or exec paths. In particular, `hcodeTools/buildCommand` only ever returns an argv the client must execute through the existing `command/exec`, and `hcodeMigration/generate` only ever returns file contents the client must route through the normal file-change approval flow — neither method executes anything or writes to disk itself. `hcodeSecrets/*` and `hcodeBot/config/*` never accept or return plaintext credentials; only environment-variable names (`envKey`) or opaque secret references (`secretRef`) are stored.
 
+The six `hcodeCollaboration/*` methods use the same boundary. They persist team metadata and handoffs only; they do not create a second Agent or exec implementation. A remote task is always returned as `runtimeRequired` for the existing Codex Runtime to pick up. When `enterpriseRuntimeEnabled` is false, safe reads still return the current snapshot, while mutations return a `rejection` object with `code: "enterpriseRuntimeDisabled"`, a stable message, and `retryable: false`; rejected mutations are not persisted.
+
 ### Example: Detect the Harmony toolchain and build a command
 
 `hcodeTools/detect` scans `PATH` (or an explicit `candidatePaths` list) for `hvigor`, `ohpm`, `hdc`, and `hilog`.
@@ -1712,6 +1762,27 @@ HCode is a HarmonyOS/OpenHarmony vertical AI development workbench built on top 
             "content": "{\n  \"src\": [\n    \"pages/index\"\n  ]\n}\n"
         }
     ]
+} }
+```
+
+`hcodeMigration/buildFeedback` analyzes output captured from a command that the client previously ran through the normal approval/exec path. The app-server does not execute the command. It returns structured diagnostics and only re-proposes canonical generated files that are both implicated by those diagnostics and different from the current target file. Those entries remain Patch candidates and must go through the existing file-change approval flow; `commandsExecuted` and `writesApplied` therefore remain `false`.
+
+```json
+{ "method": "hcodeMigration/buildFeedback", "id": 74, "params": {
+    "sourceRoot": "/Users/me/mini-program",
+    "targetProject": "/Users/me/harmony-target",
+    "stage": "compile",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "ArkTS ERROR entry/src/main/ets/pages/index.ets:12: unknown symbol"
+} }
+{ "id": 74, "result": {
+    "stage": "compile",
+    "succeeded": false,
+    "diagnostics": [{ "kind": "arkTs", "severity": "error", "sourcePath": "entry/src/main/ets/pages/index.ets", "line": 12 }],
+    "patchCandidates": [],
+    "commandsExecuted": false,
+    "writesApplied": false
 } }
 ```
 

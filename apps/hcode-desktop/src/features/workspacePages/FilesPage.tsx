@@ -382,7 +382,7 @@ export function FilesPage({ runtime }: { runtime: AppServerRuntimeController }) 
     options?: { silent?: boolean },
   ) {
     if (!threadId) {
-      setStatus("未选择线程，无法读取会话摘要");
+      setStatus("未选择任务，无法读取会话摘要");
       return;
     }
 
@@ -557,7 +557,7 @@ export function FilesPage({ runtime }: { runtime: AppServerRuntimeController }) 
         <header className="settings-card-header">
           <div>
             <h2>Conversation summary</h2>
-            <p>{runtime.selectedThreadId ?? "未选择线程"}</p>
+            <p>{runtime.selectedThreadId ?? "未选择任务"}</p>
           </div>
           <button type="button" onClick={() => void readConversationSummary()}>读取摘要</button>
         </header>

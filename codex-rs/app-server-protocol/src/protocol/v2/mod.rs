@@ -9,9 +9,16 @@ mod config;
 mod current_time;
 mod environment;
 mod experimental_feature;
+#[cfg(test)]
+#[path = "extension_management_tests.rs"]
+mod extension_management_tests;
 mod feedback;
 mod fs;
 mod hcode;
+#[cfg(test)]
+#[path = "hcode_docs_tests.rs"]
+mod hcode_docs_tests;
+mod hcode_memory;
 mod hook;
 mod item;
 mod mcp;
@@ -40,6 +47,7 @@ pub use experimental_feature::*;
 pub use feedback::*;
 pub use fs::*;
 pub use hcode::*;
+pub use hcode_memory::*;
 pub use hook::*;
 pub use item::*;
 pub use mcp::*;

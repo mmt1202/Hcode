@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::PathBuf;
 
 use codex_hcode_tools::DetectedTool;
@@ -16,6 +17,7 @@ use codex_hcode_tools::ToolDiagnosticSeverity;
 use codex_hcode_tools::ToolExecutionAdapter;
 use codex_hcode_tools::ToolExecutionOutcome;
 use codex_hcode_tools::ToolExecutionPolicy;
+use codex_hcode_tools::ToolRequestValidationError;
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -55,7 +57,12 @@ fn builds_structured_detection_report_from_known_paths() {
                         command: "hvigorw.bat".to_owned(),
                         resolved_path: PathBuf::from("C:/Harmony/bin/hvigorw.bat"),
                     }),
-                    candidate_commands: vec!["hvigorw.bat".to_owned(), "hvigor".to_owned()],
+                    candidate_commands: vec![
+                        "hvigorw.bat".to_owned(),
+                        "hvigorw".to_owned(),
+                        "hvigor.cmd".to_owned(),
+                        "hvigor".to_owned(),
+                    ],
                 },
                 ToolDetectionReport {
                     tool: HarmonyToolKind::Ohpm,
@@ -64,7 +71,11 @@ fn builds_structured_detection_report_from_known_paths() {
                         command: "ohpm.cmd".to_owned(),
                         resolved_path: PathBuf::from("C:/Harmony/bin/ohpm.cmd"),
                     }),
-                    candidate_commands: vec!["ohpm.cmd".to_owned(), "ohpm".to_owned()],
+                    candidate_commands: vec![
+                        "ohpm.cmd".to_owned(),
+                        "ohpm.exe".to_owned(),
+                        "ohpm".to_owned(),
+                    ],
                 },
                 ToolDetectionReport {
                     tool: HarmonyToolKind::Hdc,
@@ -328,6 +339,78 @@ fn command_result_retains_source_tool_for_later_diagnostics() {
     );
 
     assert_eq!(result.tool, HarmonyToolKind::Hdc);
+}
+
+#[test]
+fn probes_deveco_and_workspace_tool_locations_without_executing_tools() -> std::io::Result<()> {
+    let root = std::env::temp_dir().join(format!(
+        "codex-hcode-tools-detection-{}",
+        std::process::id()
+    ));
+    let workspace = root.join("workspace");
+    let deveco = root.join("DevEcoStudio");
+    let hvigor = workspace.join("hvigorw.bat");
+    let ohpm = deveco.join("tools/ohpm/bin/ohpm.cmd");
+    let hdc = deveco.join("sdk/default/toolchains/hdc.exe");
+    let hilog = deveco.join("sdk/default/toolchains/hilog.exe");
+
+    fs::create_dir_all(hvigor.parent().expect("workspace parent"))?;
+    fs::create_dir_all(ohpm.parent().expect("ohpm parent"))?;
+    fs::create_dir_all(hdc.parent().expect("toolchains parent"))?;
+    fs::write(&hvigor, [])?;
+    fs::write(&ohpm, [])?;
+    fs::write(&hdc, [])?;
+    fs::write(&hilog, [])?;
+
+    let report =
+        HarmonyToolRegistry::detect_from_search_paths(&workspace, &[workspace.clone(), deveco]);
+
+    assert_eq!(
+        report
+            .reports
+            .into_iter()
+            .map(|report| report.detected)
+            .collect::<Vec<_>>(),
+        vec![
+            Some(detected_tool("hvigorw.bat", &hvigor.display().to_string())),
+            Some(detected_tool("ohpm.cmd", &ohpm.display().to_string())),
+            Some(detected_tool("hdc.exe", &hdc.display().to_string())),
+            Some(detected_tool("hilog.exe", &hilog.display().to_string())),
+        ]
+    );
+
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+fn rejects_command_requests_with_unsafe_action_arguments() {
+    let workspace = PathBuf::from("D:/Hcode/demo");
+    let hvigor = detected_tool("hvigorw.bat", "C:/Harmony/bin/hvigorw.bat");
+    let hdc = detected_tool("hdc.exe", "C:/Harmony/bin/hdc.exe");
+
+    assert_eq!(
+        HarmonyToolAction::HvigorBuild {
+            task: "assembleHap --info".to_owned(),
+        }
+        .to_command_request(&hvigor, &workspace)
+        .validate(),
+        Err(ToolRequestValidationError::UnsafeArgument {
+            field: "hvigor task".to_owned(),
+            value: "assembleHap --info".to_owned(),
+        })
+    );
+    assert_eq!(
+        HarmonyToolAction::HdcInstall {
+            package_path: "../outside.hap".to_owned(),
+        }
+        .to_command_request(&hdc, &workspace)
+        .validate(),
+        Err(ToolRequestValidationError::UnsafeArgument {
+            field: "package path".to_owned(),
+            value: "../outside.hap".to_owned(),
+        })
+    );
 }
 
 #[test]

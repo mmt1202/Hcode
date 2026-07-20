@@ -1,14 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Composer } from "../composer/Composer";
+import { InteractionDock } from "../composer/InteractionDock";
+import { TaskPlanDock } from "../composer/TaskPlanDock";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { DesktopTitleBar } from "./DesktopTitleBar";
-import { Inspector } from "./Inspector";
+import { Inspector, type InspectorTarget } from "./Inspector";
 import { StatusBar } from "./StatusBar";
 import { TaskHeader } from "./TaskHeader";
 import { ThreadList } from "./ThreadList";
 import { isWorkspaceView, type WorkspaceView } from "./SideRail";
 import { WorkspacePageSwitcher } from "../workspacePages/WorkspacePageSwitcher";
 import { useHcodeLifecycle } from "../hcode/useHcodeLifecycle";
+import { useDesktopAutomations } from "../scheduled/useDesktopAutomations";
+import { CommandPalette, type CommandPaletteAction } from "./CommandPalette";
+import { createShellViewModel } from "../shell/shellViewModel";
+import { ShellFrame } from "../shell/ShellFrame";
 
 export function AppShell({
   initialView,
@@ -23,37 +29,150 @@ export function AppShell({
   recentWorkspaces: string[];
   runtime: AppServerRuntimeController;
 }) {
-  const [view, setView] = useState<WorkspaceView>(isWorkspaceView(initialView) ? initialView : "transcript");
+  const [navigation, setNavigation] = useState<{ entries: WorkspaceView[]; index: number }>(() => ({
+    entries: [isWorkspaceView(initialView) ? initialView : isWorkspaceView(localStorage.getItem("hcode:shell:view")) ? localStorage.getItem("hcode:shell:view") as WorkspaceView : "transcript"],
+    index: 0,
+  }));
+  const view = navigation.entries[navigation.index] ?? "transcript";
   const [threadActionStatus, setThreadActionStatus] = useState<string | null>(null);
-  const [isInspectorVisible, setIsInspectorVisible] = useState(false);
-  const [isThreadListVisible, setIsThreadListVisible] = useState(true);
+  const [isInspectorVisible, setIsInspectorVisible] = useState(() => localStorage.getItem("hcode:shell:inspector") === "true");
+  const [inspectorTarget, setInspectorTarget] = useState<InspectorTarget>(() => {
+    try {
+      const saved = localStorage.getItem("hcode:shell:inspector-target");
+      return saved ? JSON.parse(saved) as InspectorTarget : { kind: "workspace" };
+    } catch {
+      return { kind: "workspace" };
+    }
+  });
+  const [isThreadListVisible, setIsThreadListVisible] = useState(() => localStorage.getItem("hcode:shell:sidebar") !== "false");
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const lastActiveTurnIdRef = useRef<string | null>(null);
   const lastApprovalNotificationIdRef = useRef<string | number | null>(null);
   const desktopRuntime = runtime.connection.desktopRuntime;
-  const modelLabel = runtime.config?.config.model
-    ?? runtime.selectedThread?.modelProvider
-    ?? runtime.config?.config.model_provider
-    ?? "未配置 Provider";
+  const shell = useMemo(() => createShellViewModel(runtime), [runtime]);
   const thread = runtime.selectedThread;
-  const workspaceTitle = thread?.title ?? "HCode 工作区";
-  const activeWorkspaceRoot = thread?.cwd
-    ?? runtime.connection.workspaceRoot
-    ?? runtime.hcodeSettings?.toolchainWorkspaceRoot
-    ?? null;
-  const isConnected = runtime.connection.status === "connected";
   const isTaskView = view === "transcript";
   const { runLifecycle, runs: lifecycleRuns } = useHcodeLifecycle(runtime);
+  const automations = useDesktopAutomations(runtime);
+  const selectView = useCallback((nextView: WorkspaceView) => {
+    setNavigation((current) => {
+      if (current.entries[current.index] === nextView) return current;
+      const entries = [...current.entries.slice(0, current.index + 1), nextView];
+      return { entries, index: entries.length - 1 };
+    });
+  }, []);
+
+  useEffect(() => { localStorage.setItem("hcode:shell:view", view); }, [view]);
+  useEffect(() => { localStorage.setItem("hcode:shell:inspector", String(isInspectorVisible)); }, [isInspectorVisible]);
+  useEffect(() => { localStorage.setItem("hcode:shell:inspector-target", JSON.stringify(inspectorTarget)); }, [inspectorTarget]);
+  useEffect(() => { localStorage.setItem("hcode:shell:sidebar", String(isThreadListVisible)); }, [isThreadListVisible]);
+
+  const navigateBack = useCallback(() => {
+    setNavigation((current) => current.index > 0 ? { ...current, index: current.index - 1 } : current);
+  }, []);
+
+  const navigateForward = useCallback(() => {
+    setNavigation((current) => current.index < current.entries.length - 1 ? { ...current, index: current.index + 1 } : current);
+  }, []);
 
   function startNewTask() {
-    setView("transcript");
+    selectView("transcript");
     void runtime.startThread();
   }
 
   useEffect(() => {
     if (isWorkspaceView(initialView)) {
-      setView(initialView);
+      selectView(initialView);
     }
-  }, [initialView]);
+  }, [initialView, selectView]);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      const modifier = event.ctrlKey || event.metaKey;
+      if (!modifier) {
+        const target = event.target as HTMLElement | null;
+        const isEditing = target?.matches("input, textarea, select, [contenteditable='true']") ?? false;
+        if (event.key === "/" && !isEditing) {
+          event.preventDefault();
+          window.dispatchEvent(new Event("hcode:focus-composer"));
+          return;
+        }
+        if (event.key === "Escape" && isInspectorVisible) setIsInspectorVisible(false);
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (key === "p" && event.shiftKey) {
+        event.preventDefault();
+        setCommandPaletteOpen(true);
+      } else if (key === "n") {
+        event.preventDefault();
+        startNewTask();
+      } else if (key === "o") {
+        event.preventDefault();
+        void openWorkspaceDirectory();
+      } else if (key === ",") {
+        event.preventDefault();
+        onOpenSettings();
+      } else if (key === "1") {
+        event.preventDefault();
+        selectView("transcript");
+      } else if (key === "2") {
+        event.preventDefault();
+        selectView("search");
+      } else if (key === "3") {
+        event.preventDefault();
+        selectView("files");
+      } else if (key === "4") {
+        event.preventDefault();
+        selectView("docs");
+      } else if (key === "b") {
+        event.preventDefault();
+        setIsThreadListVisible((value) => !value);
+      } else if (key === "i" && event.shiftKey) {
+        event.preventDefault();
+        setIsInspectorVisible((value) => !value);
+      } else if (key === "arrowleft" && event.altKey) {
+        event.preventDefault();
+        navigateBack();
+      } else if (key === "arrowright" && event.altKey) {
+        event.preventDefault();
+        navigateForward();
+      }
+    };
+
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, [isInspectorVisible, navigateBack, navigateForward, onOpenSettings, runtime, selectView]);
+
+  useEffect(() => {
+    const open = () => setCommandPaletteOpen(true);
+    const openSettings = () => onOpenSettings();
+    const navigate = (event: Event) => {
+      const next = (event as CustomEvent).detail;
+      if (isWorkspaceView(next)) selectView(next);
+    };
+    const openReference = (event: Event) => {
+      const detail = (event as CustomEvent<{ path: string; line?: number }>).detail;
+      if (!detail?.path) return;
+      const root = runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot;
+      const isAbsolute = /^(?:[A-Za-z]:[\\/]|[/\\]{2}|\/)/.test(detail.path);
+      const separator = root?.includes("\\") ? "\\" : "/";
+      const path = !isAbsolute && root ? `${root.replace(/[\\/]$/, "")}${separator}${detail.path.replace(/^[\\/]/, "").replace(/[\\/]/g, separator)}` : detail.path;
+      setInspectorTarget({ kind: "file", path, line: detail.line });
+      setIsInspectorVisible(true);
+    };
+    window.addEventListener("hcode:commandPalette", open);
+    window.addEventListener("hcode:openSettings", openSettings);
+    window.addEventListener("hcode:navigate", navigate);
+    window.addEventListener("hcode:openReference", openReference);
+    return () => {
+      window.removeEventListener("hcode:commandPalette", open);
+      window.removeEventListener("hcode:openSettings", openSettings);
+      window.removeEventListener("hcode:navigate", navigate);
+      window.removeEventListener("hcode:openReference", openReference);
+    };
+  }, [onOpenSettings, runtime.connection.workspaceRoot, runtime.selectedThread?.cwd, selectView]);
 
   async function runThreadAction(label: string, action: () => Promise<unknown>) {
     setThreadActionStatus(`${label}...`);
@@ -71,8 +190,36 @@ export function AppShell({
       return;
     }
 
-    onOpenWorkspace(workspacePath, "projects");
+    onOpenWorkspace(workspacePath, "transcript");
   }
+
+  const commandActions = useMemo<CommandPaletteAction[]>(() => [
+    { id: "task.new", label: "新建任务", description: "在当前工作区创建 Codex 任务", shortcut: "Ctrl+N", run: startNewTask },
+    { id: "workspace.open", label: "打开工作区", description: "选择本地项目目录", shortcut: "Ctrl+O", run: () => void openWorkspaceDirectory() },
+    { id: "settings.open", label: "打开设置", description: "模型、权限、集成与 HCode 设置", shortcut: "Ctrl+,", run: onOpenSettings },
+    { id: "view.tasks", label: "显示任务", description: "返回当前任务对话", shortcut: "Ctrl+1", run: () => selectView("transcript") },
+    { id: "view.search", label: "全局搜索", description: "搜索任务、文件、Skills、MCP 和文档", shortcut: "Ctrl+2", run: () => selectView("search") },
+    { id: "view.files", label: "文件浏览器", description: "浏览当前工作区文件", shortcut: "Ctrl+3", run: () => selectView("files") },
+    { id: "view.docs", label: "OpenHarmony 文档", description: "搜索本地文档索引", shortcut: "Ctrl+4", run: () => selectView("docs") },
+    { id: "view.scheduled", label: "已安排任务", description: "管理后台自动化任务", run: () => selectView("scheduled") },
+    { id: "view.plugins", label: "插件", description: "管理 Plugins、MCP 与 Skills", run: () => selectView("extensions") },
+    { id: "view.approvals", label: "审批与变更", description: "查看待审批命令、文件变更和任务 diff", run: () => selectView("approvals") },
+    { id: "view.pullRequests", label: "拉取请求", description: "查看 GitHub PR、CI checks 并 checkout", keywords: ["github", "gh", "pr"], run: () => selectView("pullRequests") },
+    { id: "view.projects", label: "项目", description: "按本地文件夹查看工作区和任务", run: () => selectView("projects") },
+    { id: "view.analysis", label: "HarmonyOS：工程分析", description: "识别模块、页面、组件、资源和工程风险", keywords: ["hcode", "鸿蒙"], run: () => selectView("analysis") },
+    { id: "view.diagnostics", label: "HarmonyOS：诊断中心", description: "执行 Hvigor 并汇总 ArkTS、ArkUI 和工具链错误", keywords: ["hcode", "鸿蒙"], run: () => selectView("diagnostics") },
+    { id: "view.migration", label: "跨端迁移", description: "生成并应用 HarmonyOS 迁移骨架", run: () => selectView("migration") },
+    { id: "view.appgallery", label: "HarmonyOS：AppGallery 上架", description: "执行真实工程发布审计", keywords: ["hcode", "鸿蒙"], run: () => selectView("appgallery") },
+    { id: "view.webview", label: "HarmonyOS：WebView 与视频", description: "读取 hilog 并诊断 WebView、视频性能问题", keywords: ["hcode", "鸿蒙"], run: () => selectView("webviewVideo") },
+    { id: "view.bots", label: "Bot 网关", description: "管理 QQ、微信、飞书远程任务网关", run: () => selectView("bots") },
+    { id: "view.usage", label: "用量与上下文", description: "查看任务 token、缓存、额度和限流", run: () => selectView("usage") },
+    { id: "panel.tasks", label: "切换任务列表", description: "显示或隐藏左侧项目与任务", shortcut: "Ctrl+B", run: () => setIsThreadListVisible((value) => !value) },
+    { id: "panel.inspector", label: "切换上下文面板", description: "显示或隐藏变更、文件与 Harmony 信息", shortcut: "Ctrl+Shift+I", run: () => setIsInspectorVisible((value) => !value) },
+    { id: "harmony.analyze", label: "HarmonyOS：分析工程", description: "识别模块、页面、资源和风险", keywords: ["hcode", "鸿蒙"], run: () => void runLifecycle({ mode: "analyze" }).catch(() => undefined) },
+    { id: "harmony.build", label: "HarmonyOS：安装依赖并构建", description: "运行 ohpm install 和 hvigor assembleHap", keywords: ["hcode", "鸿蒙", "hvigor"], run: () => void runLifecycle({ mode: "build" }).catch(() => undefined) },
+    { id: "harmony.diagnose", label: "HarmonyOS：构建并诊断", description: "构建后结构化分析 ArkTS、ArkUI 与 Hvigor 错误", keywords: ["hcode", "鸿蒙"], run: () => void runLifecycle({ mode: "diagnose" }).catch(() => undefined) },
+    { id: "harmony.device", label: "HarmonyOS：设备与日志", description: "检测 hdc 设备并读取 hilog", keywords: ["hcode", "鸿蒙", "hdc", "hilog"], run: () => void runLifecycle({ mode: "device" }).catch(() => undefined) },
+  ], [onOpenSettings, runLifecycle, selectView]);
 
   useEffect(() => {
     const activeTurnId = thread?.activeTurnId;
@@ -118,50 +265,99 @@ export function AppShell({
   }, [runtime.pendingApprovals.length]);
 
   return (
-    <div className="hcode-shell">
-      <DesktopTitleBar
-        onNewThread={startNewTask}
-        onOpenSettings={onOpenSettings}
-        onOpenWorkspace={() => void openWorkspaceDirectory()}
-        onSelectView={setView}
-        onToggleInspector={() => setIsInspectorVisible((value) => !value)}
-        onToggleThreads={() => setIsThreadListVisible((value) => !value)}
-        platform={desktopRuntime?.platform}
-      />
-      <div className={`hcode-shell-body${isInspectorVisible ? "" : " inspector-hidden"}`}>
-        <div className={`hcode-workspace${isTaskView && !thread?.items.length ? " new-session" : ""}`}>
+    <ShellFrame
+      inspector={isInspectorVisible ? <Inspector onClose={() => setIsInspectorVisible(false)} runtime={runtime} target={inspectorTarget} /> : null}
+      sidebar={isThreadListVisible ? (
+        <ThreadList
+          activeView={view}
+          onOpenSettings={onOpenSettings}
+          onOpenWorkspace={onOpenWorkspace}
+          onSelectView={selectView}
+          recentWorkspaces={recentWorkspaces}
+          runtime={runtime}
+        />
+      ) : null}
+      statusBar={<StatusBar runtime={runtime} />}
+      task={(
+        <>
           {isTaskView && thread?.items.length ? <TaskHeader
-            cwd={activeWorkspaceRoot}
+            cwd={shell.workspaceRoot}
             inspectorVisible={isInspectorVisible}
+            interrupted={thread.lastTurnStatus === "interrupted"}
             onArchive={() => void runThreadAction("归档", runtime.archiveSelectedThread)}
             onDelete={() => void runThreadAction("删除", runtime.deleteSelectedThread)}
             onFork={() => void runThreadAction("创建侧边任务", runtime.forkSelectedThread)}
-            onOpenDiff={() => setView("approvals")}
-            onOpenSearch={() => setView("search")}
+            onCompact={() => void runThreadAction("压缩上下文", runtime.compactSelectedThread)}
+            onContinue={() => void runThreadAction("继续任务", () => runtime.sendMessage("继续执行中断前的任务，并从上次停止的位置恢复。"))}
+            onInterrupt={() => void runThreadAction("暂停任务", runtime.interruptSelectedTurn)}
+            onOpenDiff={() => selectView("approvals")}
+            onOpenSearch={() => selectView("search")}
+            onResume={() => void runThreadAction("恢复任务", runtime.resumeSelectedThread)}
+            onRetry={() => {
+              const lastMessage = [...thread.items].reverse().find((item) => item.type === "userMessage");
+              if (lastMessage?.type === "userMessage") void runThreadAction("重试上一轮", () => runtime.sendMessage(lastMessage.text, (lastMessage.attachments ?? []).map((attachment) => ({
+                kind: attachment.kind === "image" || attachment.kind === "localImage" ? "image" as const : attachment.kind === "skill" ? "skill" as const : "file" as const,
+                name: attachment.label,
+                path: attachment.source,
+              }))));
+            }}
             onRename={async (name) => { await runThreadAction("重命名", () => runtime.setSelectedThreadName(name)); }}
             onToggleInspector={() => setIsInspectorVisible((value) => !value)}
-            title={workspaceTitle}
+            running={Boolean(thread.activeTurnId)}
+            title={shell.currentTask?.title ?? "HCode 工作区"}
           /> : null}
           {isTaskView && threadActionStatus ? <div className="task-action-toast">{threadActionStatus}</div> : null}
           <div className="workspace-body">
-            {isThreadListVisible ? <ThreadList activeView={view} onOpenSettings={onOpenSettings} onOpenWorkspace={onOpenWorkspace} onSelectView={setView} recentWorkspaces={recentWorkspaces} runtime={runtime} /> : null}
-            <main aria-label="任务工作区" className="workspace-main">
-              <WorkspacePageSwitcher lifecycleRuns={lifecycleRuns} onRunLifecycle={runLifecycle} runtime={runtime} view={view} />
-            </main>
+            <div className="workspace-main">
+              <WorkspacePageSwitcher
+                automations={automations}
+                lifecycleRuns={lifecycleRuns}
+                onInspectItem={(item) => {
+                  setInspectorTarget({ kind: "timelineItem", key: item.key });
+                  setIsInspectorVisible(true);
+                }}
+                onOpenTask={() => selectView("transcript")}
+                onRunLifecycle={runLifecycle}
+                runtime={runtime}
+                view={view}
+              />
+            </div>
           </div>
           {isTaskView ? (
-            <Composer
-              disabled={!isConnected}
-              modelLabel={modelLabel}
-              onRunLifecycle={runLifecycle}
-              onSend={runtime.sendMessage}
-              runtime={runtime}
-            />
+            <div className="composer-workspace-stack">
+              <TaskPlanDock runtime={runtime} />
+              <InteractionDock runtime={runtime} />
+              <Composer
+                disabled={shell.connection.kind !== "connected"}
+                modelLabel={shell.modelLabel}
+                onRunLifecycle={runLifecycle}
+                onSend={runtime.sendMessage}
+                runtime={runtime}
+              />
+            </div>
           ) : null}
-        </div>
-        {isInspectorVisible ? <Inspector onClose={() => setIsInspectorVisible(false)} runtime={runtime} /> : null}
-      </div>
-      <StatusBar runtime={runtime} />
-    </div>
+        </>
+      )}
+      taskClassName={isTaskView && !thread?.items.length ? "new-session" : ""}
+      titleBar={(
+        <>
+          <DesktopTitleBar
+            canNavigateBack={navigation.index > 0}
+            canNavigateForward={navigation.index < navigation.entries.length - 1}
+            onNavigateBack={navigateBack}
+            onNavigateForward={navigateForward}
+            onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+            onNewThread={startNewTask}
+            onOpenSettings={onOpenSettings}
+            onOpenWorkspace={() => void openWorkspaceDirectory()}
+            onSelectView={selectView}
+            onToggleInspector={() => setIsInspectorVisible((value) => !value)}
+            onToggleThreads={() => setIsThreadListVisible((value) => !value)}
+            platform={desktopRuntime?.platform}
+          />
+          <CommandPalette actions={commandActions} onClose={() => setCommandPaletteOpen(false)} open={commandPaletteOpen} />
+        </>
+      )}
+    />
   );
 }

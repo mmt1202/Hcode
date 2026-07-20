@@ -28,7 +28,9 @@ import type { PluginUninstallParams } from "../../generated/app-server/v2/Plugin
 import type { SkillsConfigWriteParams } from "../../generated/app-server/v2/SkillsConfigWriteParams";
 import type { SkillsExtraRootsSetParams } from "../../generated/app-server/v2/SkillsExtraRootsSetParams";
 import type { WindowsSandboxSetupStartParams } from "../../generated/app-server/v2/WindowsSandboxSetupStartParams";
-import type { AppServerRuntimeController } from "../runtimeTypes";
+import type { AppServerRuntimeController, RuntimeCommandOutputChunk } from "../runtimeTypes";
+import { effectiveSkillRoots, saveUserSkillRoots } from "../hcodeSkillRoots";
+import { loadDocsIndexJson } from "../docsIndexStore";
 import {
   bindRuntimeContext,
   mergeOptionalRequestError,
@@ -38,8 +40,6 @@ import {
   type RuntimeClient,
   type RuntimeContext,
 } from "./runtimeContext";
-
-const defaultDocsIndex = "knowledge/openharmony-docs-index.json";
 
 type CapabilityRuntimeController = Pick<
   AppServerRuntimeController,
@@ -80,7 +80,7 @@ type CapabilityRuntimeController = Pick<
 >;
 
 export function createCapabilityRuntime(context: RuntimeContext): CapabilityRuntimeController {
-  const { clientRef, setState, stateRef, workspaceRootRef } = bindRuntimeContext(context);
+  const { clientRef, commandOutputHandlersRef, setState, stateRef, workspaceRootRef } = bindRuntimeContext(context);
 
   const writeConfigValue = async (params: ConfigValueWriteParams) => {
     const client = clientRef.current;
@@ -108,6 +108,7 @@ export function createCapabilityRuntime(context: RuntimeContext): CapabilityRunt
     const workspaceRoot = workspaceRootRef.current;
     const workspaceRoots = workspaceRootsParam(workspaceRoot);
     const threadId = stateRef.current?.selectedThreadId ?? null;
+    const docsIndexJson = await loadDocsIndexJson((path) => client.fsReadFile({ path }));
     const [
       mcpServers,
       modelList,
@@ -145,10 +146,12 @@ export function createCapabilityRuntime(context: RuntimeContext): CapabilityRunt
       optionalRequest("hooks/list", client.hooksList({ cwds: workspaceRoots })),
       optionalRequest("hcodeProvider/config/read", client.hcodeProviderConfigRead({})),
       optionalRequest("hcodeProvider/defaults/list", client.hcodeProviderDefaultsList({ limit: 50 })),
-      optionalRequest(
-        "hcodeDocs/index/summary",
-        client.hcodeDocsIndexSummary({ indexJson: defaultDocsIndex }),
-      ),
+      docsIndexJson
+        ? optionalRequest(
+            "hcodeDocs/index/summary",
+            client.hcodeDocsIndexSummary({ indexJson: docsIndexJson }),
+          )
+        : unavailableOptionalRequest("hcodeDocs/index/summary", "尚未导入 OpenHarmony docs index"),
       optionalRequest("hcodeSecrets/read", client.hcodeSecretsRead({})),
       optionalRequest("hcodeBot/status/read", client.hcodeBotStatusRead({})),
       optionalRequest("hcodeBot/config/read", client.hcodeBotConfigRead({})),
@@ -223,15 +226,18 @@ export function createCapabilityRuntime(context: RuntimeContext): CapabilityRunt
       throw new Error("app-server 未连接，无法刷新账户状态");
     }
 
-    const account = await optionalRequest(
-      "account/read",
-      client.accountRead({ refreshToken: false }),
-    );
+    const [account, accountRateLimits, accountUsage] = await Promise.all([
+      optionalRequest("account/read", client.accountRead({ refreshToken: false })),
+      optionalRequest("account/rateLimits/read", client.accountRateLimitsRead()),
+      optionalRequest("account/usage/read", client.accountUsageRead()),
+    ]);
 
     setState((previous) => ({
       ...previous,
       account: account.data ?? previous.account,
-      errors: [account].reduce(mergeOptionalRequestError, previous.errors),
+      accountRateLimits: accountRateLimits.data ?? previous.accountRateLimits,
+      accountUsage: accountUsage.data ?? previous.accountUsage,
+      errors: [account, accountRateLimits, accountUsage].reduce(mergeOptionalRequestError, previous.errors),
       lastActionError: null,
     }));
   };
@@ -469,25 +475,44 @@ export function createCapabilityRuntime(context: RuntimeContext): CapabilityRunt
     return response;
   };
 
-  const executeCommand = async (params: CommandExecParams) => {
+  const executeCommand = async (params: CommandExecParams, onOutput?: (chunk: RuntimeCommandOutputChunk) => void) => {
     const client = clientRef.current;
     if (!client) {
       throw new Error("app-server 未连接，无法执行命令");
     }
 
+    const processId = onOutput ? params.processId ?? `hcode-command-${crypto.randomUUID()}` : null;
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const decoders = { stderr: new TextDecoder(), stdout: new TextDecoder() };
+    if (processId && onOutput) {
+      commandOutputHandlersRef.current.set(processId, (notification) => {
+        const bytes = Uint8Array.from(atob(notification.deltaBase64), (character) => character.charCodeAt(0));
+        const text = decoders[notification.stream].decode(bytes, { stream: true });
+        (notification.stream === "stdout" ? stdout : stderr).push(text);
+        onOutput({ capReached: notification.capReached, stream: notification.stream, text });
+      });
+    }
+
     try {
-      const response = await client.commandExec(params);
+      const response = await client.commandExec(onOutput ? { ...params, processId, streamStdoutStderr: true } : params);
+      const stdoutTail = onOutput ? decoders.stdout.decode() : "";
+      const stderrTail = onOutput ? decoders.stderr.decode() : "";
+      if (stdoutTail) stdout.push(stdoutTail);
+      if (stderrTail) stderr.push(stderrTail);
       setState((previous) => ({
         ...previous,
         lastActionError: null,
       }));
-      return response;
+      return onOutput ? { ...response, stderr: stderr.join("") || response.stderr, stdout: stdout.join("") || response.stdout } : response;
     } catch (error) {
       setState((previous) => ({
         ...previous,
         lastActionError: error instanceof Error ? error.message : "命令执行失败",
       }));
       throw error;
+    } finally {
+      if (processId) commandOutputHandlersRef.current.delete(processId);
     }
   };
 
@@ -631,7 +656,13 @@ export function createCapabilityRuntime(context: RuntimeContext): CapabilityRunt
       throw new Error("app-server 未连接，无法保存 skill roots");
     }
 
-    const response = await client.skillsExtraRootsSet(params);
+    const userRoots = saveUserSkillRoots(params.extraRoots);
+    const response = await client.skillsExtraRootsSet({
+      extraRoots: effectiveSkillRoots(
+        stateRef.current?.connection.desktopRuntime?.hcodeSkillsRoot,
+        userRoots,
+      ),
+    });
     const workspaceRoot = workspaceRootRef.current;
     const workspaceRoots = workspaceRootsParam(workspaceRoot);
     const threadId = stateRef.current?.selectedThreadId ?? null;
@@ -761,4 +792,3 @@ export function createCapabilityRuntime(context: RuntimeContext): CapabilityRunt
     runMcpTool,
   };
 }
-

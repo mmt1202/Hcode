@@ -1,0 +1,4 @@
+interface:
+  display_name: "HCode AppGallery Launch"
+  short_description: "Audit and prepare HarmonyOS AppGallery releases"
+  default_prompt: "Use $hcode-appgallery-launch to audit this HarmonyOS project for AppGallery release."

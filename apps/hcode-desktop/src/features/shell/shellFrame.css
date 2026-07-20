@@ -1,0 +1,125 @@
+.shell-frame {
+  min-width: 0;
+  isolation: isolate;
+}
+
+.shell-frame-titlebar,
+.shell-frame-status {
+  min-width: 0;
+}
+
+.shell-frame-body {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--inspector-width);
+  overflow: hidden;
+}
+
+.shell-frame-body.inspector-hidden {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
+.shell-frame-body.sidebar-hidden {
+  grid-template-columns: minmax(0, 1fr) var(--inspector-width);
+}
+
+.shell-frame-body.sidebar-hidden.inspector-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.shell-frame-sidebar,
+.shell-frame-inspector,
+.shell-frame-task {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shell-frame-sidebar {
+  border-right: 1px solid var(--border-subtle);
+  background: var(--surface-sidebar);
+}
+
+.shell-frame-sidebar > .thread-list,
+.shell-frame-inspector > .inspector {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.shell-frame-task {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--surface-canvas);
+}
+
+.shell-frame-task.new-session {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.shell-frame-task > .workspace-body {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+
+.shell-frame-task .workspace-main {
+  width: 100%;
+  height: 100%;
+}
+
+.shell-frame-inspector {
+  border-left: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+}
+
+@media (max-width: 1120px) {
+  .shell-frame-body,
+  .shell-frame-body.inspector-hidden {
+    position: relative;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  }
+
+  .shell-frame-body.sidebar-hidden,
+  .shell-frame-body.sidebar-hidden.inspector-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shell-frame-inspector {
+    position: absolute;
+    z-index: 30;
+    inset: 0 0 0 auto;
+    width: min(var(--inspector-width), calc(100vw - 48px));
+    box-shadow: var(--shadow-float);
+    animation: shell-inspector-enter var(--motion-normal) ease-out both;
+  }
+}
+
+@media (max-width: 820px) {
+  .shell-frame-body,
+  .shell-frame-body.inspector-hidden,
+  .shell-frame-body.sidebar-hidden,
+  .shell-frame-body.sidebar-hidden.inspector-hidden {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shell-frame-sidebar {
+    position: absolute;
+    z-index: 25;
+    inset: 0 auto 0 0;
+    width: min(var(--sidebar-width), calc(100vw - 56px));
+    box-shadow: var(--shadow-float);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-frame-inspector {
+    animation: none;
+  }
+}
+
+@keyframes shell-inspector-enter {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: translateX(0); }
+}

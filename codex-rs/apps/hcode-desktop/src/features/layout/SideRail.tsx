@@ -1,7 +1,8 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useAppStore } from '@/stores/appStore';
 import { useAppServer } from '@/services/app-server/AppServerContext';
 import type { Thread } from '@generated/app-server/v2/Thread';
+import { groupTasksByProject } from './projectTasks';
 
 function ThreadListItem({
   thread,
@@ -87,24 +88,45 @@ export default function SideRail() {
   const threads = useAppStore((s) => s.threads);
   const activeThreadId = useAppStore((s) => s.activeThreadId);
   const setActiveThread = useAppStore((s) => s.setActiveThread);
+  const upsertThread = useAppStore((s) => s.upsertThread);
+  const upsertTurn = useAppStore((s) => s.upsertTurn);
+  const upsertItem = useAppStore((s) => s.upsertItem);
   const setActivePanel = useAppStore((s) => s.setActivePanel);
   const activeSideRail = useAppStore((s) => s.activeSideRail);
   const setActiveSideRail = useAppStore((s) => s.setActiveSideRail);
+  const selectedProjectCwd = useAppStore((s) => s.selectedProjectCwd);
+  const setSelectedProjectCwd = useAppStore((s) => s.setSelectedProjectCwd);
+  const setInspectorOpen = useAppStore((s) => s.setInspectorOpen);
 
   const sortedThreads = Array.from(threads.values()).sort(
     (a, b) => b.updatedAt - a.updatedAt,
   );
+  const projects = groupTasksByProject(sortedThreads);
 
-  const handleNewThread = useCallback(async () => {
-    if (!methods) return;
-    try {
-      const resp = await methods.threadStart({ cwd: undefined });
-      setActiveThread(resp.thread.id);
-      setActivePanel('chat');
-    } catch (err) {
-      console.error('[SideRail] new thread error:', err);
+  const handleNewTask = useCallback(() => {
+    setActiveThread(null);
+    setActivePanel('chat');
+  }, [setActiveThread, setActivePanel]);
+
+  const handlePickProject = useCallback(async () => {
+    const cwd = await window.hcode?.pickWorkspace();
+    if (cwd) {
+      setSelectedProjectCwd(cwd);
+      handleNewTask();
     }
-  }, [methods, setActiveThread, setActivePanel]);
+  }, [handleNewTask, setSelectedProjectCwd]);
+
+  useEffect(() => window.hcode?.onMenuCommand((command) => {
+    if (command === 'new-task') handleNewTask();
+    if (command === 'open-project') void handlePickProject();
+    if (command === 'open-settings') setActivePanel('settings');
+    if (command === 'open-scheduled') setActivePanel('automation');
+    if (command === 'search') {
+      setActiveSideRail('search');
+      setActivePanel('chat');
+    }
+    if (command === 'toggle-inspector') setInspectorOpen(!useAppStore.getState().inspectorOpen);
+  }), [handleNewTask, handlePickProject, setActivePanel, setActiveSideRail, setInspectorOpen]);
 
   const handleArchive = useCallback(async (threadId: string) => {
     if (!methods) return;
@@ -114,6 +136,32 @@ export default function SideRail() {
       console.error('[SideRail] archive error:', err);
     }
   }, [methods]);
+
+  const handleOpenTask = useCallback(async (threadId: string) => {
+    setActiveThread(threadId);
+    setActivePanel('chat');
+    if (!methods) return;
+    try {
+      const response = await methods.threadRead({ threadId, includeTurns: true });
+      upsertThread(response.thread);
+      response.thread.turns.forEach((turn) => {
+        upsertTurn(threadId, turn);
+        turn.items.forEach((item) => upsertItem(threadId, turn.id, item));
+      });
+    } catch (error) {
+      console.error('[SideRail] task read error:', error);
+    }
+  }, [methods, setActivePanel, setActiveThread, upsertItem, upsertThread, upsertTurn]);
+
+  useEffect(() => window.hcode?.onDeepLink(({ action, params }) => {
+    if (action === 'project/open' && params.path) {
+      setSelectedProjectCwd(params.path);
+      handleNewTask();
+    }
+    if (action === 'task/open' && params.id) void handleOpenTask(params.id);
+    if (action === 'settings/open') setActivePanel('settings');
+    if (action === 'automation/open') setActivePanel('automation');
+  }), [handleNewTask, handleOpenTask, setActivePanel, setSelectedProjectCwd]);
 
   const handleDelete = useCallback(async (threadId: string) => {
     if (!methods) return;
@@ -137,7 +185,7 @@ export default function SideRail() {
   }, [methods]);
 
   const RAIL_ICONS = [
-    { id: 'threads' as const, label: '对话', icon: '💬' },
+    { id: 'threads' as const, label: '任务', icon: '⌘' },
     { id: 'search' as const, label: '搜索', icon: '🔍' },
     { id: 'plugins' as const, label: '插件', icon: '🧩' },
     { id: 'settings' as const, label: '设置', icon: '⚙️' },
@@ -182,13 +230,16 @@ export default function SideRail() {
 
       {/* New thread button */}
       {activeSideRail === 'threads' && (
-        <div style={{ padding: '8px 8px 4px' }}>
+        <div style={{ padding: '8px 8px 4px', display: 'grid', gap: 6 }}>
           <button
             className="btn btn-primary w-full"
             style={{ justifyContent: 'center', fontSize: 12 }}
-            onClick={() => void handleNewThread()}
+            onClick={handleNewTask}
           >
-            + 新建对话
+            + 新建任务
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={() => void handlePickProject()}>
+            {selectedProjectCwd ? `项目：${selectedProjectCwd.split(/[\\/]/).filter(Boolean).at(-1)}` : '打开项目目录'}
           </button>
         </div>
       )}
@@ -197,24 +248,36 @@ export default function SideRail() {
       <div style={{ flex: 1, overflowY: 'auto', padding: '4px 8px' }}>
         {activeSideRail === 'threads' && (
           <>
-            {sortedThreads.length === 0 ? (
+            {projects.length === 0 ? (
               <div style={{ padding: 12, color: 'var(--text-muted)', fontSize: 12, textAlign: 'center' }}>
-                暂无对话
+                当前项目暂无任务
               </div>
             ) : (
-              sortedThreads.map((thread) => (
-                <ThreadListItem
-                  key={thread.id}
-                  thread={thread}
-                  isActive={thread.id === activeThreadId}
-                  onSelect={() => {
-                    setActiveThread(thread.id);
-                    setActivePanel('chat');
-                  }}
-                  onArchive={() => void handleArchive(thread.id)}
-                  onDelete={() => void handleDelete(thread.id)}
-                  onRename={() => void handleRename(thread.id)}
-                />
+              projects.map((project) => (
+                <section key={project.cwd} style={{ marginBottom: 12 }}>
+                  <div
+                    className="truncate"
+                    title={project.cwd}
+                    style={{ color: 'var(--text-muted)', fontSize: 11, fontWeight: 650, padding: '6px 4px' }}
+                  >
+                    ▱ {project.name}
+                  </div>
+                  {project.tasks.map((task) => {
+                    const thread = threads.get(task.id);
+                    if (!thread) return null;
+                    return (
+                      <ThreadListItem
+                        key={thread.id}
+                        thread={thread}
+                        isActive={thread.id === activeThreadId}
+                        onSelect={() => void handleOpenTask(thread.id)}
+                        onArchive={() => void handleArchive(thread.id)}
+                        onDelete={() => void handleDelete(thread.id)}
+                        onRename={() => void handleRename(thread.id)}
+                      />
+                    );
+                  })}
+                </section>
               ))
             )}
           </>

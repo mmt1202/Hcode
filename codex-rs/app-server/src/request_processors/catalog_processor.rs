@@ -144,6 +144,67 @@ impl CatalogRequestProcessor {
             .map(|response| Some(response.into()))
     }
 
+    pub(crate) async fn skills_scope_status(
+        &self,
+        params: SkillsScopeStatusParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        let SkillsScopeStatusParams {
+            cwds,
+            scope,
+            force_reload,
+        } = params;
+        let mut response = self
+            .skills_list_response(SkillsListParams {
+                cwds: cwds.unwrap_or_default(),
+                force_reload,
+            })
+            .await?;
+        if let Some(scope) = scope {
+            for entry in &mut response.data {
+                entry.skills.retain(|skill| skill.scope == scope);
+            }
+        }
+        let scopes = [
+            SkillScope::User,
+            SkillScope::Repo,
+            SkillScope::System,
+            SkillScope::Admin,
+        ];
+        let counts = scopes
+            .into_iter()
+            .map(|scope| {
+                let skills = response
+                    .data
+                    .iter()
+                    .flat_map(|entry| entry.skills.iter())
+                    .filter(|skill| skill.scope == scope);
+                let values = skills.map(|skill| skill.enabled).collect::<Vec<_>>();
+                SkillScopeCount {
+                    scope,
+                    total: values.len(),
+                    enabled: values.into_iter().filter(|enabled| *enabled).count(),
+                }
+            })
+            .collect();
+        let errors = response
+            .data
+            .iter()
+            .flat_map(|entry| entry.errors.iter())
+            .map(|error| format!("{}: {}", error.path.display(), error.message))
+            .collect::<Vec<_>>();
+        Ok(Some(
+            SkillsScopeStatusResponse {
+                available: errors.is_empty(),
+                unavailable_reason: (!errors.is_empty())
+                    .then_some(SkillsScopeStatusUnavailableReason::LoadFailed),
+                data: response.data,
+                counts,
+                errors,
+            }
+            .into(),
+        ))
+    }
+
     pub(crate) async fn skills_extra_roots_set(
         &self,
         params: SkillsExtraRootsSetParams,

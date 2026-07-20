@@ -11,7 +11,7 @@ export default function StatusBar() {
   const modelName = defaultModel?.displayName ?? settings?.appServerVersion ?? null;
 
   return (
-    <div style={{
+    <div className="desktop-statusbar" style={{
       display: 'flex',
       alignItems: 'center',
       gap: 16,
@@ -34,10 +34,10 @@ export default function StatusBar() {
         {connectionStatus}
       </span>
 
-      <span className="truncate" style={{ maxWidth: 180 }}>{wsUrl}</span>
+      <span className="desktop-statusbar__endpoint truncate" style={{ maxWidth: 180 }} title={wsUrl}>{wsUrl}</span>
 
       {activeThreadId && (
-        <span className="mono truncate" style={{ maxWidth: 120 }}>
+        <span className="desktop-statusbar__task mono truncate" style={{ maxWidth: 120 }} title={`任务 ${activeThreadId}`}>
           {activeThreadId.slice(0, 8)}…
         </span>
       )}

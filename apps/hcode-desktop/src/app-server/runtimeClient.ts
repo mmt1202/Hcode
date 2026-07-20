@@ -43,6 +43,8 @@ import type { FsWriteFileParams } from "../generated/app-server/v2/FsWriteFilePa
 import type { FsWriteFileResponse } from "../generated/app-server/v2/FsWriteFileResponse";
 import type { FuzzyFileSearchParams } from "../generated/app-server/FuzzyFileSearchParams";
 import type { FuzzyFileSearchResponse } from "../generated/app-server/FuzzyFileSearchResponse";
+import type { FeedbackUploadParams } from "../generated/app-server/v2/FeedbackUploadParams";
+import type { FeedbackUploadResponse } from "../generated/app-server/v2/FeedbackUploadResponse";
 import type { GetAccountParams } from "../generated/app-server/v2/GetAccountParams";
 import type { GetAccountRateLimitsResponse } from "../generated/app-server/v2/GetAccountRateLimitsResponse";
 import type { GetAccountResponse } from "../generated/app-server/v2/GetAccountResponse";
@@ -261,6 +263,9 @@ export function createRuntimeClient(transport: JsonRpcTransport) {
     },
     fuzzyFileSearch(params: FuzzyFileSearchParams) {
       return rpc.request<FuzzyFileSearchParams, FuzzyFileSearchResponse>(appServerMethods.fuzzyFileSearch, params);
+    },
+    feedbackUpload(params: FeedbackUploadParams) {
+      return rpc.request<FeedbackUploadParams, FeedbackUploadResponse>(appServerMethods.feedbackUpload, params);
     },
     getAuthStatus(params: GetAuthStatusParams) {
       return rpc.request<GetAuthStatusParams, GetAuthStatusResponse>(appServerMethods.getAuthStatus, params);

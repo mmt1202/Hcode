@@ -1,0 +1,8 @@
+.hcode-onboarding { box-sizing: border-box; margin: auto; max-width: 780px; min-width: 0; overflow: auto; padding: clamp(20px, 5vw, 48px); }
+.hcode-onboarding header p { color: var(--mature-accent, #5b7cf6); font-weight: 700; letter-spacing: .08em; }
+.hcode-onboarding ol { display: grid; gap: 14px; list-style: none; padding: 0; }
+.hcode-onboarding li { border: 1px solid var(--mature-line, #2a2a2f); border-radius: 10px; padding: 16px; }
+.hcode-onboarding li[data-ready] { border-color: var(--mature-accent, #5b7cf6); }
+.hcode-onboarding button { margin-inline-end: 8px; min-height: 36px; }
+.hcode-onboarding__unavailable { color: var(--mature-danger, #e05c5c); }
+@media (max-width: 760px) { .hcode-onboarding { padding: 16px; } .hcode-onboarding li { padding: 12px; } }

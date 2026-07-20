@@ -1,6 +1,8 @@
 //! HarmonyOS and OpenHarmony project detection for HCode.
 
 mod analyzer;
+mod diagnostics;
+mod release_preflight;
 mod renderer;
 
 use std::io;
@@ -13,6 +15,23 @@ pub use analyzer::ProjectAnalyzer;
 pub use analyzer::ProjectRecommendation;
 pub use analyzer::ProjectReport;
 pub use analyzer::ProjectRisk;
+pub use diagnostics::HarmonyAdvancedAnalyzer;
+pub use diagnostics::HarmonyDiagnostic;
+pub use diagnostics::HarmonyDiagnosticDomain;
+pub use diagnostics::HarmonyDiagnosticLocation;
+pub use diagnostics::HarmonyDiagnosticSeverity;
+pub use diagnostics::HarmonyRepairSuggestion;
+pub use release_preflight::AppGalleryCheck;
+pub use release_preflight::AppGalleryCheckStatus;
+pub use release_preflight::AppGalleryPreflight;
+pub use release_preflight::AppGalleryPreflightReport;
+pub use release_preflight::DeviceWorkflowAction;
+pub use release_preflight::DeviceWorkflowPlan;
+pub use release_preflight::DeviceWorkflowPlanner;
+
+#[cfg(test)]
+#[path = "release_preflight_tests.rs"]
+mod release_preflight_tests;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProjectInfo {

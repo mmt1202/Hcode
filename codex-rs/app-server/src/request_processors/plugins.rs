@@ -466,6 +466,75 @@ impl PluginRequestProcessor {
             .map(|response| Some(response.into()))
     }
 
+    pub(crate) async fn plugin_status(
+        &self,
+        params: PluginStatusParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        if params.plugin_id.trim().is_empty() {
+            return Ok(Some(
+                PluginStatusResponse {
+                    available: false,
+                    unavailable_reason: Some(PluginStatusUnavailableReason::InvalidPluginId),
+                    plugin: None,
+                    message: "pluginId cannot be empty".to_owned(),
+                }
+                .into(),
+            ));
+        }
+        let installed = self
+            .plugin_installed_response(PluginInstalledParams {
+                cwds: None,
+                install_suggestion_plugin_names: None,
+            })
+            .await;
+        let response = match installed {
+            Ok(installed) => {
+                let plugin = installed
+                    .marketplaces
+                    .into_iter()
+                    .flat_map(|marketplace| marketplace.plugins)
+                    .find(|plugin| {
+                        plugin.id == params.plugin_id
+                            || plugin.remote_plugin_id.as_deref() == Some(params.plugin_id.as_str())
+                    });
+                match plugin {
+                    Some(plugin) if plugin.availability == PluginAvailability::DisabledByAdmin => {
+                        PluginStatusResponse {
+                            available: false,
+                            unavailable_reason: Some(
+                                PluginStatusUnavailableReason::DisabledByAdmin,
+                            ),
+                            plugin: Some(plugin),
+                            message: "plugin is disabled by administrator policy".to_owned(),
+                        }
+                    }
+                    Some(plugin) => PluginStatusResponse {
+                        available: true,
+                        unavailable_reason: None,
+                        plugin: Some(plugin),
+                        message: "plugin status loaded from the existing plugin manager".to_owned(),
+                    },
+                    None => PluginStatusResponse {
+                        available: false,
+                        unavailable_reason: Some(
+                            PluginStatusUnavailableReason::NotInstalledOrUnavailable,
+                        ),
+                        plugin: None,
+                        message: "plugin is not installed or plugin management is unavailable"
+                            .to_owned(),
+                    },
+                }
+            }
+            Err(err) => PluginStatusResponse {
+                available: false,
+                unavailable_reason: Some(PluginStatusUnavailableReason::PluginManagerError),
+                plugin: None,
+                message: err.message,
+            },
+        };
+        Ok(Some(response.into()))
+    }
+
     pub(crate) fn effective_plugins_changed_callback(&self) -> Arc<dyn Fn() + Send + Sync> {
         let thread_manager = Arc::clone(&self.thread_manager);
         let config_manager = self.config_manager.clone();

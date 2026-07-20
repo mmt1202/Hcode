@@ -1,0 +1,4 @@
+interface:
+  display_name: "HCode ArkUI Page"
+  short_description: "Build production ArkUI pages and components"
+  default_prompt: "Use $hcode-arkui-page to build a production-ready ArkUI page from this requirement."

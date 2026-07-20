@@ -1,9 +1,21 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, session, shell, Tray, type MenuItemConstructorOptions, type OpenDialogOptions } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { createConnection } from "node:net";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createConnection, createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import type { DesktopAutomation, DesktopAutomationDraft, DesktopAutomationRunUpdate } from "../src/features/scheduled/automationTypes.js";
+import type {
+  BotGatewayMessage,
+  BotGatewayHealthResponse,
+  BotGatewayPullRequest,
+  BotGatewayPullResponse,
+  BotGatewayReplyRequest,
+  BotGatewaySession,
+} from "../src/features/bots/botGatewayTypes.js";
+import { startBotGatewayServer } from "./botGatewayServer.js";
+import { resolveDesktopAppServerPolicy } from "../src/app-server/desktopAppServerPolicy.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -16,13 +28,17 @@ const DEFAULT_APP_SERVER_WS_URL = "ws://127.0.0.1:4222";
 const configuredAppServerWsUrl = process.env.HCODE_APP_SERVER_WS_URL
   ?? process.env.VITE_HCODE_APP_SERVER_WS_URL
   ?? null;
-const appServerWsUrl = configuredAppServerWsUrl ?? DEFAULT_APP_SERVER_WS_URL;
+const appServerPolicy = resolveDesktopAppServerPolicy({
+  configuredWsUrl: configuredAppServerWsUrl,
+  manageOverride: process.env.HCODE_DESKTOP_MANAGE_APP_SERVER,
+});
+let appServerWsUrl = appServerPolicy.wsUrl ?? DEFAULT_APP_SERVER_WS_URL;
 const rendererDevUrl = process.env.HCODE_DESKTOP_RENDERER_URL;
-const shouldManageAppServer = process.env.HCODE_DESKTOP_MANAGE_APP_SERVER === undefined
-  ? configuredAppServerWsUrl === null
-  : process.env.HCODE_DESKTOP_MANAGE_APP_SERVER !== "0";
+const shouldManageAppServer = appServerPolicy.manage;
 
 let appServerProcess: ChildProcess | null = null;
+let appServerRestartAttempts = 0;
+let appServerRestartTimer: NodeJS.Timeout | null = null;
 let appServerOwnership: "unresolved" | "owned" | "external" | "unavailable" = "unresolved";
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -30,8 +46,194 @@ let isQuitting = false;
 let protocolRegistered = false;
 let pendingDeepLinks: string[] = [];
 let pendingWorkspaceFiles: string[] = [];
+let botGatewayServer: ReturnType<typeof startBotGatewayServer> | null = null;
 
-const singleInstanceLock = app.requestSingleInstanceLock();
+function automationsPath() {
+  return join(app.getPath("userData"), "automations.json");
+}
+
+function readAutomations(): DesktopAutomation[] {
+  const path = automationsPath();
+  if (!existsSync(path)) return [];
+  try {
+    const value = JSON.parse(readFileSync(path, "utf8")) as unknown;
+    return Array.isArray(value)
+      ? value.filter((item): item is DesktopAutomation => Boolean(
+          item && typeof item === "object"
+          && typeof (item as DesktopAutomation).id === "string"
+          && typeof (item as DesktopAutomation).nextRunAt === "number",
+        ))
+      : [];
+  } catch (error) {
+    console.error(`[hcode-desktop] failed to read automations: ${error instanceof Error ? error.message : String(error)}`);
+    return [];
+  }
+}
+
+function writeAutomations(automations: DesktopAutomation[]) {
+  const path = automationsPath();
+  const temporaryPath = `${path}.tmp`;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(temporaryPath, `${JSON.stringify(automations, null, 2)}\n`, "utf8");
+  rmSync(path, { force: true });
+  renameSync(temporaryPath, path);
+}
+
+function upsertAutomation(draft: DesktopAutomationDraft) {
+  const now = Date.now();
+  const name = draft.name.trim();
+  const cwd = draft.cwd.trim();
+  const prompt = draft.prompt.trim();
+  if (!name || !cwd || !prompt || !Number.isFinite(draft.nextRunAt)) {
+    throw new Error("已安排任务缺少名称、工作区、指令或执行时间");
+  }
+  const automations = readAutomations();
+  const existing = draft.id ? automations.find((item) => item.id === draft.id) : null;
+  const automation: DesktopAutomation = {
+    cadence: draft.cadence,
+    createdAt: existing?.createdAt ?? now,
+    cwd,
+    enabled: draft.enabled,
+    id: existing?.id ?? randomUUID(),
+    lastError: existing?.lastError ?? null,
+    lastRunAt: existing?.lastRunAt ?? null,
+    lastThreadId: existing?.lastThreadId ?? null,
+    name,
+    nextRunAt: draft.nextRunAt,
+    prompt,
+    updatedAt: now,
+  };
+  writeAutomations([automation, ...automations.filter((item) => item.id !== automation.id)]);
+  return automation;
+}
+
+function updateAutomationRun(update: DesktopAutomationRunUpdate) {
+  const automations = readAutomations();
+  const current = automations.find((item) => item.id === update.id);
+  if (!current) throw new Error("已安排任务不存在");
+  const automation: DesktopAutomation = { ...current, ...update, updatedAt: Date.now() };
+  writeAutomations(automations.map((item) => item.id === update.id ? automation : item));
+  return automation;
+}
+
+function botSessionsPath() {
+  return join(app.getPath("userData"), "bot-sessions.json");
+}
+
+function readBotSessions(): BotGatewaySession[] {
+  const path = botSessionsPath();
+  if (!existsSync(path)) return [];
+  try {
+    const value = JSON.parse(readFileSync(path, "utf8")) as unknown;
+    return Array.isArray(value)
+      ? value.filter((item): item is BotGatewaySession => Boolean(
+          item && typeof item === "object"
+          && typeof (item as BotGatewaySession).conversationId === "string"
+          && typeof (item as BotGatewaySession).threadId === "string",
+        ))
+      : [];
+  } catch (error) {
+    console.error(`[hcode-desktop] failed to read bot sessions: ${error instanceof Error ? error.message : String(error)}`);
+    return [];
+  }
+}
+
+function writeBotSessions(sessions: BotGatewaySession[]) {
+  const path = botSessionsPath();
+  const temporaryPath = `${path}.tmp`;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(temporaryPath, `${JSON.stringify(sessions, null, 2)}\n`, "utf8");
+  rmSync(path, { force: true });
+  renameSync(temporaryPath, path);
+}
+
+function normalizeGatewayUrl(baseUrl: string) {
+  const url = new URL(baseUrl.trim());
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error("Bot 控制服务只支持 HTTP 或 HTTPS");
+  }
+  if (url.protocol === "http:" && !["127.0.0.1", "::1", "localhost"].includes(url.hostname)) {
+    throw new Error("远程 Bot 控制服务必须使用 HTTPS");
+  }
+  return url;
+}
+
+async function fetchBotGateway(pathname: string, baseUrl: string, init?: RequestInit) {
+  const url = normalizeGatewayUrl(baseUrl);
+  url.pathname = `${url.pathname.replace(/\/$/, "")}${pathname}`;
+  const localGateway = ["127.0.0.1", "::1", "localhost"].includes(url.hostname);
+  const localGatewayToken = localGateway ? process.env.HCODE_BOT_GATEWAY_TOKEN : undefined;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const response = await fetch(url, {
+      ...init,
+      headers: {
+        "content-type": "application/json",
+        ...(localGatewayToken ? { authorization: `Bearer ${localGatewayToken}` } : {}),
+        ...init?.headers,
+      },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Bot 控制服务返回 HTTP ${response.status}`);
+    }
+    return response;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function pullBotGatewayMessages(request: BotGatewayPullRequest): Promise<BotGatewayPullResponse> {
+  const response = await fetchBotGateway("/v1/hcode/messages/pull", request.baseUrl, {
+    body: JSON.stringify({ cursor: request.cursor ?? null, limit: Math.min(Math.max(request.limit ?? 10, 1), 50) }),
+    method: "POST",
+  });
+  const value = await response.json() as { cursor?: unknown; messages?: unknown };
+  const messages = Array.isArray(value.messages)
+    ? value.messages.filter((item): item is BotGatewayMessage => Boolean(
+        item && typeof item === "object"
+        && typeof (item as BotGatewayMessage).id === "string"
+        && typeof (item as BotGatewayMessage).conversationId === "string"
+        && typeof (item as BotGatewayMessage).senderId === "string"
+        && typeof (item as BotGatewayMessage).text === "string"
+        && ["qq", "weChat", "feishu"].includes((item as BotGatewayMessage).platform),
+      ))
+    : [];
+  return { cursor: typeof value.cursor === "string" ? value.cursor : null, messages };
+}
+
+async function readBotGatewayHealth(baseUrl: string): Promise<BotGatewayHealthResponse> {
+  const response = await fetchBotGateway("/v1/hcode/health", baseUrl);
+  const value = await response.json() as { connected?: unknown; gatewayVersion?: unknown; platforms?: unknown };
+  return {
+    connected: value.connected === true,
+    gatewayVersion: typeof value.gatewayVersion === "string" ? value.gatewayVersion : null,
+    platforms: Array.isArray(value.platforms)
+      ? value.platforms.filter((platform): platform is BotGatewayMessage["platform"] =>
+          typeof platform === "string" && ["qq", "weChat", "feishu"].includes(platform))
+      : [],
+  };
+}
+
+async function replyToBotGateway(request: BotGatewayReplyRequest) {
+  const response = await fetchBotGateway("/v1/hcode/messages/reply", request.baseUrl, {
+    body: JSON.stringify({
+      error: request.error ?? null,
+      messageId: request.messageId,
+      platform: request.platform,
+      status: request.status,
+      text: request.text ?? null,
+      threadId: request.threadId,
+      turnId: request.turnId,
+    }),
+    method: "POST",
+  });
+  return response.json().catch(() => ({ accepted: true })) as Promise<{ accepted: boolean }>;
+}
+
+const allowMultipleInstances = process.env.HCODE_DESKTOP_ALLOW_MULTIPLE_INSTANCES === "1";
+const singleInstanceLock = allowMultipleInstances || app.requestSingleInstanceLock();
 
 if (!singleInstanceLock) {
   app.quit();
@@ -93,6 +295,12 @@ function hcodeIconPath() {
     : join(__dirname, "..", "..", "public", "hcode-mark.png");
 }
 
+function hcodeSkillsRoot() {
+  return app.isPackaged
+    ? join(process.resourcesPath, "skills", "hcode")
+    : join(__dirname, "..", "..", "..", "..", "skills", "hcode");
+}
+
 function runtimeManifestPath() {
   return app.isPackaged ? packagedRuntimeManifestPath() : developmentRuntimeManifestPath();
 }
@@ -131,7 +339,7 @@ function appServerCommand(): HCodeRuntimeCommandInfo {
 }
 
 async function startAppServer() {
-  if (await probeTcpConnection(appServerWsUrl)) {
+  if (appServerPolicy.reuseConfiguredServer && await probeTcpConnection(appServerWsUrl)) {
     appServerOwnership = "external";
     console.log(`[hcode-desktop] using existing app-server at ${appServerWsUrl}`);
     return;
@@ -146,36 +354,88 @@ async function startAppServer() {
     return;
   }
 
+  if (appServerPolicy.wsUrl === null) {
+    appServerWsUrl = await allocateLoopbackWebSocketUrl();
+  } else if (await probeTcpConnection(appServerWsUrl)) {
+    appServerOwnership = "unavailable";
+    console.error(`[hcode-desktop] managed app-server URL is already in use: ${appServerWsUrl}`);
+    return;
+  }
+
   const runtimeCommand = appServerCommand();
-  appServerProcess = spawn(runtimeCommand.command, ["app-server", "--listen", appServerWsUrl], {
+  const child = spawn(runtimeCommand.command, ["app-server", "--listen", appServerWsUrl], {
     env: process.env,
     shell: process.platform === "win32" && !existsSync(runtimeCommand.command),
     stdio: "ignore",
     windowsHide: true,
   });
+  appServerProcess = child;
   appServerOwnership = "owned";
 
-  appServerProcess.on("error", (error) => {
+  const stableTimer = setTimeout(() => {
+    if (appServerProcess === child) appServerRestartAttempts = 0;
+  }, 30_000);
+  stableTimer.unref();
+
+  child.on("error", (error) => {
     appServerOwnership = "unavailable";
     console.error(`[hcode-desktop] failed to start app-server: ${error.message}`);
   });
 
-  appServerProcess.on("exit", (code, signal) => {
+  child.on("exit", (code, signal) => {
+    clearTimeout(stableTimer);
     console.log(`[hcode-desktop] app-server exited code=${code ?? "null"} signal=${signal ?? "null"}`);
-    appServerProcess = null;
+    if (appServerProcess === child) appServerProcess = null;
     if (!isQuitting) {
       appServerOwnership = "unavailable";
+      const delay = Math.min(500 * (2 ** appServerRestartAttempts), 8_000);
+      appServerRestartAttempts += 1;
+      if (appServerRestartTimer) clearTimeout(appServerRestartTimer);
+      appServerRestartTimer = setTimeout(() => {
+        appServerRestartTimer = null;
+        void startAppServer().catch((error) => {
+          console.error(`[hcode-desktop] failed to restart app-server: ${error instanceof Error ? error.message : String(error)}`);
+        });
+      }, delay);
+      appServerRestartTimer.unref();
     }
   });
 }
 
 function stopAppServer() {
+  if (appServerRestartTimer) {
+    clearTimeout(appServerRestartTimer);
+    appServerRestartTimer = null;
+  }
   if (!appServerProcess) {
     return;
   }
 
   appServerProcess.kill();
   appServerProcess = null;
+}
+
+function allocateLoopbackWebSocketUrl() {
+  return new Promise<string>((resolve, reject) => {
+    const server = createServer();
+    server.unref();
+    server.once("error", reject);
+    server.listen({ exclusive: true, host: "127.0.0.1", port: 0 }, () => {
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        server.close();
+        reject(new Error("Unable to allocate a loopback app-server port"));
+        return;
+      }
+      server.close((error) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        resolve(`ws://127.0.0.1:${address.port}`);
+      });
+    });
+  });
 }
 
 function waitForTcpConnection(url: string, attempts = 120, delayMs = 250) {
@@ -492,7 +752,9 @@ function showNativeNotification(options: { body?: string; title?: string }) {
     return { shown: false, supported: false };
   }
 
-  new Notification({ body, title }).show();
+  const notification = new Notification({ body, title });
+  notification.on("click", focusMainWindow);
+  notification.show();
   return { shown: true, supported: true };
 }
 
@@ -532,6 +794,8 @@ function installApplicationMenu() {
         { accelerator: "CmdOrCtrl+2", click: () => sendMenuCommand("view:search"), label: "搜索" },
         { accelerator: "CmdOrCtrl+3", click: () => sendMenuCommand("view:files"), label: "文件" },
         { accelerator: "CmdOrCtrl+4", click: () => sendMenuCommand("view:docs"), label: "文档" },
+        { type: "separator" },
+        { accelerator: "CmdOrCtrl+Shift+P", click: () => sendMenuCommand("commandPalette"), label: "命令面板" },
         { accelerator: "CmdOrCtrl+5", click: () => sendMenuCommand("view:usage"), label: "统计" },
         { accelerator: "CmdOrCtrl+6", click: () => sendMenuCommand("view:bots"), label: "机器人" },
         { type: "separator" },
@@ -586,6 +850,9 @@ function createWindow() {
     width: 1440,
   });
 
+  // 自动打开 DevTools 用于调试
+  mainWindow.webContents.openDevTools();
+
   attachWindowNavigationGuards(mainWindow);
 
   mainWindow.once("ready-to-show", () => {
@@ -636,8 +903,44 @@ function createTray() {
 }
 
 ipcMain.handle("hcode:getAppServerWsUrl", () => appServerWsUrl);
+ipcMain.handle("hcode:automationList", () => readAutomations().sort((left, right) => left.nextRunAt - right.nextRunAt));
+ipcMain.handle("hcode:automationUpsert", (_event, draft: DesktopAutomationDraft) => upsertAutomation(draft));
+ipcMain.handle("hcode:automationRemove", (_event, id: string) => {
+  const automations = readAutomations();
+  writeAutomations(automations.filter((item) => item.id !== id));
+  return { removed: automations.some((item) => item.id === id) };
+});
+ipcMain.handle("hcode:automationUpdateRun", (_event, update: DesktopAutomationRunUpdate) => updateAutomationRun(update));
+ipcMain.handle("hcode:botGatewayPull", (_event, request: BotGatewayPullRequest) => pullBotGatewayMessages(request));
+ipcMain.handle("hcode:botGatewayHealth", (_event, baseUrl: string) => readBotGatewayHealth(baseUrl));
+ipcMain.handle("hcode:botGatewayReply", (_event, request: BotGatewayReplyRequest) => replyToBotGateway(request));
+ipcMain.handle("hcode:botSessionList", () => readBotSessions());
+ipcMain.handle("hcode:botSessionUpsert", (_event, session: BotGatewaySession) => {
+  const sessions = readBotSessions();
+  const next = { ...session, updatedAt: Date.now() };
+  writeBotSessions([
+    next,
+    ...sessions.filter((item) => item.platform !== next.platform || item.conversationId !== next.conversationId),
+  ]);
+  return next;
+});
 ipcMain.handle("hcode:selectWorkspaceDirectory", async () => selectWorkspaceDirectory());
 ipcMain.handle("hcode:selectComposerFiles", async () => selectComposerFiles());
+ipcMain.handle("hcode:openPath", async (_event, path: string) => ({ error: (await shell.openPath(path)) || null }));
+ipcMain.handle("hcode:openExternal", async (_event, url: string) => {
+  const parsed = new URL(url);
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("只允许打开 HTTP(S) 地址");
+  await shell.openExternal(parsed.toString());
+});
+ipcMain.handle("hcode:showItemInFolder", (_event, path: string) => shell.showItemInFolder(path));
+ipcMain.handle("hcode:saveClipboardFile", (_event, name: string, bytes: number[]) => {
+  const directory = join(app.getPath("userData"), "composer-attachments");
+  mkdirSync(directory, { recursive: true });
+  const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "_") || "clipboard.bin";
+  const path = join(directory, `${Date.now()}-${randomUUID()}-${safeName}`);
+  writeFileSync(path, Buffer.from(bytes));
+  return path;
+});
 ipcMain.handle("hcode:editCommand", (_event, command: "copy" | "cut" | "paste" | "redo" | "selectAll" | "undo") => {
   const contents = (BrowserWindow.getFocusedWindow() ?? mainWindow)?.webContents;
   if (!contents) return false;
@@ -689,6 +992,7 @@ ipcMain.handle("hcode:getRuntimeInfo", () => {
     exePath: app.getPath("exe"),
     expectedRuntimePath,
     homePath: app.getPath("home"),
+    hcodeSkillsRoot: hcodeSkillsRoot(),
     isPackaged: app.isPackaged,
     logsPath: app.getPath("logs"),
     pendingDeepLinks,
@@ -736,10 +1040,11 @@ app.whenReady().then(async () => {
   }
   protocolRegistered = registerAppProtocol();
   installApplicationMenu();
-  installAppServerWebSocketHeaderPolicy();
   recordDeepLinks(collectDeepLinks(process.argv));
   recordWorkspaceFiles(collectWorkspaceFiles(process.argv));
+  botGatewayServer = startBotGatewayServer(app.getPath("userData"));
   await startAppServer();
+  installAppServerWebSocketHeaderPolicy();
   if (shouldManageAppServer) {
     await waitForTcpConnection(appServerWsUrl).catch((error) => {
       console.error(`[hcode-desktop] app-server readiness check failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -763,5 +1068,7 @@ app.on("window-all-closed", () => {
 
 app.on("before-quit", () => {
   isQuitting = true;
+  botGatewayServer?.close();
+  botGatewayServer = null;
   stopAppServer();
 });

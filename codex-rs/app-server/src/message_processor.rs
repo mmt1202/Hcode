@@ -30,7 +30,9 @@ use crate::request_processors::FeedbackRequestProcessor;
 use crate::request_processors::FsRequestProcessor;
 use crate::request_processors::GitRequestProcessor;
 use crate::request_processors::HcodeBotRequestProcessor;
+use crate::request_processors::HcodeCollaborationRequestProcessor;
 use crate::request_processors::HcodeDocsRequestProcessor;
+use crate::request_processors::HcodeMemoryRequestProcessor;
 use crate::request_processors::HcodeProviderRequestProcessor;
 use crate::request_processors::HcodeSecretsRequestProcessor;
 use crate::request_processors::HcodeSettingsRequestProcessor;
@@ -206,7 +208,9 @@ pub(crate) struct MessageProcessor {
     fs_processor: FsRequestProcessor,
     git_processor: GitRequestProcessor,
     hcode_bot_processor: HcodeBotRequestProcessor,
+    hcode_collaboration_processor: HcodeCollaborationRequestProcessor,
     hcode_docs_processor: HcodeDocsRequestProcessor,
+    hcode_memory_processor: HcodeMemoryRequestProcessor,
     hcode_provider_processor: HcodeProviderRequestProcessor,
     hcode_secrets_processor: HcodeSecretsRequestProcessor,
     hcode_settings_processor: HcodeSettingsRequestProcessor,
@@ -458,7 +462,11 @@ impl MessageProcessor {
         );
         let git_processor = GitRequestProcessor::new();
         let hcode_bot_processor = HcodeBotRequestProcessor::new(config.codex_home.to_path_buf());
-        let hcode_docs_processor = HcodeDocsRequestProcessor::new();
+        let hcode_collaboration_processor =
+            HcodeCollaborationRequestProcessor::new(config.codex_home.to_path_buf());
+        let hcode_docs_processor = HcodeDocsRequestProcessor::new(config.codex_home.to_path_buf());
+        let hcode_memory_processor =
+            HcodeMemoryRequestProcessor::new(config.codex_home.to_path_buf());
         let hcode_provider_processor =
             HcodeProviderRequestProcessor::new(config.codex_home.to_path_buf());
         let hcode_secrets_processor =
@@ -592,7 +600,9 @@ impl MessageProcessor {
             fs_processor,
             git_processor,
             hcode_bot_processor,
+            hcode_collaboration_processor,
             hcode_docs_processor,
+            hcode_memory_processor,
             hcode_provider_processor,
             hcode_secrets_processor,
             hcode_settings_processor,
@@ -1142,6 +1152,21 @@ impl MessageProcessor {
             ClientRequest::HcodeDocsSearch { params, .. } => {
                 self.hcode_docs_processor.search(params).await
             }
+            ClientRequest::HcodeDocsSourceRegister { params, .. } => {
+                self.hcode_docs_processor.source_register(params).await
+            }
+            ClientRequest::HcodeDocsSourceList { params, .. } => {
+                self.hcode_docs_processor.source_list(params).await
+            }
+            ClientRequest::HcodeDocsIndexUpdate { params, .. } => {
+                self.hcode_docs_processor.index_update(params).await
+            }
+            ClientRequest::HcodeDocsIndexStatus { params, .. } => {
+                self.hcode_docs_processor.index_status(params).await
+            }
+            ClientRequest::HcodeDocsLocalSearch { params, .. } => {
+                self.hcode_docs_processor.local_search(params).await
+            }
             ClientRequest::HcodeProjectAnalyze { params, .. } => {
                 self.hcode_workflow_processor.project_analyze(params).await
             }
@@ -1156,6 +1181,11 @@ impl MessageProcessor {
             ClientRequest::HcodeMigrationGenerate { params, .. } => {
                 self.hcode_workflow_processor
                     .migration_generate(params)
+                    .await
+            }
+            ClientRequest::HcodeMigrationBuildFeedback { params, .. } => {
+                self.hcode_workflow_processor
+                    .migration_build_feedback(params)
                     .await
             }
             ClientRequest::HcodeToolsDetect { params, .. } => {
@@ -1196,6 +1226,59 @@ impl MessageProcessor {
             }
             ClientRequest::HcodeBotControl { params, .. } => {
                 self.hcode_bot_processor.control(params).await
+            }
+            ClientRequest::HcodeCollaborationRead { params, .. } => {
+                self.hcode_collaboration_processor.read(params).await
+            }
+            ClientRequest::HcodeCollaborationTeamCreate { params, .. } => {
+                self.hcode_collaboration_processor.create_team(params).await
+            }
+            ClientRequest::HcodeCollaborationMemberAdd { params, .. } => {
+                self.hcode_collaboration_processor.add_member(params).await
+            }
+            ClientRequest::HcodeCollaborationRemoteTaskCreate { params, .. } => {
+                self.hcode_collaboration_processor
+                    .create_remote_task(params)
+                    .await
+            }
+            ClientRequest::HcodeCollaborationApprovalCreate { params, .. } => {
+                self.hcode_collaboration_processor
+                    .create_approval(params)
+                    .await
+            }
+            ClientRequest::HcodeCollaborationApprovalResolve { params, .. } => {
+                self.hcode_collaboration_processor
+                    .resolve_approval(params)
+                    .await
+            }
+            ClientRequest::HcodeMemorySave { params, .. } => {
+                self.hcode_memory_processor.save(params).await
+            }
+            ClientRequest::HcodeMemoryGet { params, .. } => {
+                self.hcode_memory_processor.get(params).await
+            }
+            ClientRequest::HcodeMemorySearch { params, .. } => {
+                self.hcode_memory_processor.search(params).await
+            }
+            ClientRequest::HcodeMemoryDelete { params, .. } => {
+                self.hcode_memory_processor.delete(params).await
+            }
+            ClientRequest::HcodeMemoryArchive { params, .. } => {
+                self.hcode_memory_processor.archive(params).await
+            }
+            ClientRequest::HcodeMemoryExport { params, .. } => {
+                self.hcode_memory_processor.export(params).await
+            }
+            ClientRequest::HcodeMemoryImport { params, .. } => {
+                self.hcode_memory_processor.import(params).await
+            }
+            ClientRequest::HcodeAutomationStateRead { params, .. } => {
+                self.hcode_bot_processor.automation_state_read(params).await
+            }
+            ClientRequest::HcodeAutomationEventExport { params, .. } => {
+                self.hcode_bot_processor
+                    .automation_event_export(params)
+                    .await
             }
             ClientRequest::HcodeSettingsRead { params, .. } => {
                 self.hcode_settings_processor.settings_read(params).await
@@ -1405,11 +1488,17 @@ impl MessageProcessor {
             ClientRequest::SkillsConfigWrite { params, .. } => {
                 self.catalog_processor.skills_config_write(params).await
             }
+            ClientRequest::SkillsScopeStatus { params, .. } => {
+                self.catalog_processor.skills_scope_status(params).await
+            }
             ClientRequest::PluginInstall { params, .. } => {
                 self.plugin_processor.plugin_install(params).await
             }
             ClientRequest::PluginUninstall { params, .. } => {
                 self.plugin_processor.plugin_uninstall(params).await
+            }
+            ClientRequest::PluginStatus { params, .. } => {
+                self.plugin_processor.plugin_status(params).await
             }
             ClientRequest::ModelList { params, .. } => {
                 self.catalog_processor.model_list(params).await
@@ -1486,6 +1575,21 @@ impl MessageProcessor {
             }
             ClientRequest::McpServerOauthLogin { params, .. } => {
                 self.mcp_processor.mcp_server_oauth_login(params).await
+            }
+            ClientRequest::McpServerCreate { params, .. } => {
+                self.mcp_processor.mcp_server_create(params).await
+            }
+            ClientRequest::McpServerUpdate { params, .. } => {
+                self.mcp_processor.mcp_server_update(params).await
+            }
+            ClientRequest::McpServerDelete { params, .. } => {
+                self.mcp_processor.mcp_server_delete(params).await
+            }
+            ClientRequest::McpServerEnabledSet { params, .. } => {
+                self.mcp_processor.mcp_server_enabled_set(params).await
+            }
+            ClientRequest::McpServerOauthStatus { params, .. } => {
+                self.mcp_processor.mcp_server_oauth_status(params).await
             }
             ClientRequest::McpServerRefresh { params, .. } => {
                 self.mcp_processor.mcp_server_refresh(params).await

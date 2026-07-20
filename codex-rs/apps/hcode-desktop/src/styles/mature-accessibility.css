@@ -1,0 +1,83 @@
+/*
+ * Opt-in mature design-system contract. Import this after the base theme and
+ * add `hcode-mature` to the application root when the integration owner is ready.
+ */
+.hcode-mature {
+  --mature-canvas: var(--bg-primary, #0d0d0e);
+  --mature-surface: var(--bg-secondary, #141416);
+  --mature-raised: var(--bg-tertiary, #1c1c1f);
+  --mature-ink: var(--text-primary, #e8e8ec);
+  --mature-muted: var(--text-secondary, #a0a0ad);
+  --mature-line: var(--border-color, #2a2a2f);
+  --mature-accent: var(--accent, #5b7cf6);
+  --mature-focus: #9ab2ff;
+  --mature-danger: var(--error, #e05c5c);
+  --mature-radius: 10px;
+  --mature-space-1: 4px;
+  --mature-space-2: 8px;
+  --mature-space-3: 12px;
+  --mature-space-4: 16px;
+  --mature-space-6: 24px;
+  --mature-font-size: clamp(13px, calc(13px * var(--hcode-font-scale, 1)), 19px);
+  --mature-small-size: clamp(11px, calc(11px * var(--hcode-font-scale, 1)), 16px);
+  --mature-line-height: 1.5;
+  color: var(--mature-ink);
+  font-size: var(--mature-font-size);
+  line-height: var(--mature-line-height);
+  text-size-adjust: 100%;
+}
+
+.hcode-mature[data-theme="light"] {
+  --mature-canvas: #f7f8fb;
+  --mature-surface: #ffffff;
+  --mature-raised: #edf0f5;
+  --mature-ink: #1b202b;
+  --mature-muted: #495366;
+  --mature-line: #c7ceda;
+  --mature-accent: #315dc6;
+  --mature-focus: #184ebf;
+}
+
+.hcode-mature :where(button, [href], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--mature-focus);
+  outline-offset: 3px;
+}
+
+.hcode-mature :where(button, input, select, textarea) { font: inherit; }
+.hcode-mature :where(button, [role="button"], summary) { min-height: 32px; }
+.hcode-mature [data-mature-focus="contained"]:focus-visible { outline-offset: -3px; }
+.hcode-mature [data-mature-disabled="true"] { cursor: not-allowed; opacity: .52; }
+.hcode-mature [data-mature-sr-only="true"] { clip: rect(0 0 0 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+.hcode-mature [data-mature-skip-link="true"] { background: var(--mature-accent); color: #fff; left: var(--mature-space-3); padding: var(--mature-space-2) var(--mature-space-3); position: fixed; top: -80px; z-index: 1000; }
+.hcode-mature [data-mature-skip-link="true"]:focus { top: var(--mature-space-3); }
+
+.hcode-mature [data-mature-layout="workspace"] { display: grid; grid-template-columns: minmax(196px, 280px) minmax(0, 1fr) minmax(280px, 380px); min-height: 0; }
+.hcode-mature [data-mature-panel="inspector"] { background: var(--mature-surface); border-inline-start: 1px solid var(--mature-line); min-width: 0; }
+.hcode-mature [data-mature-density="compact"] { --mature-space-3: 10px; --mature-space-4: 12px; }
+.hcode-mature [data-mature-density="comfortable"] { --mature-space-3: 14px; --mature-space-4: 20px; }
+.hcode-mature [data-mature-meta="true"] { color: var(--mature-muted); font-size: var(--mature-small-size); }
+
+@media (max-width: 1120px) {
+  .hcode-mature [data-mature-layout="workspace"] { grid-template-columns: minmax(184px, 248px) minmax(0, 1fr); }
+  .hcode-mature [data-mature-panel="inspector"] { inset: 0 0 0 auto; max-width: min(92vw, 420px); position: fixed; transform: translateX(100%); transition: transform 180ms ease-out; width: 100%; z-index: 50; }
+  .hcode-mature [data-mature-panel="inspector"][data-open="true"] { box-shadow: -18px 0 48px rgb(0 0 0 / 28%); transform: translateX(0); }
+}
+
+@media (max-width: 760px) {
+  .hcode-mature { --mature-font-size: clamp(14px, calc(14px * var(--hcode-font-scale, 1)), 20px); }
+  .hcode-mature [data-mature-layout="workspace"] { display: block; }
+  .hcode-mature [data-mature-sidebar="true"] { border-bottom: 1px solid var(--mature-line); overflow-x: auto; white-space: nowrap; }
+  .hcode-mature [data-mature-hide-compact="true"] { display: none; }
+  .hcode-mature [data-mature-touch-target="true"] { min-height: 44px; min-width: 44px; }
+}
+
+@media (min-resolution: 2dppx) {
+  .hcode-mature { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  .hcode-mature :where(button, input, select, textarea) { border-width: .5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hcode-mature *, .hcode-mature *::before, .hcode-mature *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
+.hcode-mature[data-reduce-motion="true"] *, .hcode-mature[data-reduce-motion="true"] *::before, .hcode-mature[data-reduce-motion="true"] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }

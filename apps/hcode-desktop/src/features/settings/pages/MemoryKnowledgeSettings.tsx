@@ -3,8 +3,8 @@ import { useState } from "react";
 import type { ConversationSummary } from "../../../generated/app-server/ConversationSummary";
 import type { HcodeDocsSearchResponse } from "../../../generated/app-server/v2/HcodeDocsSearchResponse";
 import { SettingsDataList } from "./SettingsDataList";
+import { requireDocsIndexJson } from "../../../app-server/docsIndexStore";
 
-const defaultDocsIndex = "knowledge/openharmony-docs-index.json";
 
 export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntimeController }) {
   const docsSummary = runtime.docsSummary;
@@ -31,7 +31,7 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
 
     setOperationState("正在搜索知识库...");
     try {
-      const response = await runtime.searchDocs({ indexJson: defaultDocsIndex, limit: 8, query });
+      const response = await runtime.searchDocs({ indexJson: requireDocsIndexJson(), limit: 8, query });
       setDocsResult(response);
       setOperationState(`已返回 ${response.results.length} 条真实文档结果`);
     } catch (error) {
@@ -42,7 +42,7 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
 
   async function readConversationSummary() {
     if (!runtime.selectedThreadId) {
-      setOperationState("请先选择真实线程");
+      setOperationState("请先选择真实任务");
       return;
     }
 
@@ -89,7 +89,7 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
         <header className="settings-card-header">
           <div>
             <h2>Knowledge actions</h2>
-            <p>从真实 docs index 和当前线程读取知识上下文，不使用静态条目。</p>
+            <p>从真实 docs index 和当前任务读取知识上下文，不使用静态条目。</p>
           </div>
           <button type="button" onClick={() => void readConversationSummary()}>
             读取会话摘要
@@ -144,7 +144,7 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
 
       <SettingsDataList
         title="Conversation summary"
-        emptyLabel="尚未读取当前线程会话摘要。"
+        emptyLabel="尚未读取当前任务摘要。"
         items={summary ? [
           {
             id: String(summary.conversationId),
@@ -211,14 +211,14 @@ export function MemoryKnowledgeSettings({ runtime }: { runtime: AppServerRuntime
           {
             id: "user-memory",
             label: "User memory",
-            meta: "app-server 已暴露 thread/memoryMode/set 与 memory/reset；读取侧通过线程 item memoryCitation 展示。",
+            meta: "app-server 已暴露 thread/memoryMode/set 与 memory/reset；读取侧通过任务 item memoryCitation 展示。",
             status: runtime.connection.status,
           },
           {
             id: "project-memory",
             label: "Project memory",
             meta: `Workspace: ${toolchainRoot}`,
-            status: runtime.selectedThread ? "thread selected" : "waiting",
+            status: runtime.selectedThread ? "task selected" : "waiting",
           },
           {
             id: "memory-compiler",

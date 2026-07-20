@@ -1,4 +1,5 @@
 import type { MutableRefObject } from "react";
+import type { CommandExecOutputDeltaNotification } from "../../generated/app-server/v2/CommandExecOutputDeltaNotification";
 import type { AppServerRuntimeState } from "../runtimeTypes";
 import type { createRuntimeClient } from "../runtimeClient";
 
@@ -16,6 +17,7 @@ export type RuntimeErrorScope =
 export interface RuntimeContext {
   readonly client: RuntimeClient | null;
   readonly clientRef: MutableRefObject<RuntimeClient | null>;
+  readonly commandOutputHandlersRef: MutableRefObject<Map<string, (notification: CommandExecOutputDeltaNotification) => void>>;
   readonly stateRef: MutableRefObject<AppServerRuntimeState | null>;
   readonly workspaceRootRef: MutableRefObject<string | null>;
   getState(): AppServerRuntimeState;
@@ -81,6 +83,7 @@ export function requireWorkspaceRootForAction(
 export function bindRuntimeContext(context: RuntimeContext) {
   return {
     clientRef: context.clientRef,
+    commandOutputHandlersRef: context.commandOutputHandlersRef,
     setState: context.updateState,
     stateRef: context.stateRef,
     workspaceRootRef: context.workspaceRootRef,

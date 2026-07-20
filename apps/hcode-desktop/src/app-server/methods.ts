@@ -22,6 +22,7 @@ export const appServerMethods = {
   fsWatch: "fs/watch",
   fsWriteFile: "fs/writeFile",
   fuzzyFileSearch: "fuzzyFileSearch",
+  feedbackUpload: "feedback/upload",
   getAuthStatus: "getAuthStatus",
   getConversationSummary: "getConversationSummary",
   gitDiffToRemote: "gitDiffToRemote",

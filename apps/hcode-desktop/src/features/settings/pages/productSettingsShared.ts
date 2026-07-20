@@ -1,8 +1,6 @@
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import { desktopPackageLabel, rendererModeLabel } from "../../hcode/desktopRuntimeLabels";
 
-export const defaultDocsIndex = "knowledge/openharmony-docs-index.json";
-
 export type ToolDetectResponse = Awaited<ReturnType<AppServerRuntimeController["detectHcodeTools"]>>;
 export type DiagnosticsSummaryResponse = Awaited<ReturnType<AppServerRuntimeController["summarizeDiagnostics"]>>;
 export type DocsSearchResponse = Awaited<ReturnType<AppServerRuntimeController["searchDocs"]>>;

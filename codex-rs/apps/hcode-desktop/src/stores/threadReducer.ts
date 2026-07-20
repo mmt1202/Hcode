@@ -1,6 +1,9 @@
 import type { Thread } from '@generated/app-server/v2/Thread';
 import type { ThreadItem } from '@generated/app-server/v2/ThreadItem';
 import type { AppState } from './appStore';
+import type { ApprovalAction } from '@/services/app-server/approvalResponses';
+import type { ToolRequestUserInputQuestion } from '@generated/app-server/v2/ToolRequestUserInputQuestion';
+import type { ToolRequestUserInputResponse } from '@generated/app-server/v2/ToolRequestUserInputResponse';
 
 export type DisplayItemType =
   | 'userMessage'
@@ -9,6 +12,7 @@ export type DisplayItemType =
   | 'fileChange'
   | 'mcpTool'
   | 'approval'
+  | 'userInput'
   | 'reasoning'
   | 'warning'
   | 'turnSummary';
@@ -44,7 +48,12 @@ export interface DisplayItem {
     requestId: string;
     type: string;
     payload: unknown;
-    resolve: (decision: 'approve' | 'deny') => void;
+    resolve: (decision: ApprovalAction) => void;
+  };
+  userInput?: {
+    requestId: string;
+    questions: ToolRequestUserInputQuestion[];
+    resolve: (response: ToolRequestUserInputResponse) => void;
   };
   // warning
   message?: string;
@@ -66,6 +75,7 @@ export function getDisplayItems(
   const turns = store.turnsByThread.get(threadId);
   const itemsMap = store.itemsByThread.get(threadId);
   const result: DisplayItem[] = [];
+  const renderedItemIds = new Set<string>();
 
   // If we have explicit items in the store, use those ordered by turns
   if (turns && turns.size > 0) {
@@ -80,20 +90,35 @@ export function getDisplayItems(
           : turn.items;
 
       for (const item of turnItems) {
+        if (renderedItemIds.has(item.id)) {
+          continue;
+        }
         const display = mapItemToDisplay(item, threadId, turn.id, store);
-        if (display) result.push(display);
+        if (display) {
+          renderedItemIds.add(item.id);
+          result.push(display);
+        }
       }
     }
   } else if (itemsMap && itemsMap.size > 0) {
     // Fallback: items without turn ordering
     for (const item of itemsMap.values()) {
+      if (renderedItemIds.has(item.id)) {
+        continue;
+      }
       const display = mapItemToDisplay(item, threadId, undefined, store);
-      if (display) result.push(display);
+      if (display) {
+        renderedItemIds.add(item.id);
+        result.push(display);
+      }
     }
   }
 
   // Inject pending approvals as approval items
   for (const [_reqId, approval] of store.pendingApprovals) {
+    if (approval.threadId !== threadId) {
+      continue;
+    }
     result.push({
       id: `approval-${approval.requestId}`,
       type: 'approval',
@@ -104,6 +129,18 @@ export function getDisplayItems(
         payload: approval.payload,
         resolve: approval.resolve,
       },
+    });
+  }
+
+  for (const [_requestId, request] of store.pendingUserInputs) {
+    if (request.threadId !== threadId) {
+      continue;
+    }
+    result.push({
+      id: `user-input-${request.requestId}`,
+      type: 'userInput',
+      threadId,
+      userInput: request,
     });
   }
 

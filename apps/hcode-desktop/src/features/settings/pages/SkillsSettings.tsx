@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
+import { readUserSkillRoots } from "../../../app-server/hcodeSkillRoots";
 import type { SkillMetadata } from "../../../generated/app-server/v2/SkillMetadata";
 import { SettingsDataList } from "./SettingsDataList";
 
@@ -22,7 +23,7 @@ export function SkillsSettings({ runtime }: { runtime: AppServerRuntimeControlle
   const enabledCount = skills.filter(({ skill }) => skill.enabled).length;
   const hcodeCount = skills.filter(({ skill }) => isHcodeSkill(skill)).length;
   const [operationState, setOperationState] = useState<string | null>(null);
-  const [extraRootsText, setExtraRootsText] = useState("");
+  const [extraRootsText, setExtraRootsText] = useState(() => readUserSkillRoots().join("\n"));
 
   async function toggleSkill(skill: SkillMetadata) {
     setOperationState(`正在调用 skills/config/write：${skill.name}`);
@@ -119,8 +120,8 @@ export function SkillsSettings({ runtime }: { runtime: AppServerRuntimeControlle
           <div>
             <h2>Skill 操作</h2>
             <p>
-              启停调用真实 <code>skills/config/write</code>，保存根目录调用真实
-              <code> skills/extraRoots/set</code>。
+              启停调用真实 <code>skills/config/write</code>；HCode 内置 Skills 自动注册，
+              此处只管理用户额外根目录。
             </p>
           </div>
           <span className="settings-state-pill">{enabledCount}/{skills.length} enabled</span>

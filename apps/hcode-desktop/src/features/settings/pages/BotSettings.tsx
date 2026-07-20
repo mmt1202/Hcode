@@ -189,7 +189,7 @@ export function BotSettings({ runtime }: { runtime: AppServerRuntimeController }
         fields={botFields}
         values={{
           "Pairing 设置": runtime.botConfig?.exists ? "见 bots.toml pairing_required" : "未配置",
-          "默认 workspace": runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未选择线程",
+          "默认 workspace": runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未选择任务",
           "默认审批模式": String(runtime.config?.config.approval_policy ?? "未返回"),
           "默认模型": runtime.config?.config.model ?? runtime.config?.config.model_provider ?? "未配置",
           "Token env key": botPlatformProfiles.map((profile) => `${profile.label}:${profile.key}`).join(" · "),

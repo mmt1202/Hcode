@@ -10,6 +10,7 @@ use codex_app_server_protocol::HcodeToolsBuildCommandParams;
 use codex_app_server_protocol::HcodeToolsBuildCommandResponse;
 use codex_app_server_protocol::HcodeToolsDetectParams;
 use codex_app_server_protocol::HcodeToolsDetectResponse;
+use codex_app_server_protocol::JSONRPCError;
 use codex_app_server_protocol::JSONRPCResponse;
 use codex_app_server_protocol::RequestId;
 use pretty_assertions::assert_eq;
@@ -75,5 +76,31 @@ async fn build_hcode_tools_command_returns_argv_for_client_side_command_exec() -
     assert!(received.program.ends_with("hvigor"));
     assert!(received.args.iter().any(|arg| arg == "assembleHap"));
     assert!(!received.action_description.is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn build_hcode_tools_command_rejects_unsafe_action_before_exec() -> Result<()> {
+    let codex_home = TempDir::new()?;
+    let mut mcp = TestAppServer::new(codex_home.path()).await?;
+    timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
+    let workspace = TempDir::new()?;
+    std::fs::write(workspace.path().join("hvigorw"), "")?;
+
+    let request_id = mcp
+        .send_hcode_tools_build_command_request(HcodeToolsBuildCommandParams {
+            workspace_root: workspace.path().to_path_buf(),
+            action: HcodeToolAction::HvigorBuild {
+                task: "-unsafe".to_owned(),
+            },
+        })
+        .await?;
+    let error: JSONRPCError = timeout(
+        DEFAULT_TIMEOUT,
+        mcp.read_stream_until_error_message(RequestId::Integer(request_id)),
+    )
+    .await??;
+
+    assert!(error.error.message.contains("不安全"));
     Ok(())
 }

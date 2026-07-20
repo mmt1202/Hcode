@@ -786,6 +786,11 @@ client_request_definitions! {
         serialization: global("config"),
         response: v2::SkillsConfigWriteResponse,
     },
+    SkillsScopeStatus => "skills/scope/status" {
+        params: v2::SkillsScopeStatusParams,
+        serialization: global_shared_read("skills"),
+        response: v2::SkillsScopeStatusResponse,
+    },
     PluginInstall => "plugin/install" {
         params: v2::PluginInstallParams,
         serialization: global("config"),
@@ -795,6 +800,11 @@ client_request_definitions! {
         params: v2::PluginUninstallParams,
         serialization: global("config"),
         response: v2::PluginUninstallResponse,
+    },
+    PluginStatus => "plugin/status" {
+        params: v2::PluginStatusParams,
+        serialization: global_shared_read("plugins"),
+        response: v2::PluginStatusResponse,
     },
     TurnStart => "turn/start" {
         params: v2::TurnStartParams,
@@ -900,6 +910,11 @@ client_request_definitions! {
         serialization: None,
         response: v2::HcodeDocsSearchResponse,
     },
+    HcodeDocsSourceRegister => "hcodeDocs/source/register" { params: v2::HcodeDocsSourceRegisterParams, serialization: None, response: v2::HcodeDocsIndexOperationResponse, },
+    HcodeDocsSourceList => "hcodeDocs/source/list" { params: v2::HcodeDocsSourceListParams, serialization: None, response: v2::HcodeDocsSourceListResponse, },
+    HcodeDocsIndexUpdate => "hcodeDocs/index/update" { params: v2::HcodeDocsIndexUpdateParams, serialization: None, manual_payload_conversion: manual, response: v2::HcodeDocsIndexOperationResponse, },
+    HcodeDocsIndexStatus => "hcodeDocs/index/status" { params: v2::HcodeDocsIndexStatusParams, serialization: None, response: v2::HcodeDocsIndexStatusResponse, },
+    HcodeDocsLocalSearch => "hcodeDocs/local/search" { params: v2::HcodeDocsLocalSearchParams, serialization: None, response: v2::HcodeDocsLocalSearchResponse, },
     HcodeProjectAnalyze => "hcodeProject/analyze" {
         params: v2::HcodeProjectAnalyzeParams,
         serialization: None,
@@ -974,6 +989,91 @@ client_request_definitions! {
         params: v2::HcodeBotControlParams,
         serialization: None,
         response: v2::HcodeBotControlResponse,
+    },
+    HcodeMigrationBuildFeedback => "hcodeMigration/buildFeedback" {
+        params: v2::HcodeMigrationBuildFeedbackParams,
+        serialization: None,
+        response: v2::HcodeMigrationBuildFeedbackResponse,
+    },
+    HcodeMemorySave => "hcodeMemory/save" {
+        params: v2::HcodeMemorySaveParams,
+        serialization: None,
+        response: v2::HcodeMemorySaveResponse,
+    },
+    HcodeMemoryGet => "hcodeMemory/get" {
+        params: v2::HcodeMemoryGetParams,
+        serialization: None,
+        response: v2::HcodeMemoryGetResponse,
+    },
+    HcodeMemorySearch => "hcodeMemory/search" {
+        params: v2::HcodeMemorySearchParams,
+        serialization: None,
+        response: v2::HcodeMemorySearchResponse,
+    },
+    HcodeMemoryDelete => "hcodeMemory/delete" {
+        params: v2::HcodeMemoryDeleteParams,
+        serialization: None,
+        response: v2::HcodeMemoryDeleteResponse,
+    },
+    HcodeMemoryArchive => "hcodeMemory/archive" {
+        params: v2::HcodeMemoryArchiveParams,
+        serialization: None,
+        response: v2::HcodeMemoryArchiveResponse,
+    },
+    HcodeMemoryExport => "hcodeMemory/export" {
+        params: v2::HcodeMemoryExportParams,
+        serialization: None,
+        response: v2::HcodeMemoryExportResponse,
+    },
+    HcodeMemoryImport => "hcodeMemory/import" {
+        params: v2::HcodeMemoryImportParams,
+        serialization: None,
+        response: v2::HcodeMemoryImportResponse,
+    },
+    HcodeCollaborationRead => "hcodeCollaboration/read" {
+        params: v2::HcodeCollaborationReadParams,
+        serialization: global_shared_read("hcode-collaboration"),
+        response: v2::HcodeCollaborationReadResponse,
+    },
+    HcodeCollaborationTeamCreate => "hcodeCollaboration/team/create" {
+        params: v2::HcodeCollaborationTeamCreateParams,
+        serialization: global("hcode-collaboration"),
+        manual_payload_conversion: manual,
+        response: v2::HcodeCollaborationReadResponse,
+    },
+    HcodeCollaborationMemberAdd => "hcodeCollaboration/member/add" {
+        params: v2::HcodeCollaborationMemberAddParams,
+        serialization: global("hcode-collaboration"),
+        manual_payload_conversion: manual,
+        response: v2::HcodeCollaborationReadResponse,
+    },
+    HcodeCollaborationRemoteTaskCreate => "hcodeCollaboration/remoteTask/create" {
+        params: v2::HcodeCollaborationRemoteTaskCreateParams,
+        serialization: global("hcode-collaboration"),
+        manual_payload_conversion: manual,
+        response: v2::HcodeCollaborationReadResponse,
+    },
+    HcodeCollaborationApprovalCreate => "hcodeCollaboration/approval/create" {
+        params: v2::HcodeCollaborationApprovalCreateParams,
+        serialization: global("hcode-collaboration"),
+        manual_payload_conversion: manual,
+        response: v2::HcodeCollaborationReadResponse,
+    },
+    HcodeCollaborationApprovalResolve => "hcodeCollaboration/approval/resolve" {
+        params: v2::HcodeCollaborationApprovalResolveParams,
+        serialization: global("hcode-collaboration"),
+        manual_payload_conversion: manual,
+        response: v2::HcodeCollaborationReadResponse,
+    },
+    HcodeAutomationStateRead => "hcodeAutomation/state/read" {
+        params: v2::HcodeAutomationStateReadParams,
+        serialization: None,
+        response: v2::HcodeAutomationStateReadResponse,
+    },
+    HcodeAutomationEventExport => "hcodeAutomation/event/export" {
+        params: v2::HcodeAutomationEventExportParams,
+        serialization: None,
+        response: v2::HcodeAutomationEventExportResponse,
     },
     HcodeSettingsRead => "hcodeSettings/read" {
         params: v2::HcodeSettingsReadParams,
@@ -1071,6 +1171,11 @@ client_request_definitions! {
         serialization: mcp_oauth_server(params.name),
         response: v2::McpServerOauthLoginResponse,
     },
+    McpServerCreate => "mcpServer/create" { params: v2::McpServerCreateParams, serialization: global("mcp-registry"), response: v2::McpServerCreateResponse, },
+    McpServerUpdate => "mcpServer/update" { params: v2::McpServerUpdateParams, serialization: global("mcp-registry"), response: v2::McpServerUpdateResponse, },
+    McpServerDelete => "mcpServer/delete" { params: v2::McpServerDeleteParams, serialization: global("mcp-registry"), response: v2::McpServerDeleteResponse, },
+    McpServerEnabledSet => "mcpServer/enabled/set" { params: v2::McpServerEnabledSetParams, serialization: global("mcp-registry"), response: v2::McpServerEnabledSetResponse, },
+    McpServerOauthStatus => "mcpServer/oauth/status" { params: v2::McpServerOauthStatusParams, serialization: mcp_oauth_server(params.name), response: v2::McpServerOauthStatusResponse, },
 
     McpServerRefresh => "config/mcpServer/reload" {
         params: #[ts(type = "undefined")] #[serde(skip_serializing_if = "Option::is_none")] Option<()>,

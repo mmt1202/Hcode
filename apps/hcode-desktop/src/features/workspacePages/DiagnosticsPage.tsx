@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { CommandExecResponse } from "../../generated/app-server/v2/CommandExecResponse";
 import type { HcodeDiagnosticsSummarizeResponse } from "../../generated/app-server/v2/HcodeDiagnosticsSummarizeResponse";
 import type { HcodeToolsBuildCommandResponse } from "../../generated/app-server/v2/HcodeToolsBuildCommandResponse";
@@ -8,7 +8,7 @@ import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { SettingsDataList } from "../settings/pages/SettingsDataList";
 
 const toolActions: Array<{ label: string; action: HcodeToolAction }> = [
-  { label: "hvigor build", action: { hvigorBuild: { task: ":app:build" } } },
+  { label: "hvigor build", action: { hvigorBuild: { task: "assembleHap" } } },
   { label: "ohpm install", action: "ohpmInstall" },
   { label: "hdc targets", action: "hdcListTargets" },
   { label: "hilog latest", action: { hilogRead: { lines: 200 } } },
@@ -26,7 +26,6 @@ export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeControll
     ?? "";
   const [detection, setDetection] = useState<HcodeToolsDetectResponse | null>(null);
   const reports = detection?.reports ?? runtime.hcodeSettings?.toolchainReports ?? [];
-  const primaryTool = useMemo(() => reports.find((report) => report.status === "available") ?? reports[0] ?? null, [reports]);
   const [result, setResult] = useState<HcodeDiagnosticsSummarizeResponse | null>(null);
   const [commandResult, setCommandResult] = useState<HcodeToolsBuildCommandResponse | null>(null);
   const [execResult, setExecResult] = useState<CommandExecResponse | null>(null);
@@ -78,25 +77,34 @@ export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeControll
         timeoutMs: 120000,
       });
       setExecResult(response);
-      setStatus(`命令完成，exit code ${response.exitCode}`);
+      const diagnostics = await runtime.summarizeDiagnostics({
+        exitCode: response.exitCode,
+        stderr: response.stderr,
+        stdout: response.stdout,
+        status: response.exitCode === 0 ? "succeeded" : "failed",
+        tool: commandResult.tool,
+      });
+      setResult(diagnostics);
+      setStatus(`命令完成，exit code ${response.exitCode}，解析出 ${diagnostics.diagnostics.length} 条诊断`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "命令执行失败");
     }
   }
 
   async function runSummary() {
-    if (!primaryTool) {
-      setStatus("没有可用于汇总的工具链信息");
+    if (!commandResult || !execResult) {
+      setStatus("请先执行真实工具命令，再汇总它的输出");
       return;
     }
 
     setStatus("正在调用 hcodeDiagnostics/summarize...");
     try {
       const response = await runtime.summarizeDiagnostics({
-        stderr: primaryTool.status === "available" ? `${primaryTool.tool} status available` : `${primaryTool.tool} status missing`,
-        stdout: selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "workspace unknown",
-        status: primaryTool.status === "available" ? "succeeded" : "failed",
-        tool: primaryTool.tool,
+        exitCode: execResult.exitCode,
+        stderr: execResult.stderr,
+        stdout: execResult.stdout,
+        status: execResult.exitCode === 0 ? "succeeded" : "failed",
+        tool: commandResult.tool,
       });
       setResult(response);
       setStatus("诊断汇总已返回真实结果");
@@ -105,20 +113,49 @@ export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeControll
     }
   }
 
+  async function startRepair() {
+    if (!result || !workspaceRoot) return;
+    setStatus("正在把真实诊断交给 HCode ArkTS 修复任务…");
+    try {
+      const diagnostics = result.diagnostics.slice(0, 40).map((item) => ({
+        kind: item.kind,
+        location: item.location,
+        message: item.message,
+        severity: item.severity,
+        tool: item.tool,
+      }));
+      await runtime.sendMessage([
+        "$hcode-arkts-fix",
+        "修复当前 HarmonyOS/OpenHarmony 工程中的真实构建诊断。",
+        `工作区：${workspaceRoot}`,
+        `执行命令：${commandResult ? `${commandResult.program} ${commandResult.args.join(" ")}` : "未返回"}`,
+        `诊断：${JSON.stringify(diagnostics)}`,
+        "先读取诊断位置和相关源码，进行最小、类型安全的 ArkTS/ArkUI 修复；所有文件修改走现有 Codex patch approval。",
+        "修复后重新执行 ohpm/hvigor 验证，继续处理由本次修改暴露的真实错误，最后报告修改文件、验证命令和剩余阻塞。",
+      ].join("\n"));
+      setStatus("修复任务已启动，请返回任务视图查看过程和审批");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "无法启动修复任务");
+    }
+  }
+
   return (
     <div className="workspace-page diagnostics-page">
       <header className="workspace-page-header">
         <div>
           <h2>构建诊断</h2>
-          <p>展示真实 HCode 工具链检测状态，并可调用 hcodeDiagnostics/summarize 汇总诊断。</p>
+          <p>通过 command/exec 执行真实 HarmonyOS 工具，再把 stdout、stderr 和退出码交给 HCode 诊断器。</p>
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{detection?.summary ?? runtime.hcodeSettings?.toolchainSummary ?? "waiting"}</span>
           <button type="button" className="workspace-action-button" disabled={!workspaceRoot} onClick={() => void runDetect()}>
             重新检测
           </button>
-          <button type="button" className="workspace-action-button" disabled={!workspaceRoot} onClick={() => void runSummary()}>
+          <button type="button" className="workspace-action-button" disabled={!commandResult || !execResult} onClick={() => void runSummary()}>
             汇总诊断
+          </button>
+          <button type="button" className="workspace-action-button primary" disabled={!result || !workspaceRoot} onClick={() => void startRepair()}>
+            交给 HCode 修复
           </button>
         </div>
       </header>

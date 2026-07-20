@@ -1,0 +1,280 @@
+.runtime-health-center {
+  --runtime-blue: #3f78d4;
+  --runtime-cyan: #2d9ba8;
+  --runtime-blue-soft: color-mix(in srgb, var(--runtime-blue) 12%, transparent);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.runtime-health-header { align-items: center; border-bottom: 1px solid var(--border-color); display: flex; flex: 0 0 auto; justify-content: space-between; min-height: 76px; padding: 13px clamp(18px, 3vw, 34px); }
+.runtime-health-header h1 { font-size: 20px; font-weight: 650; letter-spacing: -.025em; line-height: 1.25; }
+.runtime-health-header p, .runtime-tab-header p { color: var(--text-muted); font-size: 11px; margin-top: 3px; }
+.runtime-health-kicker { color: var(--text-muted); display: block; font-family: var(--font-mono); font-size: 8px; font-weight: 700; letter-spacing: .13em; margin-bottom: 3px; }
+.runtime-health-header-actions, .runtime-path-actions { display: flex; gap: 5px; }
+
+.runtime-health-icon-button, .runtime-health-button { align-items: center; background: transparent; border: 1px solid transparent; color: var(--text-secondary); cursor: pointer; display: inline-flex; font: inherit; gap: 6px; justify-content: center; transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease; }
+.runtime-health-icon-button { border-radius: 7px; height: 34px; width: 34px; }
+.runtime-health-icon-button svg, .runtime-health-button svg { fill: none; height: 15px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; width: 15px; }
+.runtime-health-icon-button:hover:not(:disabled), .runtime-health-button.ghost:hover:not(:disabled) { background: var(--bg-tertiary); color: var(--text-primary); }
+.runtime-health-button { border-radius: 7px; font-size: 10px; font-weight: 650; min-height: 32px; padding: 6px 11px; }
+.runtime-health-button.quiet { background: var(--bg-secondary); border-color: var(--border-color); color: var(--text-primary); }
+.runtime-health-button.primary { background: var(--text-primary); border-color: var(--text-primary); color: var(--bg-primary); }
+.runtime-health-button.danger { border-color: color-mix(in srgb, var(--error) 44%, var(--border-color)); color: var(--error); }
+.runtime-health-button:hover:not(:disabled) { transform: translateY(-1px); }
+.runtime-health-button:disabled, .runtime-health-icon-button:disabled { cursor: not-allowed; opacity: .4; }
+
+.runtime-health-hero { align-items: center; background: var(--bg-secondary); border-bottom: 1px solid var(--border-color); display: grid; flex: 0 0 auto; gap: clamp(16px, 3vw, 38px); grid-template-columns: minmax(190px, .8fr) minmax(360px, 1.45fr) auto; min-height: 116px; padding: 18px clamp(18px, 4vw, 48px); position: relative; }
+.runtime-health-hero::after { background: var(--runtime-blue); bottom: -1px; content: ''; height: 2px; left: 0; position: absolute; width: 22%; }
+.runtime-health-hero.health-healthy::after { background: var(--success); }
+.runtime-health-hero.health-unhealthy::after, .runtime-health-hero.health-unavailable::after { background: var(--error); }
+.runtime-health-hero.health-degraded::after { background: var(--warning); }
+.runtime-health-signal { align-items: center; display: flex; gap: 14px; }
+.runtime-health-signal > span { align-items: flex-end; border: 1px solid var(--border-color); border-radius: 10px; display: flex; gap: 3px; height: 48px; justify-content: center; padding: 11px; width: 48px; }
+.runtime-health-signal > span i { animation: runtime-signal 1.5s ease infinite alternate; background: var(--runtime-blue); border-radius: 2px; height: 8px; width: 4px; }
+.runtime-health-signal > span i:nth-child(2) { animation-delay: -.4s; height: 17px; }
+.runtime-health-signal > span i:nth-child(3) { animation-delay: -.8s; height: 25px; }
+.health-healthy .runtime-health-signal > span i { background: var(--success); }
+.health-degraded .runtime-health-signal > span i { background: var(--warning); }
+.health-unhealthy .runtime-health-signal > span i, .health-unavailable .runtime-health-signal > span i { background: var(--error); }
+.runtime-health-signal small { color: var(--text-muted); font-family: var(--font-mono); font-size: 8px; letter-spacing: .09em; }
+.runtime-health-signal strong { display: block; font-size: 15px; }
+.runtime-health-signal p { color: var(--text-muted); font-size: 10px; }
+.runtime-health-summary { border-left: 1px solid var(--border-color); border-right: 1px solid var(--border-color); display: grid; grid-template-columns: repeat(4, 1fr); }
+.runtime-health-summary > div { display: grid; gap: 1px; padding: 3px 16px; }
+.runtime-health-summary small, .runtime-health-summary span { color: var(--text-muted); font-size: 8px; }
+.runtime-health-summary strong { font-family: var(--font-mono); font-size: 17px; font-weight: 550; }
+.runtime-health-summary strong.time { font-size: 10px; line-height: 25px; }
+.runtime-health-summary em { color: var(--text-muted); font-size: 10px; font-style: normal; }
+.runtime-connection-action { align-items: flex-end; display: grid; gap: 7px; justify-items: end; }
+.runtime-connection-action > span, .runtime-component-status > span { align-items: center; color: var(--text-muted); display: inline-flex; font-size: 9px; gap: 5px; }
+.runtime-connection-action > span i, .runtime-component-status > span:first-child i { background: currentColor; border-radius: 50%; height: 6px; width: 6px; }
+.connection-connected { color: var(--success) !important; }
+.connection-connecting, .connection-reconnecting { color: var(--runtime-blue) !important; }
+.connection-error, .connection-disconnected { color: var(--error) !important; }
+
+.runtime-health-tabs { background: var(--bg-primary); border-bottom: 1px solid var(--border-color); display: flex; flex: 0 0 44px; gap: 3px; padding: 0 clamp(18px, 4vw, 48px); }
+.runtime-health-tabs button { align-items: center; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--text-muted); cursor: pointer; display: flex; font: inherit; font-size: 11px; gap: 7px; padding: 0 11px; }
+.runtime-health-tabs button:hover { color: var(--text-primary); }
+.runtime-health-tabs button.active { border-bottom-color: var(--runtime-blue); color: var(--text-primary); }
+.runtime-health-tabs em { background: var(--bg-tertiary); border-radius: 99px; font-size: 8px; font-style: normal; padding: 1px 5px; }
+.runtime-health-tabs em.unavailable { color: var(--warning); }
+.runtime-health-content { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 20px clamp(18px, 4vw, 48px) 42px; }
+.runtime-health-content > * { margin: 0 auto; max-width: 1160px; }
+
+.runtime-component-grid { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.runtime-component-card { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 13px; display: flex; flex-direction: column; min-height: 276px; overflow: hidden; padding: 16px; position: relative; }
+.runtime-component-card::before { background: var(--text-muted); content: ''; height: 2px; left: 0; opacity: .65; position: absolute; top: 0; width: 32%; }
+.runtime-component-card.health-healthy::before { background: var(--success); }
+.runtime-component-card.health-degraded::before { background: var(--warning); }
+.runtime-component-card.health-unhealthy::before, .runtime-component-card.health-unavailable::before { background: var(--error); }
+.runtime-component-card > header { align-items: flex-start; display: flex; justify-content: space-between; }
+.runtime-component-identity { align-items: center; display: flex; gap: 9px; min-width: 0; }
+.runtime-component-identity > span { align-items: center; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-muted); display: flex; flex: 0 0 34px; font-family: var(--font-mono); font-size: 9px; font-weight: 700; height: 34px; justify-content: center; }
+.runtime-component-identity div { display: grid; min-width: 0; }
+.runtime-component-identity strong { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-component-identity small { color: var(--text-muted); font-size: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-health-badge { align-items: center; background: var(--bg-tertiary); border-radius: 99px; color: var(--text-muted); display: flex; font-size: 8px; gap: 5px; padding: 4px 7px; white-space: nowrap; }
+.runtime-health-badge i { background: currentColor; border-radius: 50%; height: 5px; width: 5px; }
+.runtime-health-badge.healthy { color: var(--success); }
+.runtime-health-badge.degraded { color: var(--warning); }
+.runtime-health-badge.unhealthy, .runtime-health-badge.unavailable { color: var(--error); }
+.runtime-version-row { align-items: center; border-bottom: 1px solid var(--border-color); display: grid; gap: 12px; grid-template-columns: 1fr auto; margin-top: 18px; padding-bottom: 14px; }
+.runtime-version-row > div:first-child { display: grid; }
+.runtime-version-row small, .runtime-version-row em { color: var(--text-muted); font-size: 8px; font-style: normal; }
+.runtime-version-row strong { font-family: var(--font-mono); font-size: 18px; font-weight: 550; }
+.runtime-version-match { display: grid; justify-items: end; }
+.runtime-version-match span { color: var(--text-muted); font-size: 8px; }
+.runtime-version-match.exact span, .runtime-version-match.compatible span { color: var(--success); }
+.runtime-version-match.mismatch span { color: var(--error); }
+.runtime-component-status { display: flex; flex-wrap: wrap; gap: 7px 12px; margin-top: 12px; }
+.runtime-component-status > span:not(:first-child) { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-component-message { color: var(--text-secondary); font-size: 9px; line-height: 1.5; margin-top: 9px; }
+.runtime-process-details { margin-top: 10px; }
+.runtime-process-details summary { color: var(--text-muted); cursor: pointer; display: grid; font-size: 8px; gap: 2px; grid-template-columns: auto 1fr; }
+.runtime-process-details summary em { font-style: normal; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-process-details dl { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 8px; display: grid; gap: 7px; grid-template-columns: 1fr 1fr; margin-top: 8px; padding: 9px; }
+.runtime-process-details dl div { display: grid; min-width: 0; }
+.runtime-process-details dl div.wide { grid-column: 1 / -1; }
+.runtime-process-details dt { color: var(--text-muted); font-size: 7px; }
+.runtime-process-details dd { font-family: var(--font-mono); font-size: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-component-card > footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 12px; }
+
+.runtime-health-issues { margin-top: 16px; }
+.runtime-health-issues > header { align-items: flex-end; display: flex; justify-content: space-between; margin-bottom: 9px; }
+.runtime-health-issues h2, .runtime-tab-header h2 { font-size: 15px; font-weight: 650; }
+.runtime-health-issues > header > span { color: var(--text-muted); font-size: 9px; }
+.runtime-issue-list { display: grid; gap: 8px; }
+.runtime-issue { align-items: start; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 11px; display: grid; gap: 12px; grid-template-columns: auto 1fr auto; padding: 13px 14px; }
+.runtime-issue > i { background: var(--warning); border-radius: 50%; box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning) 10%, transparent); height: 7px; margin-top: 6px; width: 7px; }
+.runtime-issue.severity-error > i, .runtime-issue.severity-critical > i { background: var(--error); }
+.runtime-issue > div { display: grid; }
+.runtime-issue > div > span { color: var(--text-muted); font-family: var(--font-mono); font-size: 7px; }
+.runtime-issue > div > strong { font-size: 11px; }
+.runtime-issue p { color: var(--text-secondary); font-size: 9px; }
+.runtime-issue details { margin-top: 6px; }
+.runtime-issue details summary { color: var(--text-muted); cursor: pointer; font-size: 8px; }
+.runtime-issue pre, .runtime-diagnostic-status pre { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 7px; font-size: 8px; margin-top: 5px; max-height: 160px; overflow: auto; padding: 7px; white-space: pre-wrap; }
+.runtime-issue aside { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+
+.runtime-tab-header { align-items: center; display: flex; justify-content: space-between; margin-bottom: 16px; }
+.runtime-tab-header select, .runtime-log-toolbar select, .runtime-log-footer select { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 7px; color: var(--text-primary); font: inherit; font-size: 9px; padding: 7px 26px 7px 8px; }
+.runtime-environment-grid { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.runtime-environment-item { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 11px; display: flex; flex-direction: column; min-height: 150px; padding: 13px; }
+.runtime-environment-item > header { align-items: center; display: flex; justify-content: space-between; }
+.runtime-environment-item > header div { align-items: center; display: flex; gap: 6px; min-width: 0; }
+.runtime-environment-item > header i { background: var(--text-muted); border-radius: 50%; height: 6px; width: 6px; }
+.runtime-environment-item.status-available > header i { background: var(--success); }
+.runtime-environment-item.status-degraded > header i { background: var(--warning); }
+.runtime-environment-item.status-unavailable > header i { background: var(--error); }
+.runtime-environment-item > header strong { font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-environment-item > header em { background: color-mix(in srgb, var(--warning) 12%, transparent); border-radius: 4px; color: var(--warning); font-size: 7px; font-style: normal; padding: 2px 4px; }
+.runtime-environment-item > header > span { color: var(--text-muted); font-size: 8px; }
+.runtime-environment-item > p { color: var(--text-secondary); font-size: 9px; margin: 7px 0; }
+.runtime-environment-item dl { display: grid; gap: 4px; }
+.runtime-environment-item dl div { display: grid; grid-template-columns: 42px 1fr; min-width: 0; }
+.runtime-environment-item dt { color: var(--text-muted); font-size: 8px; }
+.runtime-environment-item dd { font-family: var(--font-mono); font-size: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-environment-item footer { border-top: 1px solid var(--border-color); margin-top: auto; padding-top: 8px; }
+.runtime-environment-item footer span { color: var(--warning); font-size: 7px; font-weight: 700; }
+.runtime-environment-item footer p { color: var(--text-secondary); font-size: 8px; }
+
+.runtime-log-panel { display: flex; flex-direction: column; height: 100%; min-height: 480px; }
+.runtime-log-toolbar { display: grid; gap: 7px; grid-template-columns: minmax(220px, 1fr) auto auto; }
+.runtime-log-search { align-items: center; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; display: flex; gap: 6px; padding: 0 9px; }
+.runtime-log-search span { color: var(--text-muted); }
+.runtime-log-search input { background: transparent; border: 0; color: var(--text-primary); font: inherit; font-size: 10px; min-width: 0; outline: 0; padding: 8px 0; width: 100%; }
+.runtime-log-levels { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+.runtime-log-levels button { align-items: center; background: transparent; border: 1px solid var(--border-color); border-radius: 99px; color: var(--text-muted); cursor: pointer; display: flex; font-family: var(--font-mono); font-size: 7px; gap: 5px; padding: 4px 7px; }
+.runtime-log-levels button i { background: currentColor; border-radius: 50%; height: 5px; width: 5px; }
+.runtime-log-levels button:not(.active) { opacity: .38; }
+.runtime-log-levels .info { color: var(--runtime-blue); }
+.runtime-log-levels .warn { color: var(--warning); }
+.runtime-log-levels .error, .runtime-log-levels .fatal { color: var(--error); }
+.runtime-log-list { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 10px; flex: 1 1 auto; min-height: 260px; overflow: auto; }
+.runtime-log-row { align-items: start; border-bottom: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent); display: grid; font-family: var(--font-mono); font-size: 8px; gap: 8px; grid-template-columns: 18px 62px 38px 70px minmax(180px, 1fr) 86px; padding: 7px 9px; }
+.runtime-log-row.selected { background: var(--runtime-blue-soft); }
+.runtime-log-row > label { cursor: pointer; display: grid; height: 16px; place-items: center; position: relative; }
+.runtime-log-row > label input { opacity: 0; position: absolute; }
+.runtime-log-row > label i { border: 1px solid var(--border-color); border-radius: 3px; height: 11px; width: 11px; }
+.runtime-log-row > label input:checked + i { background: var(--runtime-blue); border-color: var(--runtime-blue); box-shadow: inset 0 0 0 2px var(--bg-secondary); }
+.runtime-log-row time, .runtime-log-source, .runtime-log-row > code { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-log-level { color: var(--text-secondary); font-weight: 700; }
+.runtime-log-row.level-info .runtime-log-level { color: var(--runtime-blue); }
+.runtime-log-row.level-warn .runtime-log-level { color: var(--warning); }
+.runtime-log-row.level-error .runtime-log-level, .runtime-log-row.level-fatal .runtime-log-level { color: var(--error); }
+.runtime-log-message { background: transparent; border: 0; color: var(--text-primary); cursor: pointer; font: inherit; min-width: 0; overflow: hidden; padding: 0; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-log-details { grid-column: 2 / -1; }
+.runtime-log-details > span { color: var(--text-muted); display: block; margin-bottom: 4px; }
+.runtime-log-details pre { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 7px; font-size: 8px; max-height: 220px; overflow: auto; padding: 8px; white-space: pre-wrap; }
+.runtime-log-footer { align-items: center; display: flex; justify-content: space-between; padding-top: 10px; }
+.runtime-log-footer > div { align-items: center; display: flex; gap: 7px; }
+.runtime-log-footer span, .runtime-log-footer label { color: var(--text-muted); font-size: 8px; }
+.runtime-log-footer label { align-items: center; display: flex; gap: 4px; }
+.runtime-log-loading { align-content: center; display: grid; height: 100%; justify-items: center; min-height: 220px; }
+.runtime-log-loading i, .runtime-health-loading i { animation: runtime-spin 1s linear infinite; border: 2px solid var(--border-color); border-radius: 50%; border-top-color: var(--runtime-blue); height: 27px; margin-bottom: 8px; width: 27px; }
+.runtime-log-loading span { color: var(--text-muted); font-size: 9px; }
+
+.runtime-diagnostic-layout { display: grid; gap: 13px; grid-template-columns: minmax(0, 1.35fr) minmax(270px, .65fr); }
+.runtime-diagnostic-sections, .runtime-diagnostic-status { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; padding: 15px; }
+.runtime-diagnostic-heading { align-items: center; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; padding-bottom: 10px; }
+.runtime-diagnostic-heading strong { font-size: 10px; }
+.runtime-diagnostic-heading span { color: var(--text-muted); font-size: 8px; }
+.runtime-diagnostic-sections > label { align-items: start; border-bottom: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent); cursor: pointer; display: grid; gap: 9px; grid-template-columns: 0 auto 1fr; padding: 10px 2px; position: relative; }
+.runtime-diagnostic-sections > label.unavailable { cursor: not-allowed; opacity: .45; }
+.runtime-diagnostic-sections input { opacity: 0; position: absolute; }
+.runtime-diagnostic-sections label > i { border: 1px solid var(--border-color); border-radius: 4px; height: 14px; margin-top: 2px; width: 14px; }
+.runtime-diagnostic-sections input:checked + i { background: var(--runtime-blue); border-color: var(--runtime-blue); box-shadow: inset 0 0 0 3px var(--bg-secondary); }
+.runtime-diagnostic-sections label > span { display: grid; }
+.runtime-diagnostic-sections label strong { font-size: 10px; }
+.runtime-diagnostic-sections label strong em { background: var(--runtime-blue-soft); border-radius: 4px; color: var(--runtime-blue); font-size: 7px; font-style: normal; margin-left: 6px; padding: 2px 4px; }
+.runtime-diagnostic-sections label small { color: var(--text-muted); font-size: 8px; }
+.runtime-diagnostic-sections label b { color: var(--warning); font-size: 7px; font-weight: 500; margin-top: 3px; }
+.runtime-diagnostic-status { align-content: center; display: grid; justify-items: center; min-height: 330px; text-align: center; }
+.runtime-diagnostic-status > strong { font-size: 12px; margin-top: 12px; }
+.runtime-diagnostic-status > p { color: var(--text-muted); font-size: 8px; margin: 3px 0 12px; max-width: 250px; overflow: hidden; text-overflow: ellipsis; }
+.runtime-diagnostic-status > small { color: var(--text-muted); font-size: 8px; margin: 5px 0 12px; }
+.runtime-diagnostic-idle, .runtime-diagnostic-ready, .runtime-diagnostic-failed { align-items: center; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 12px; color: var(--text-muted); display: flex; font-family: var(--font-mono); font-size: 10px; font-weight: 700; height: 58px; justify-content: center; width: 66px; }
+.runtime-diagnostic-ready { background: color-mix(in srgb, var(--success) 10%, var(--bg-tertiary)); color: var(--success); }
+.runtime-diagnostic-failed { color: var(--error); }
+.runtime-diagnostic-orbit { align-items: center; border: 1px solid var(--border-color); border-radius: 50%; display: flex; height: 70px; justify-content: center; position: relative; width: 70px; }
+.runtime-diagnostic-orbit i { animation: runtime-spin 1.1s linear infinite; border: 2px solid transparent; border-top-color: var(--runtime-blue); border-right-color: var(--runtime-blue); border-radius: 50%; inset: 4px; position: absolute; }
+.runtime-diagnostic-orbit span { font-family: var(--font-mono); font-size: 11px; }
+.runtime-diagnostic-progress { background: var(--bg-tertiary); border-radius: 99px; height: 5px; overflow: hidden; position: relative; width: min(230px, 100%); }
+.runtime-diagnostic-progress i { background: var(--runtime-blue); display: block; height: 100%; }
+.runtime-diagnostic-progress.indeterminate i { animation: runtime-indeterminate 1.4s ease infinite; left: 0; position: absolute; width: 34%; }
+.runtime-diagnostic-status dl { display: grid; gap: 4px; margin: 4px 0 10px; width: 100%; }
+.runtime-diagnostic-status dl div { display: flex; justify-content: space-between; }
+.runtime-diagnostic-status dt, .runtime-diagnostic-status dd { color: var(--text-muted); font-size: 8px; }
+.runtime-redaction { align-items: center; background: var(--bg-primary); border-radius: 7px; color: var(--warning); display: flex; font-size: 7px; gap: 5px; margin-bottom: 10px; padding: 6px 8px; }
+.runtime-redaction i { background: currentColor; border-radius: 50%; height: 5px; width: 5px; }
+.runtime-redaction.applied { color: var(--success); }
+
+.runtime-health-empty, .runtime-health-unavailable, .runtime-health-loading, .runtime-health-fatal { align-content: center; display: grid; justify-items: center; min-height: 260px; padding: 24px; text-align: center; }
+.runtime-health-empty.compact { min-height: 110px; }
+.runtime-health-empty strong, .runtime-health-unavailable strong, .runtime-health-loading strong, .runtime-health-fatal strong { font-size: 11px; }
+.runtime-health-empty span, .runtime-health-unavailable span, .runtime-health-loading span, .runtime-health-fatal p { color: var(--text-muted); font-size: 9px; margin-top: 3px; }
+.runtime-health-unavailable { background: var(--bg-secondary); border: 1px dashed var(--border-color); border-radius: 12px; }
+.runtime-health-fatal { height: 100%; }
+.runtime-health-fatal > svg { fill: none; height: 32px; margin-bottom: 11px; stroke: var(--error); stroke-width: 1.5; width: 32px; }
+.runtime-health-fatal .runtime-health-button { margin-top: 13px; }
+.runtime-inline-error, .runtime-health-action-error { align-items: center; background: color-mix(in srgb, var(--bg-secondary) 94%, var(--error)); border: 1px solid color-mix(in srgb, var(--border-color) 70%, var(--error)); display: grid; gap: 10px; grid-template-columns: auto 1fr auto; }
+.runtime-inline-error { border-radius: 8px; margin-bottom: 8px; padding: 8px 10px; }
+.runtime-inline-error strong, .runtime-inline-error span { font-size: 8px; }
+.runtime-inline-error span { color: var(--text-secondary); }
+.runtime-inline-error button, .runtime-health-action-error button { background: none; border: 0; color: var(--text-muted); cursor: pointer; font: inherit; font-size: 8px; }
+.runtime-health-action-error { border-left: 0; border-right: 0; flex: 0 0 auto; padding: 9px clamp(18px, 3vw, 34px); }
+.runtime-health-action-error > svg { fill: none; height: 19px; stroke: var(--error); stroke-width: 1.6; width: 19px; }
+.runtime-health-action-error div { display: grid; }
+.runtime-health-action-error strong { font-size: 9px; }
+.runtime-health-action-error span { color: var(--text-secondary); font-size: 8px; }
+
+@keyframes runtime-spin { to { transform: rotate(360deg); } }
+@keyframes runtime-signal { to { opacity: .35; transform: scaleY(.7); } }
+@keyframes runtime-indeterminate { from { transform: translateX(-110%); } to { transform: translateX(410%); } }
+
+@media (max-width: 980px) {
+  .runtime-health-hero { grid-template-columns: 1fr auto; }
+  .runtime-health-summary { border-left: 0; border-right: 0; border-top: 1px solid var(--border-color); grid-column: 1 / -1; grid-row: 2; padding-top: 12px; }
+  .runtime-component-grid, .runtime-environment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .runtime-health-header p { display: none; }
+  .runtime-health-hero { grid-template-columns: 1fr; }
+  .runtime-connection-action { align-items: flex-start; justify-items: start; }
+  .runtime-health-summary { grid-template-columns: repeat(2, 1fr); grid-column: 1; grid-row: auto; row-gap: 12px; }
+  .runtime-health-tabs { overflow-x: auto; padding-inline: 10px; }
+  .runtime-health-tabs button { flex: 0 0 auto; }
+  .runtime-health-content { padding-inline: 11px; }
+  .runtime-component-grid, .runtime-environment-grid, .runtime-diagnostic-layout { grid-template-columns: 1fr; }
+  .runtime-issue { grid-template-columns: auto 1fr; }
+  .runtime-issue aside { grid-column: 2; justify-content: flex-start; }
+  .runtime-log-panel { min-height: 540px; }
+  .runtime-log-toolbar { grid-template-columns: 1fr auto; }
+  .runtime-log-toolbar .runtime-log-search { grid-column: 1 / -1; }
+  .runtime-log-row { grid-template-columns: 18px 54px 36px minmax(130px, 1fr); }
+  .runtime-log-source, .runtime-log-row > code { display: none; }
+  .runtime-log-details { grid-column: 2 / -1; }
+  .runtime-log-footer { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .runtime-log-footer > div { flex-wrap: wrap; }
+  .runtime-tab-header { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .runtime-path-actions { flex-wrap: wrap; }
+}
+
+@media (max-width: 460px) {
+  .runtime-health-summary { grid-template-columns: 1fr 1fr; }
+  .runtime-health-summary > div { padding-inline: 8px; }
+  .runtime-version-row { grid-template-columns: 1fr; }
+  .runtime-version-match { justify-items: start; }
+  .runtime-component-card { min-height: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .runtime-health-center *, .runtime-health-center *::before, .runtime-health-center *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .001ms !important; }
+}
+

@@ -1,8 +1,15 @@
 import type { ClientRequest } from '@generated/app-server/ClientRequest';
+import type { ClientNotification } from '@generated/app-server/ClientNotification';
 import type { ServerNotification } from '@generated/app-server/ServerNotification';
 import type { ServerRequest } from '@generated/app-server/ServerRequest';
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
+
+export interface ConnectionStatusDetails {
+  status: ConnectionStatus;
+  reason: string | null;
+  closeCode: number | null;
+}
 
 type ExtractParams<U, M> = U extends { method: M; params: infer P } ? P : never;
 type ExtractServerParams<U, M> = U extends { method: M; params: infer P } ? P : never;
@@ -38,8 +45,9 @@ export class AppServerRuntimeClient {
   >();
   private notificationHandlers = new Map<string, Set<NotificationHandler>>();
   private serverRequestHandlers = new Map<string, ServerRequestHandler>();
-  private statusListeners = new Set<(status: ConnectionStatus) => void>();
+  private statusListeners = new Set<(details: ConnectionStatusDetails) => void>();
   private status: ConnectionStatus = 'disconnected';
+  private details: ConnectionStatusDetails = { status: 'disconnected', reason: null, closeCode: null };
 
   constructor(private readonly url: string) {}
 
@@ -47,16 +55,21 @@ export class AppServerRuntimeClient {
     return this.status;
   }
 
-  onStatusChange(cb: (status: ConnectionStatus) => void): () => void {
+  getConnectionDetails(): ConnectionStatusDetails {
+    return this.details;
+  }
+
+  onStatusChange(cb: (details: ConnectionStatusDetails) => void): () => void {
     this.statusListeners.add(cb);
     return () => {
       this.statusListeners.delete(cb);
     };
   }
 
-  private setStatus(status: ConnectionStatus) {
+  private setStatus(status: ConnectionStatus, reason: string | null = null, closeCode: number | null = null) {
     this.status = status;
-    this.statusListeners.forEach((cb) => cb(status));
+    this.details = { status, reason, closeCode };
+    this.statusListeners.forEach((cb) => cb(this.details));
   }
 
   connect(): Promise<void> {
@@ -71,14 +84,16 @@ export class AppServerRuntimeClient {
         resolve();
       };
       ws.onerror = () => {
-        this.setStatus('error');
+        const reason = `无法连接到 app-server: ${this.url}`;
+        this.setStatus('error', reason);
         if (!settled) {
           settled = true;
-          reject(new Error(`无法连接到 app-server: ${this.url}`));
+          reject(new Error(reason));
         }
       };
-      ws.onclose = () => {
-        this.setStatus('disconnected');
+      ws.onclose = (event) => {
+        const reason = event.reason || `app-server 连接已关闭（代码 ${event.code}）`;
+        this.setStatus('disconnected', reason, event.code);
         this.pending.forEach(({ reject: rejectPending }) =>
           rejectPending(new Error('app-server connection closed')),
         );
@@ -111,6 +126,13 @@ export class AppServerRuntimeClient {
       this.pending.set(id, { resolve, reject });
       this.ws!.send(JSON.stringify(message));
     });
+  }
+
+  notify(method: ClientNotification['method']): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    this.ws.send(JSON.stringify({ method }));
   }
 
   /** Subscribe to a server notification method. Returns an unsubscribe fn. */

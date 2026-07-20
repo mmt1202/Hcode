@@ -2,6 +2,8 @@ import type { AgentMessageDeltaNotification } from "../generated/app-server/v2/A
 import type { CommandExecutionOutputDeltaNotification } from "../generated/app-server/v2/CommandExecutionOutputDeltaNotification";
 import type { ItemCompletedNotification } from "../generated/app-server/v2/ItemCompletedNotification";
 import type { ItemStartedNotification } from "../generated/app-server/v2/ItemStartedNotification";
+import type { FileChangePatchUpdatedNotification } from "../generated/app-server/v2/FileChangePatchUpdatedNotification";
+import type { McpToolCallProgressNotification } from "../generated/app-server/v2/McpToolCallProgressNotification";
 import type { ThreadNameUpdatedNotification } from "../generated/app-server/v2/ThreadNameUpdatedNotification";
 import type { ThreadSettingsUpdatedNotification } from "../generated/app-server/v2/ThreadSettingsUpdatedNotification";
 import type { ThreadStatusChangedNotification } from "../generated/app-server/v2/ThreadStatusChangedNotification";
@@ -13,6 +15,7 @@ import type { TurnCompletedNotification } from "../generated/app-server/v2/TurnC
 import type { TurnStartedNotification } from "../generated/app-server/v2/TurnStartedNotification";
 import type {
   ThreadState,
+  TimelineAttachment,
   TimelineItemSource,
   TranscriptItem,
   TranscriptItemContent,
@@ -50,14 +53,20 @@ function emptyUsage(): UsageStats {
 
 function normalizeItemContent(item: ThreadItem, createdAt = 0): TranscriptItemContent | null {
   if (item.type === "agentMessage") {
-    return { createdAt, id: item.id, text: item.text, type: "agentMessage" };
+    return { createdAt, id: item.id, phase: item.phase, text: item.text, type: "agentMessage" };
   }
   if (item.type === "userMessage") {
     const text = item.content
       .filter((entry) => entry.type === "text")
       .map((entry) => entry.text)
       .join("\n");
-    return { createdAt, id: item.clientId ?? item.id, text, type: "userMessage" };
+    const attachments: TimelineAttachment[] = item.content.flatMap<TimelineAttachment>((entry) => {
+      if (entry.type === "text") return [];
+      if (entry.type === "image") return [{ kind: "image" as const, label: "远程图片", source: entry.url }];
+      if (entry.type === "localImage") return [{ kind: "localImage" as const, label: pathLabel(entry.path), source: entry.path }];
+      return [{ kind: entry.type, label: entry.name, source: entry.path }];
+    });
+    return { attachments: attachments.length > 0 ? attachments : undefined, createdAt, id: item.clientId ?? item.id, text, type: "userMessage" };
   }
   if (item.type === "commandExecution") {
     return {
@@ -91,6 +100,7 @@ function normalizeItemContent(item: ThreadItem, createdAt = 0): TranscriptItemCo
   }
   if (item.type === "mcpToolCall") {
     return {
+      category: "mcp" as const,
       createdAt,
       id: item.id,
       input: stringifyJson(item.arguments),
@@ -103,6 +113,7 @@ function normalizeItemContent(item: ThreadItem, createdAt = 0): TranscriptItemCo
   }
   if (item.type === "dynamicToolCall") {
     return {
+      category: /skill/i.test(item.namespace ?? item.tool) ? "skill" as const : "generic" as const,
       createdAt,
       id: item.id,
       input: stringifyJson(item.arguments),
@@ -115,6 +126,7 @@ function normalizeItemContent(item: ThreadItem, createdAt = 0): TranscriptItemCo
   }
   if (item.type === "collabAgentToolCall") {
     return {
+      category: "subAgent" as const,
       createdAt,
       id: item.id,
       input: item.prompt ?? "",
@@ -130,12 +142,13 @@ function normalizeItemContent(item: ThreadItem, createdAt = 0): TranscriptItemCo
       description: `${item.agentPath} · ${item.agentThreadId}`,
       id: item.id,
       status: item.kind,
-      title: "Sub-agent activity",
+      title: item.kind === "started" ? "子 Agent 已启动" : item.kind === "interrupted" ? "子 Agent 已中断" : "子 Agent 有新进展",
       type: "event",
     };
   }
   if (item.type === "webSearch") {
     return {
+      category: "web" as const,
       createdAt,
       id: item.id,
       input: item.query,
@@ -146,15 +159,17 @@ function normalizeItemContent(item: ThreadItem, createdAt = 0): TranscriptItemCo
     };
   }
   if (item.type === "imageView") {
-    return { createdAt, description: item.path, id: item.id, status: "view", title: "Image view", type: "event" };
+    return { attachment: { kind: "localImage", label: pathLabel(item.path), source: item.path }, createdAt, description: item.path, id: item.id, status: "view", title: "查看图片", type: "event" };
   }
   if (item.type === "imageGeneration") {
+    const imageSource = item.savedPath ?? (item.result ? `data:image/png;base64,${item.result.trim()}` : "");
     return {
+      attachment: imageSource ? { kind: /^(?:https?:|data:|blob:)/.test(imageSource) ? "image" : "localImage", label: pathLabel(imageSource), source: imageSource } : undefined,
       createdAt,
       id: item.id,
       description: item.savedPath ?? item.result,
       status: item.status,
-      title: "Image generation",
+      title: "生成图片",
       type: "event",
     };
   }
@@ -164,7 +179,7 @@ function normalizeItemContent(item: ThreadItem, createdAt = 0): TranscriptItemCo
       description: `${item.durationMs}ms`,
       id: item.id,
       status: "completed",
-      title: "Sleep",
+      title: "等待后继续",
       type: "event",
     };
   }
@@ -174,29 +189,76 @@ function normalizeItemContent(item: ThreadItem, createdAt = 0): TranscriptItemCo
       description: item.review,
       id: item.id,
       status: item.type === "enteredReviewMode" ? "entered" : "exited",
-      title: "Review mode",
+      title: item.type === "enteredReviewMode" ? "进入 Review" : "完成 Review",
       type: "event",
     };
   }
   if (item.type === "contextCompaction") {
     return {
       createdAt,
-      description: "Context compaction completed for this thread.",
+      description: "当前任务的历史上下文已压缩，后续对话将继续保留任务目标和必要状态。",
       id: item.id,
       status: "completed",
-      title: "Context compaction",
+      title: "上下文压缩完成",
       type: "event",
     };
   }
   if (item.type === "hookPrompt") {
     return {
       createdAt,
+      description: `已向当前任务注入 ${item.fragments.length} 段 Hook 上下文。`,
       id: item.id,
-      text: item.fragments.map((fragment) => fragment.text).join("\n"),
-      type: "agentMessage",
+      status: "completed",
+      title: "Hook 上下文已应用",
+      type: "event",
     };
   }
   return null;
+}
+
+export function normalizeTurnError(error: NonNullable<Thread["turns"][number]["error"]>) {
+  const info = error.codexErrorInfo;
+  let code: string | null = null;
+  let httpStatusCode: number | null = null;
+  if (typeof info === "string") code = info;
+  else if (info) {
+    code = Object.keys(info)[0] ?? "other";
+    const value = Object.values(info)[0] as { httpStatusCode?: number | null } | undefined;
+    httpStatusCode = value?.httpStatusCode ?? null;
+  }
+  if (httpStatusCode === 401 || httpStatusCode === 403) code = "unauthorized";
+  else if (httpStatusCode === 429) code = "usageLimitExceeded";
+  const httpDetail = httpStatusCode ? `HTTP ${httpStatusCode}` : null;
+  return {
+    code,
+    details: [httpDetail, error.additionalDetails].filter(Boolean).join(" · ") || null,
+    message: error.message,
+  };
+}
+
+export function appendRuntimeEvent(
+  thread: ThreadState | null,
+  event: { description: string; id: string; status: string; threadId: string; title: string; turnId?: string | null },
+) {
+  if (!thread || thread.threadId !== event.threadId) return thread;
+  const item: TranscriptItem = {
+    createdAt: Date.now(),
+    description: event.description,
+    id: event.id,
+    key: `${event.threadId}:${event.id}`,
+    protocolItemId: null,
+    source: "notification",
+    status: event.status,
+    threadId: event.threadId,
+    title: event.title,
+    turnId: event.turnId ?? null,
+    type: "event",
+  };
+  return { ...thread, items: reconcileTimelineItems(thread.items, [item]) };
+}
+
+function pathLabel(path: string) {
+  return path.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ?? path;
 }
 
 function normalizeTextItem(
@@ -238,18 +300,44 @@ export function reconcileTimelineItems(
   incomingItems: TranscriptItem[],
   scope?: { turnId: string; replaceTurnSnapshot: boolean },
 ) {
-  const incomingKeys = new Set(incomingItems.map((item) => item.key));
+  const identities = (item: TranscriptItem) => [
+    `key:${item.key}`,
+    item.protocolItemId ? `protocol:${item.protocolItemId}` : null,
+    item.type === "userMessage" ? `user:${item.id}` : null,
+  ].filter((identity): identity is string => identity !== null);
+  const incomingIdentities = new Set(incomingItems.flatMap(identities));
   const retained = currentItems.filter((item) => {
-    if (incomingKeys.has(item.key)) {
+    if (identities(item).some((identity) => incomingIdentities.has(identity))) {
       return false;
     }
     return !(scope?.replaceTurnSnapshot && item.turnId === scope.turnId);
   });
-  return [...retained, ...incomingItems].sort((left, right) => left.createdAt - right.createdAt);
+  const sorted = [...retained, ...incomingItems].sort((left, right) => left.createdAt - right.createdAt);
+  const reconciled: TranscriptItem[] = [];
+  const agentMessageIndexes = new Map<string, number>();
+
+  for (const item of sorted) {
+    if (item.type !== "agentMessage" || !item.turnId || !item.text.trim()) {
+      reconciled.push(item);
+      continue;
+    }
+
+    const contentKey = `${item.turnId}:${item.text.replace(/\s+/g, " ").trim()}`;
+    const duplicateIndex = agentMessageIndexes.get(contentKey);
+    if (duplicateIndex === undefined) {
+      agentMessageIndexes.set(contentKey, reconciled.length);
+      reconciled.push(item);
+      continue;
+    }
+
+    reconciled[duplicateIndex] = item;
+  }
+
+  return reconciled;
 }
 
 export function mapThreadToThreadState(thread: Thread): ThreadState {
-  const items = thread.turns.flatMap((turn) =>
+  const items = reconcileTimelineItems([], thread.turns.flatMap((turn) =>
     turn.items
       .map((item) => normalizeTextItem(item, turn.startedAt ? turn.startedAt * 1000 : 0, {
         source: "snapshot",
@@ -257,16 +345,24 @@ export function mapThreadToThreadState(thread: Thread): ThreadState {
         turnId: turn.id,
       }))
       .filter((item): item is TranscriptItem => item !== null),
-  );
+  ));
 
   return {
     activeTurnId: thread.turns.find((turn) => turn.status === "inProgress")?.id ?? null,
+    activePlan: null,
     cwd: thread.cwd,
     items,
     modelProvider: thread.modelProvider,
+    planHistory: [],
+    lastTurnStatus: thread.turns.at(-1)?.status ?? null,
+    lastTurnError: (() => {
+      const error = [...thread.turns].reverse().find((turn) => turn.error)?.error;
+      return error ? normalizeTurnError(error) : null;
+    })(),
     status: thread.status.type,
     threadId: thread.id,
-    title: (thread.name ?? thread.preview) || "未命名线程",
+    title: (thread.name ?? thread.preview) || "未命名任务",
+    turnDiff: null,
     usage: emptyUsage(),
   };
 }
@@ -319,6 +415,8 @@ export function appendPendingUserMessage(
   thread: ThreadState | null,
   clientUserMessageId: string,
   text: string,
+  pendingMode: "start" | "steer" = "start",
+  attachments: TimelineAttachment[] = [],
 ) {
   if (!thread) {
     return thread;
@@ -329,6 +427,8 @@ export function appendPendingUserMessage(
     id: clientUserMessageId,
     key: `${thread.threadId}:${clientUserMessageId}`,
     pending: true,
+    pendingMode,
+    attachments: attachments.length ? attachments : undefined,
     protocolItemId: null,
     source: "optimistic",
     text,
@@ -362,6 +462,11 @@ export function applyTurnStartedNotification(
   return {
     ...thread,
     activeTurnId: notification.turn.id,
+    activePlan: null,
+    planHistory: thread.planHistory ?? [],
+    lastTurnStatus: "inProgress",
+    lastTurnError: null,
+    turnDiff: null,
     items,
     status: "active",
   };
@@ -385,6 +490,8 @@ export function applyTurnCompletedNotification(
       turnId: notification.turn.id,
     }),
     status: notification.turn.status === "inProgress" ? "active" : "idle",
+    lastTurnStatus: notification.turn.status,
+    lastTurnError: notification.turn.error ? normalizeTurnError(notification.turn.error) : null,
   };
 }
 
@@ -445,7 +552,7 @@ export function appendAgentDelta(
   }
 
   const deltaItem: TranscriptItem = {
-    createdAt: 0,
+    createdAt: Date.now(),
     id: notification.itemId,
     key: `${notification.threadId}:${notification.itemId}`,
     protocolItemId: notification.itemId,
@@ -476,5 +583,78 @@ export function appendCommandDelta(
         ? { ...item, output: `${item.output}${notification.delta}` }
         : item,
     ),
+  };
+}
+
+export function appendMcpToolProgress(
+  thread: ThreadState | null,
+  notification: McpToolCallProgressNotification,
+) {
+  if (!thread || notification.threadId !== thread.threadId) return thread;
+  return {
+    ...thread,
+    items: thread.items.map((item) => item.id === notification.itemId && item.type === "toolCall"
+      ? {
+          ...item,
+          output: [item.output, notification.message].filter(Boolean).join("\n"),
+          source: "notification" as const,
+          status: "running" as const,
+        }
+      : item),
+  };
+}
+
+export function appendReasoningDelta(
+  thread: ThreadState | null,
+  notification: { delta: string; itemId: string; threadId: string; turnId: string },
+) {
+  if (!thread || notification.threadId !== thread.threadId) return thread;
+  const existing = thread.items.find((item) => item.id === notification.itemId);
+  if (existing?.type === "reasoning") {
+    return {
+      ...thread,
+      items: thread.items.map((item) => item.id === notification.itemId && item.type === "reasoning"
+        ? { ...item, source: "notification" as const, text: `${item.text}${notification.delta}` }
+        : item),
+    };
+  }
+  const reasoningItem: TranscriptItem = {
+    createdAt: Date.now(),
+    id: notification.itemId,
+    key: `${notification.threadId}:${notification.itemId}`,
+    protocolItemId: notification.itemId,
+    source: "notification",
+    text: notification.delta,
+    threadId: notification.threadId,
+    turnId: notification.turnId,
+    type: "reasoning",
+  };
+  return { ...thread, items: [...thread.items, reasoningItem] };
+}
+
+export function applyFileChangePatchUpdate(
+  thread: ThreadState | null,
+  notification: FileChangePatchUpdatedNotification,
+) {
+  if (!thread || notification.threadId !== thread.threadId) return thread;
+  const existing = thread.items.find((item) => item.id === notification.itemId);
+  const nextDiff: TranscriptItem = {
+    createdAt: existing?.createdAt ?? Date.now(),
+    filePath: notification.changes[0]?.path ?? "文件变更",
+    hunks: notification.changes.map((change) => change.diff),
+    id: notification.itemId,
+    key: `${notification.threadId}:${notification.itemId}`,
+    protocolItemId: notification.itemId,
+    source: "notification",
+    status: "inProgress",
+    threadId: notification.threadId,
+    turnId: notification.turnId,
+    type: "diff",
+  };
+  return {
+    ...thread,
+    items: existing
+      ? thread.items.map((item) => item.id === notification.itemId ? nextDiff : item)
+      : [...thread.items, nextDiff],
   };
 }

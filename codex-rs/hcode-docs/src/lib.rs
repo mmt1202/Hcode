@@ -1,5 +1,9 @@
 //! OpenHarmony official documentation indexing for HCode.
 
+mod local_index;
+
+pub use local_index::*;
+
 use std::collections::BTreeSet;
 use std::fs;
 use std::io;

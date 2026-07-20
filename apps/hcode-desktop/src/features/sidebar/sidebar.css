@@ -1,0 +1,103 @@
+.project-sidebar-brand,
+.project-sidebar-nav,
+.project-sidebar-section-title,
+.thread-search,
+.project-tree,
+.project-sidebar-footer {
+  min-width: 0;
+}
+
+.project-sidebar-nav button,
+.project-row button,
+.project-sessions button,
+.project-sidebar-section-title button,
+.project-sidebar-footer button,
+.thread-list-more {
+  transition:
+    color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease;
+}
+
+.project-sidebar-nav button:hover,
+.project-row button:hover,
+.project-sessions button:hover,
+.project-sidebar-footer button:hover {
+  background: var(--surface-muted);
+  color: var(--text-primary);
+}
+
+.project-sidebar-nav button:focus-visible,
+.project-row button:focus-visible,
+.project-sessions button:focus-visible,
+.project-sidebar-section-title button:focus-visible,
+.project-sidebar-footer button:focus-visible,
+.thread-list-more:focus-visible,
+.thread-search:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.project-sessions button {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  border-left: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.project-sessions button > .task-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-sessions button[aria-pressed="true"] {
+  border-left-color: var(--accent);
+  background: var(--surface-selected);
+  color: var(--text-primary);
+}
+
+.task-state-dot {
+  width: 7px;
+  height: 7px;
+  justify-self: center;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+}
+
+.task-state-running {
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 14%, transparent);
+}
+
+.task-state-approval {
+  background: var(--warning);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 14%, transparent);
+}
+
+.task-state-error {
+  background: var(--danger);
+}
+
+.task-state-idle {
+  background: var(--text-tertiary);
+}
+
+.sidebar-operation-state,
+.project-empty {
+  color: var(--text-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-sidebar-nav button,
+  .project-row button,
+  .project-sessions button,
+  .project-sidebar-footer button {
+    transition: none;
+  }
+}

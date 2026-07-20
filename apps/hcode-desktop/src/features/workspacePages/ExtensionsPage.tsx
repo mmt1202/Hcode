@@ -13,6 +13,7 @@ export function ExtensionsPage({ runtime }: { runtime: AppServerRuntimeControlle
   const [pluginDetail, setPluginDetail] = useState<PluginDetail | null>(null);
   const [marketplaceSource, setMarketplaceSource] = useState("");
   const [marketplaceRef, setMarketplaceRef] = useState("");
+  const [activeSection, setActiveSection] = useState<"plugins" | "mcp" | "skills">("plugins");
 
   async function reloadMcp() {
     setOperationState("正在刷新 MCP...");
@@ -151,21 +152,25 @@ export function ExtensionsPage({ runtime }: { runtime: AppServerRuntimeControlle
     <div className="workspace-page extensions-page">
       <header className="workspace-page-header">
         <div>
-          <h2>扩展中心</h2>
-          <p>MCP、Skills、Plugins 的桌面集中视图，全部来自 app-server 当前返回数据。</p>
+          <h2>插件</h2>
+          <p>管理 Codex 使用的 Plugins、MCP 和 Skills。</p>
         </div>
         <div className="workspace-page-actions">
-          <span className="settings-state-pill">{mcpServers.length} MCP</span>
-          <span className="settings-state-pill">{skills.length} Skills</span>
-          <span className="settings-state-pill">{plugins.length} Plugins</span>
-          <button type="button" className="workspace-action-button" onClick={() => void reloadMcp()}>
-            Reload MCP
+          <button type="button" className="workspace-action-button" onClick={() => void runtime.refreshCapabilityState()}>
+            刷新
           </button>
         </div>
       </header>
 
       {operationState ? <p className="integration-note">{operationState}</p> : null}
 
+      <nav className="workspace-section-tabs" aria-label="扩展类型">
+        <button type="button" aria-pressed={activeSection === "plugins"} onClick={() => setActiveSection("plugins")}>Plugins <span>{plugins.length}</span></button>
+        <button type="button" aria-pressed={activeSection === "mcp"} onClick={() => setActiveSection("mcp")}>MCP <span>{mcpServers.length}</span></button>
+        <button type="button" aria-pressed={activeSection === "skills"} onClick={() => setActiveSection("skills")}>Skills <span>{skills.length}</span></button>
+      </nav>
+
+      {activeSection === "plugins" ? <>
       <section className="settings-field-group">
         <header className="settings-card-header">
           <div>
@@ -202,6 +207,58 @@ export function ExtensionsPage({ runtime }: { runtime: AppServerRuntimeControlle
       </section>
 
       <SettingsDataList
+        title="Plugins"
+        emptyLabel={runtime.errors["plugin/list"] ?? "app-server 当前没有返回 plugins。"}
+        items={plugins.map(({ marketplaceName, plugin }) => ({
+          id: `${marketplaceName}:${plugin.id}`,
+          label: plugin.interface?.displayName ?? plugin.name,
+          meta: plugin.interface?.shortDescription ?? plugin.source.type,
+          status: plugin.installed ? (plugin.enabled ? "enabled" : "installed") : plugin.installPolicy,
+          badges: [marketplaceName, plugin.source.type],
+        }))}
+      />
+
+      <section className="settings-field-group">
+        <h2>Plugin 操作</h2>
+        <div className="settings-data-list">
+          {plugins.map(({ marketplaceName, marketplacePath, plugin }) => (
+            <article className="settings-data-row" key={`${marketplaceName}:${plugin.id}:quick-actions`}>
+              <div>
+                <strong>{plugin.interface?.displayName ?? plugin.name}</strong>
+                <p>{marketplaceName} · {plugin.installed ? "installed" : plugin.installPolicy}</p>
+              </div>
+              <div className="settings-row-actions">
+                <button type="button" onClick={() => void readPlugin(marketplaceName, marketplacePath, plugin.name)}>详情</button>
+                {!plugin.installed ? <button type="button" onClick={() => void installPlugin(marketplaceName, marketplacePath, plugin.name)}>安装</button> : null}
+                {plugin.installed ? <button type="button" onClick={() => void uninstallPlugin(plugin.id, plugin.name)}>卸载</button> : null}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {pluginDetail ? <SettingsDataList
+        title="Plugin 详情"
+        emptyLabel=""
+        items={[{
+          id: pluginDetail.summary.id,
+          label: pluginDetail.summary.interface?.displayName ?? pluginDetail.summary.name,
+          meta: pluginDetail.description ?? pluginDetail.summary.interface?.longDescription ?? pluginDetail.summary.interface?.shortDescription ?? pluginDetail.summary.source.type,
+          status: pluginDetail.summary.installed ? "installed" : pluginDetail.summary.installPolicy,
+          details: [
+            `Marketplace: ${pluginDetail.marketplaceName}`,
+            `Skills: ${pluginDetail.skills.length}`,
+            `Hooks: ${pluginDetail.hooks.length}`,
+            `Apps: ${pluginDetail.apps.length}`,
+            `MCP servers: ${pluginDetail.mcpServers.join(", ") || "none"}`,
+          ],
+          badges: [pluginDetail.summary.source.type, pluginDetail.summary.authPolicy],
+        }]}
+      /> : null}
+      </> : null}
+
+      {activeSection === "mcp" ? <>
+      <SettingsDataList
         title="MCP servers"
         emptyLabel={runtime.errors["mcpServerStatus/list"] ?? "app-server 当前没有返回 MCP server。"}
         items={mcpServers.map((server) => ({
@@ -214,7 +271,7 @@ export function ExtensionsPage({ runtime }: { runtime: AppServerRuntimeControlle
       />
 
       <section className="settings-field-group">
-        <h2>MCP 快捷操作</h2>
+        <header className="settings-card-header"><div><h2>MCP 操作</h2><p>刷新服务器或启动需要的 OAuth 登录。</p></div><button type="button" onClick={() => void reloadMcp()}>重新加载</button></header>
         <div className="settings-data-list">
           {mcpServers.map((server) => (
             <article className="settings-data-row" key={`${server.name}:quick-actions`}>
@@ -229,7 +286,9 @@ export function ExtensionsPage({ runtime }: { runtime: AppServerRuntimeControlle
           ))}
         </div>
       </section>
+      </> : null}
 
+      {activeSection === "skills" ? <>
       <SettingsDataList
         title="Skills"
         emptyLabel={runtime.errors["skills/list"] ?? "app-server 当前没有返回 skills。"}
@@ -243,7 +302,7 @@ export function ExtensionsPage({ runtime }: { runtime: AppServerRuntimeControlle
       />
 
       <section className="settings-field-group">
-        <h2>Skill 快捷操作</h2>
+        <h2>Skill 操作</h2>
         <div className="settings-data-list">
           {skills.map(({ cwd, skill }) => (
             <article className="settings-data-row" key={`${cwd}:${skill.path}:quick-actions`}>
@@ -258,66 +317,7 @@ export function ExtensionsPage({ runtime }: { runtime: AppServerRuntimeControlle
           ))}
         </div>
       </section>
-
-      <SettingsDataList
-        title="Plugins"
-        emptyLabel={runtime.errors["plugin/list"] ?? "app-server 当前没有返回 plugins。"}
-        items={plugins.map(({ marketplaceName, plugin }) => ({
-          id: `${marketplaceName}:${plugin.id}`,
-          label: plugin.interface?.displayName ?? plugin.name,
-          meta: plugin.interface?.shortDescription ?? plugin.source.type,
-          status: plugin.installed ? (plugin.enabled ? "enabled" : "installed") : plugin.installPolicy,
-          badges: [marketplaceName, plugin.source.type],
-        }))}
-      />
-
-      <section className="settings-field-group">
-        <h2>Plugin 快捷操作</h2>
-        <div className="settings-data-list">
-          {plugins.map(({ marketplaceName, marketplacePath, plugin }) => (
-            <article className="settings-data-row" key={`${marketplaceName}:${plugin.id}:quick-actions`}>
-              <div>
-                <strong>{plugin.interface?.displayName ?? plugin.name}</strong>
-                <p>{marketplaceName} · {plugin.installed ? "installed" : plugin.installPolicy}</p>
-              </div>
-              <div className="settings-row-actions">
-                <button type="button" onClick={() => void readPlugin(marketplaceName, marketplacePath, plugin.name)}>
-                  详情
-                </button>
-                <button type="button" onClick={() => void installPlugin(marketplaceName, marketplacePath, plugin.name)}>
-                  安装
-                </button>
-                <button type="button" onClick={() => void uninstallPlugin(plugin.id, plugin.name)}>
-                  卸载
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <SettingsDataList
-        title="Plugin detail"
-        emptyLabel="尚未读取 plugin 详情。"
-        items={pluginDetail ? [
-          {
-            id: pluginDetail.summary.id,
-            label: pluginDetail.summary.interface?.displayName ?? pluginDetail.summary.name,
-            meta: pluginDetail.description ?? pluginDetail.summary.interface?.longDescription ?? pluginDetail.summary.interface?.shortDescription ?? pluginDetail.summary.source.type,
-            status: pluginDetail.summary.installed ? "installed" : pluginDetail.summary.installPolicy,
-            details: [
-              `Marketplace: ${pluginDetail.marketplaceName}`,
-              `Skills: ${pluginDetail.skills.length}`,
-              `Hooks: ${pluginDetail.hooks.length}`,
-              `Apps: ${pluginDetail.apps.length}`,
-              `App templates: ${pluginDetail.appTemplates.length}`,
-              `MCP servers: ${pluginDetail.mcpServers.join(", ") || "none"}`,
-              `Share URL: ${pluginDetail.shareUrl ?? "未返回"}`,
-            ],
-            badges: [pluginDetail.summary.source.type, pluginDetail.summary.authPolicy, ...pluginDetail.summary.keywords.slice(0, 4)],
-          },
-        ] : []}
-      />
+      </> : null}
     </div>
   );
 }

@@ -1,7 +1,12 @@
 //! HarmonyOS toolchain modeling for HCode.
 
+use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
+
+use codex_hcode_harmony::HarmonyAdvancedAnalyzer;
+use codex_hcode_harmony::HarmonyDiagnostic;
+use codex_hcode_harmony::HarmonyDiagnosticDomain;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HarmonyToolKind {
@@ -71,6 +76,12 @@ pub struct ToolCommandRequest {
     pub execution_policy: ToolExecutionPolicy,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ToolRequestValidationError {
+    MissingWorkingDirectory,
+    UnsafeArgument { field: String, value: String },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolCommandStatus {
     Succeeded,
@@ -94,6 +105,13 @@ pub enum ToolDiagnosticSeverity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolDiagnosticKind {
     ArkTsCompileError,
+    ArkTsUntypedObjectLiteral,
+    ArkUiDecoratorError,
+    ArkUiStateLinkError,
+    WebViewInjectionError,
+    ArkTsLifecycleError,
+    ArkTsTypeInferenceError,
+    ArkTsImportPathError,
     HvigorConfigError,
     OhpmDependencyError,
     HdcDeviceError,
@@ -184,6 +202,72 @@ impl HarmonyToolAction {
     }
 }
 
+impl ToolCommandRequest {
+    /// Validates arguments before an outer Codex executor requests approval.
+    ///
+    /// This crate never launches a process. Callers pass only validated requests
+    /// to their existing Codex execution adapter.
+    pub fn validate(&self) -> Result<(), ToolRequestValidationError> {
+        if self.working_dir.as_os_str().is_empty() {
+            return Err(ToolRequestValidationError::MissingWorkingDirectory);
+        }
+
+        match &self.action {
+            HarmonyToolAction::HvigorBuild { task } => validate_safe_token("hvigor task", task),
+            HarmonyToolAction::OhpmInstall
+            | HarmonyToolAction::HdcListTargets
+            | HarmonyToolAction::HilogRead { .. } => Ok(()),
+            HarmonyToolAction::HdcInstall { package_path } => validate_package_path(package_path),
+            HarmonyToolAction::HdcLaunch {
+                bundle_name,
+                ability_name,
+            } => {
+                validate_safe_token("bundle name", bundle_name)?;
+                validate_safe_token("ability name", ability_name)
+            }
+        }
+    }
+}
+
+fn validate_safe_token(field: &str, value: &str) -> Result<(), ToolRequestValidationError> {
+    if value.is_empty()
+        || value.chars().any(char::is_whitespace)
+        || value.chars().any(char::is_control)
+        || value.starts_with('-')
+    {
+        return Err(ToolRequestValidationError::UnsafeArgument {
+            field: field.to_owned(),
+            value: value.to_owned(),
+        });
+    }
+
+    Ok(())
+}
+
+fn validate_package_path(package_path: &str) -> Result<(), ToolRequestValidationError> {
+    let path = Path::new(package_path);
+    if package_path.is_empty()
+        || path.is_absolute()
+        || path.components().any(|component| {
+            matches!(
+                component,
+                Component::ParentDir | Component::RootDir | Component::Prefix(_)
+            )
+        })
+        || !matches!(
+            path.extension().and_then(|extension| extension.to_str()),
+            Some(extension) if extension.eq_ignore_ascii_case("hap") || extension.eq_ignore_ascii_case("hsp")
+        )
+    {
+        return Err(ToolRequestValidationError::UnsafeArgument {
+            field: "package path".to_owned(),
+            value: package_path.to_owned(),
+        });
+    }
+
+    Ok(())
+}
+
 impl ToolCommandResult {
     pub fn from_exit(
         request: ToolCommandRequest,
@@ -208,6 +292,11 @@ impl ToolCommandResult {
 
     pub fn to_diagnostics(&self) -> Vec<ToolDiagnostic> {
         parse_diagnostics(self)
+    }
+
+    pub fn to_advanced_harmony_diagnostics(&self) -> Vec<HarmonyDiagnostic> {
+        let raw = first_non_empty(&self.stderr, &self.stdout);
+        HarmonyAdvancedAnalyzer::analyze_runtime_log(&raw)
     }
 
     pub fn to_chinese_summary(&self) -> String {
@@ -236,6 +325,23 @@ impl ToolCommandResult {
                 location
             ));
             lines.push(format!("  - {}", diagnostic.message));
+        }
+
+        let advanced = self.to_advanced_harmony_diagnostics();
+        if !advanced.is_empty() {
+            lines.push(String::new());
+            lines.push("## 结构化修复建议".to_owned());
+            for diagnostic in advanced {
+                lines.push(format!("- {} / {}", diagnostic.rule_id, diagnostic.title));
+                lines.push(format!("  - 原因: {}", diagnostic.message));
+                lines.push(format!("  - 修复: {}", diagnostic.repair.summary));
+                for step in diagnostic.repair.steps {
+                    lines.push(format!("    - {step}"));
+                }
+                for verification in diagnostic.repair.verification {
+                    lines.push(format!("  - 验证: {verification}"));
+                }
+            }
         }
 
         let mut output = lines.join("\n");
@@ -270,6 +376,37 @@ impl HarmonyToolRegistry {
             workspace_root: workspace_root.as_ref().to_path_buf(),
             reports,
         }
+    }
+
+    /// Probes known workspace and DevEco installation layouts without spawning tools.
+    ///
+    /// The returned paths are candidates for the existing Codex execution adapter;
+    /// probing only checks whether a regular file is present.
+    pub fn detect_from_search_paths(
+        workspace_root: impl AsRef<Path>,
+        search_roots: &[PathBuf],
+    ) -> ToolDetectionSummary {
+        let mut available_paths = Vec::new();
+        for root in search_roots {
+            for relative_dir in [
+                Path::new(""),
+                Path::new("tools/hvigor/bin"),
+                Path::new("tools/ohpm/bin"),
+                Path::new("sdk/default/toolchains"),
+                Path::new("sdk/default/openharmony/toolchains"),
+            ] {
+                for tool in Self::catalog() {
+                    for command in candidate_commands(tool) {
+                        let path = root.join(relative_dir).join(command);
+                        if path.is_file() {
+                            available_paths.push(path);
+                        }
+                    }
+                }
+            }
+        }
+
+        Self::detect_from_paths(workspace_root, &available_paths)
     }
 }
 
@@ -368,7 +505,7 @@ fn detect_path(path: &Path, candidate_commands: &[String]) -> Option<DetectedToo
 
 fn candidate_commands(tool: HarmonyToolKind) -> &'static [&'static str] {
     match tool {
-        HarmonyToolKind::Hvigor => &["hvigorw.bat", "hvigor.cmd", "hvigor"],
+        HarmonyToolKind::Hvigor => &["hvigorw.bat", "hvigorw", "hvigor.cmd", "hvigor"],
         HarmonyToolKind::Ohpm => &["ohpm.cmd", "ohpm.exe", "ohpm"],
         HarmonyToolKind::Hdc => &["hdc.exe", "hdc"],
         HarmonyToolKind::Hilog => &["hilog.exe", "hilog"],
@@ -400,6 +537,13 @@ fn diagnostic_severity_label(severity: ToolDiagnosticSeverity) -> &'static str {
 fn diagnostic_kind_label(kind: ToolDiagnosticKind) -> &'static str {
     match kind {
         ToolDiagnosticKind::ArkTsCompileError => "arkTsCompileError",
+        ToolDiagnosticKind::ArkTsUntypedObjectLiteral => "arkTsUntypedObjectLiteral",
+        ToolDiagnosticKind::ArkUiDecoratorError => "arkUiDecoratorError",
+        ToolDiagnosticKind::ArkUiStateLinkError => "arkUiStateLinkError",
+        ToolDiagnosticKind::WebViewInjectionError => "webViewInjectionError",
+        ToolDiagnosticKind::ArkTsLifecycleError => "arkTsLifecycleError",
+        ToolDiagnosticKind::ArkTsTypeInferenceError => "arkTsTypeInferenceError",
+        ToolDiagnosticKind::ArkTsImportPathError => "arkTsImportPathError",
         ToolDiagnosticKind::HvigorConfigError => "hvigorConfigError",
         ToolDiagnosticKind::OhpmDependencyError => "ohpmDependencyError",
         ToolDiagnosticKind::HdcDeviceError => "hdcDeviceError",
@@ -421,24 +565,17 @@ fn render_path(path: &Path) -> String {
 }
 
 fn parse_diagnostics(result: &ToolCommandResult) -> Vec<ToolDiagnostic> {
-    if let Some(location) = parse_arkts_error_location(&result.stderr) {
-        let message = result
-            .stderr
-            .lines()
-            .nth(1)
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .unwrap_or("构建失败")
-            .to_owned();
+    let advanced = result.to_advanced_harmony_diagnostics();
+    if !advanced.is_empty() {
+        return advanced
+            .into_iter()
+            .map(|diagnostic| advanced_tool_diagnostic(result.tool, diagnostic))
+            .collect();
+    }
 
-        vec![ToolDiagnostic {
-            tool: result.tool,
-            kind: ToolDiagnosticKind::ArkTsCompileError,
-            severity: ToolDiagnosticSeverity::Error,
-            location: Some(location),
-            message,
-            raw: result.stderr.clone(),
-        }]
+    let arkts_diagnostics = parse_arkts_diagnostics(result);
+    if !arkts_diagnostics.is_empty() {
+        arkts_diagnostics
     } else if let Some(diagnostic) = parse_tool_specific_diagnostic(result) {
         vec![diagnostic]
     } else if result.tool == HarmonyToolKind::Hilog {
@@ -466,6 +603,36 @@ fn parse_diagnostics(result: &ToolCommandResult) -> Vec<ToolDiagnostic> {
     }
 }
 
+fn advanced_tool_diagnostic(
+    tool: HarmonyToolKind,
+    diagnostic: HarmonyDiagnostic,
+) -> ToolDiagnostic {
+    let kind = match diagnostic.domain {
+        HarmonyDiagnosticDomain::ArkUiState => ToolDiagnosticKind::ArkUiStateLinkError,
+        HarmonyDiagnosticDomain::Lifecycle => ToolDiagnosticKind::ArkTsLifecycleError,
+        HarmonyDiagnosticDomain::Hilog => ToolDiagnosticKind::HilogErrorLog,
+        HarmonyDiagnosticDomain::WebView => ToolDiagnosticKind::WebViewInjectionError,
+        HarmonyDiagnosticDomain::VideoPerformance => ToolDiagnosticKind::HilogErrorLog,
+    };
+    let location = match (diagnostic.location.path, diagnostic.location.line) {
+        (Some(path), Some(line)) => Some(format!("{path}:{line}")),
+        (Some(path), None) => Some(path),
+        (None, Some(line)) => Some(format!("hilog:{line}")),
+        (None, None) => None,
+    };
+    ToolDiagnostic {
+        tool,
+        kind,
+        severity: ToolDiagnosticSeverity::Error,
+        location,
+        message: format!(
+            "{}: {} 修复建议：{}",
+            diagnostic.rule_id, diagnostic.title, diagnostic.repair.summary
+        ),
+        raw: diagnostic.evidence.join("\n"),
+    }
+}
+
 fn parse_tool_specific_diagnostic(result: &ToolCommandResult) -> Option<ToolDiagnostic> {
     match result.tool {
         HarmonyToolKind::Hvigor => parse_hvigor_diagnostic(result),
@@ -481,7 +648,12 @@ fn parse_hvigor_diagnostic(result: &ToolCommandResult) -> Option<ToolDiagnostic>
     }
 
     let raw = first_non_empty(&result.stderr, &result.stdout);
-    if raw.contains("hvigorfile.ts") || raw.contains("hvigor-ohos-plugin") {
+    let lower = raw.to_ascii_lowercase();
+    if lower.contains("hvigorfile.ts")
+        || lower.contains("hvigor-ohos-plugin")
+        || lower.contains("build-profile.json5")
+        || lower.contains("product_name")
+    {
         Some(ToolDiagnostic {
             tool: result.tool,
             kind: ToolDiagnosticKind::HvigorConfigError,
@@ -501,7 +673,13 @@ fn parse_ohpm_diagnostic(result: &ToolCommandResult) -> Option<ToolDiagnostic> {
     }
 
     let raw = first_non_empty(&result.stderr, &result.stdout);
-    if raw.contains("Failed to resolve dependency") {
+    let lower = raw.to_ascii_lowercase();
+    if lower.contains("failed to resolve dependency")
+        || lower.contains("err_pnpm")
+        || lower.contains("dependency conflict")
+        || lower.contains("package not found")
+        || lower.contains("authentication failed")
+    {
         Some(ToolDiagnostic {
             tool: result.tool,
             kind: ToolDiagnosticKind::OhpmDependencyError,
@@ -521,7 +699,13 @@ fn parse_hdc_diagnostic(result: &ToolCommandResult) -> Option<ToolDiagnostic> {
     }
 
     let raw = first_non_empty(&result.stderr, &result.stdout);
-    if raw.contains("No any connected target") || raw.contains("no devices") {
+    let lower = raw.to_ascii_lowercase();
+    if lower.contains("no any connected target")
+        || lower.contains("no devices")
+        || lower.contains("device offline")
+        || lower.contains("device unauthorized")
+        || lower.contains("failed to connect")
+    {
         Some(ToolDiagnostic {
             tool: result.tool,
             kind: ToolDiagnosticKind::HdcDeviceError,
@@ -530,7 +714,10 @@ fn parse_hdc_diagnostic(result: &ToolCommandResult) -> Option<ToolDiagnostic> {
             message: first_message_line(&raw),
             raw,
         })
-    } else if raw.contains("INSTALL_FAILED") {
+    } else if lower.contains("install_failed")
+        || lower.contains("install bundle failed")
+        || lower.contains("signature verification failed")
+    {
         Some(ToolDiagnostic {
             tool: result.tool,
             kind: ToolDiagnosticKind::HdcInstallError,
@@ -562,7 +749,13 @@ fn parse_hilog_error_logs(result: &ToolCommandResult) -> Vec<ToolDiagnostic> {
 }
 
 fn is_hilog_error_line(line: &str) -> bool {
-    line.contains(" E ") || line.contains(" ERROR ")
+    let upper = line.to_ascii_uppercase();
+    upper.contains(" E ")
+        || upper.contains(" ERROR ")
+        || upper.contains(" FATAL ")
+        || upper.contains("JSCRASH")
+        || upper.contains("APPFREEZE")
+        || upper.contains("WATCHDOG")
 }
 
 fn hilog_message(line: &str) -> String {
@@ -599,9 +792,93 @@ fn first_non_empty(primary: &str, fallback: &str) -> String {
     }
 }
 
-fn parse_arkts_error_location(stderr: &str) -> Option<String> {
-    let first_line = stderr.lines().next()?.trim();
-    let marker = "File: ";
-    let start = first_line.find(marker)? + marker.len();
-    Some(first_line[start..].to_owned())
+fn parse_arkts_diagnostics(result: &ToolCommandResult) -> Vec<ToolDiagnostic> {
+    let raw = first_non_empty(&result.stderr, &result.stdout);
+    let lines = raw.lines().collect::<Vec<_>>();
+    let mut diagnostics = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        let Some(location) = parse_arkts_error_location(line) else {
+            continue;
+        };
+        if diagnostics
+            .iter()
+            .any(|diagnostic: &ToolDiagnostic| diagnostic.location.as_deref() == Some(&location))
+        {
+            continue;
+        }
+        let message = lines
+            .iter()
+            .skip(index + 1)
+            .map(|candidate| candidate.trim())
+            .find(|candidate| {
+                !candidate.is_empty()
+                    && !candidate.contains("ArkTS:ERROR File:")
+                    && !candidate.starts_with("BUILD RESULT:")
+            })
+            .map(strip_error_prefix)
+            .unwrap_or("ArkTS 编译失败")
+            .to_owned();
+        diagnostics.push(ToolDiagnostic {
+            tool: result.tool,
+            kind: classify_arkts_diagnostic(&message),
+            severity: ToolDiagnosticSeverity::Error,
+            location: Some(location),
+            message,
+            raw: raw.clone(),
+        });
+    }
+    diagnostics
 }
+
+fn classify_arkts_diagnostic(message: &str) -> ToolDiagnosticKind {
+    let lower = message.to_ascii_lowercase();
+    if lower.contains("arkts-no-untyped-obj-literals") || lower.contains("untyped object literal") {
+        ToolDiagnosticKind::ArkTsUntypedObjectLiteral
+    } else if lower.contains("@state")
+        || lower.contains("@prop")
+        || lower.contains("@link")
+        || lower.contains("@objectlink")
+    {
+        ToolDiagnosticKind::ArkUiStateLinkError
+    } else if lower.contains("decorator") || lower.contains("can only decorate") {
+        ToolDiagnosticKind::ArkUiDecoratorError
+    } else if lower.contains("webview")
+        || lower.contains("javascriptproxy")
+        || lower.contains("runjavascript")
+    {
+        ToolDiagnosticKind::WebViewInjectionError
+    } else if lower.contains("abouttoappear")
+        || lower.contains("abouttodisappear")
+        || lower.contains("onpageshow")
+        || lower.contains("onpagehide")
+        || lower.contains("lifecycle")
+    {
+        ToolDiagnosticKind::ArkTsLifecycleError
+    } else if lower.contains("cannot infer")
+        || lower.contains("implicitly has type 'any'")
+        || lower.contains("not assignable to type")
+        || lower.contains("type inference")
+    {
+        ToolDiagnosticKind::ArkTsTypeInferenceError
+    } else if lower.contains("cannot find module")
+        || lower.contains("failed to resolve import")
+        || lower.contains("import path")
+    {
+        ToolDiagnosticKind::ArkTsImportPathError
+    } else {
+        ToolDiagnosticKind::ArkTsCompileError
+    }
+}
+
+fn parse_arkts_error_location(line: &str) -> Option<String> {
+    let marker = "File:";
+    let start = line.find(marker)? + marker.len();
+    let location = line[start..]
+        .trim()
+        .trim_matches(|character| character == '[' || character == ']');
+    (!location.is_empty()).then(|| location.to_owned())
+}
+
+#[cfg(test)]
+#[path = "diagnostics_tests.rs"]
+mod tests;

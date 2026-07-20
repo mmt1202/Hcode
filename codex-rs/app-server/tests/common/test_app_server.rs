@@ -42,9 +42,17 @@ use codex_app_server_protocol::GetAuthStatusParams;
 use codex_app_server_protocol::GetConversationSummaryParams;
 use codex_app_server_protocol::HcodeBotConfigReadParams;
 use codex_app_server_protocol::HcodeBotConfigWriteParams;
+use codex_app_server_protocol::HcodeBotControlParams;
+use codex_app_server_protocol::HcodeBotStatusReadParams;
 use codex_app_server_protocol::HcodeDiagnosticsSummarizeParams;
+use codex_app_server_protocol::HcodeDocsIndexStatusParams;
 use codex_app_server_protocol::HcodeDocsIndexSummaryParams;
+use codex_app_server_protocol::HcodeDocsIndexUpdateParams;
+use codex_app_server_protocol::HcodeDocsLocalSearchParams;
 use codex_app_server_protocol::HcodeDocsSearchParams;
+use codex_app_server_protocol::HcodeDocsSourceListParams;
+use codex_app_server_protocol::HcodeDocsSourceRegisterParams;
+use codex_app_server_protocol::HcodeMigrationBuildFeedbackParams;
 use codex_app_server_protocol::HcodeMigrationGenerateParams;
 use codex_app_server_protocol::HcodeMigrationPlanParams;
 use codex_app_server_protocol::HcodeProjectAnalyzeParams;
@@ -53,6 +61,9 @@ use codex_app_server_protocol::HcodeProviderConfigValidateParams;
 use codex_app_server_protocol::HcodeProviderConfigWriteParams;
 use codex_app_server_protocol::HcodeProviderDefaultsListParams;
 use codex_app_server_protocol::HcodeProviderRecommendParams;
+use codex_app_server_protocol::HcodeSecretValueDeleteParams;
+use codex_app_server_protocol::HcodeSecretValueStatusParams;
+use codex_app_server_protocol::HcodeSecretValueWriteParams;
 use codex_app_server_protocol::HcodeSecretsReadParams;
 use codex_app_server_protocol::HcodeSecretsWriteParams;
 use codex_app_server_protocol::HcodeSettingsReadParams;
@@ -848,6 +859,33 @@ impl TestAppServer {
         self.send_request("hcodeSecrets/write", params).await
     }
 
+    /// Send a `hcodeSecrets/value/write` JSON-RPC request.
+    pub async fn send_hcode_secret_value_write_request(
+        &mut self,
+        params: HcodeSecretValueWriteParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeSecrets/value/write", params).await
+    }
+
+    /// Send a `hcodeSecrets/value/delete` JSON-RPC request.
+    pub async fn send_hcode_secret_value_delete_request(
+        &mut self,
+        params: HcodeSecretValueDeleteParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeSecrets/value/delete", params).await
+    }
+
+    /// Send a `hcodeSecrets/value/status` JSON-RPC request.
+    pub async fn send_hcode_secret_value_status_request(
+        &mut self,
+        params: HcodeSecretValueStatusParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeSecrets/value/status", params).await
+    }
+
     /// Send a `hcodeDocs/index/summary` JSON-RPC request.
     pub async fn send_hcode_docs_index_summary_request(
         &mut self,
@@ -864,6 +902,42 @@ impl TestAppServer {
     ) -> anyhow::Result<i64> {
         let params = Some(serde_json::to_value(params)?);
         self.send_request("hcodeDocs/search", params).await
+    }
+
+    pub async fn send_hcode_docs_source_register_request(
+        &mut self,
+        params: HcodeDocsSourceRegisterParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeDocs/source/register", params).await
+    }
+    pub async fn send_hcode_docs_source_list_request(
+        &mut self,
+        params: HcodeDocsSourceListParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeDocs/source/list", params).await
+    }
+    pub async fn send_hcode_docs_index_update_request(
+        &mut self,
+        params: HcodeDocsIndexUpdateParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeDocs/index/update", params).await
+    }
+    pub async fn send_hcode_docs_index_status_request(
+        &mut self,
+        params: HcodeDocsIndexStatusParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeDocs/index/status", params).await
+    }
+    pub async fn send_hcode_docs_local_search_request(
+        &mut self,
+        params: HcodeDocsLocalSearchParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeDocs/local/search", params).await
     }
 
     /// Send a `hcodeProject/analyze` JSON-RPC request.
@@ -903,6 +977,16 @@ impl TestAppServer {
         self.send_request("hcodeMigration/generate", params).await
     }
 
+    /// Send a `hcodeMigration/buildFeedback` JSON-RPC request.
+    pub async fn send_hcode_migration_build_feedback_request(
+        &mut self,
+        params: HcodeMigrationBuildFeedbackParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeMigration/buildFeedback", params)
+            .await
+    }
+
     /// Send a `hcodeTools/detect` JSON-RPC request.
     pub async fn send_hcode_tools_detect_request(
         &mut self,
@@ -937,6 +1021,24 @@ impl TestAppServer {
     ) -> anyhow::Result<i64> {
         let params = Some(serde_json::to_value(params)?);
         self.send_request("hcodeBot/config/write", params).await
+    }
+
+    /// Send a `hcodeBot/status/read` JSON-RPC request.
+    pub async fn send_hcode_bot_status_read_request(
+        &mut self,
+        params: HcodeBotStatusReadParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeBot/status/read", params).await
+    }
+
+    /// Send a `hcodeBot/control` JSON-RPC request.
+    pub async fn send_hcode_bot_control_request(
+        &mut self,
+        params: HcodeBotControlParams,
+    ) -> anyhow::Result<i64> {
+        let params = Some(serde_json::to_value(params)?);
+        self.send_request("hcodeBot/control", params).await
     }
 
     /// Send a `hcodeSettings/read` JSON-RPC request.

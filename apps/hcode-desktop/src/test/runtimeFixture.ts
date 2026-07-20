@@ -22,6 +22,7 @@ export function createRuntimeFixture(): AppServerRuntimeController {
         exePath: "D:/Hcode/release/HCode.exe",
         expectedRuntimePath: "D:/Hcode/resources/bin/win32-x64/hcode.exe",
         homePath: "D:/Users/Test",
+        hcodeSkillsRoot: "D:/Hcode/skills/hcode",
         isPackaged: true,
         logsPath: "D:/Hcode/.logs",
         pendingDeepLinks: [],
@@ -75,6 +76,15 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     providerDefaults: null,
     secrets: null,
     answerApproval() {
+      return undefined;
+    },
+    answerUserInput() {
+      return undefined;
+    },
+    answerMcpElicitation() {
+      return undefined;
+    },
+    answerDynamicToolInput() {
       return undefined;
     },
     async addMarketplace() {
@@ -136,6 +146,9 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     },
     async forkSelectedThread() {
       return {} as Awaited<ReturnType<AppServerRuntimeController["forkSelectedThread"]>>;
+    },
+    async submitMessageFeedback() {
+      return { threadId: "fixture-thread" };
     },
     async generateMigration() {
       return { fileCount: 0, files: [] };
@@ -331,6 +344,9 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     async sendMessage() {
       return undefined;
     },
+    async steerSelectedTurn() {
+      return { turnId: "fixture-turn" };
+    },
     async setSkillEnabled() {
       return { effectiveEnabled: true };
     },
@@ -387,6 +403,15 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     },
     async runSelectedThreadShellCommand() {
       return {};
+    },
+    async runAutomation() {
+      return { threadId: "automation-thread", turnId: "automation-turn" };
+    },
+    async runBotMessage() {
+      return { threadId: "bot-thread", turnId: "bot-turn" };
+    },
+    async readBotTurnResult() {
+      return { error: null, status: "completed", text: "Bot response" };
     },
     async uninstallPlugin() {
       return {};

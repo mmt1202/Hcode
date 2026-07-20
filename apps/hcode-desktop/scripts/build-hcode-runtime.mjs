@@ -14,6 +14,7 @@ const cargoArgs = [
   cargoManifest,
   "-p",
   "codex-hcode-cli",
+  // `codex-cli` 是 HCode 内部引擎，由 hcode 拉起，不作为独立入口分发给用户。
   "-p",
   "codex-cli",
 ];

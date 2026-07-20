@@ -33,7 +33,8 @@ export type WorkspaceView =
   | "migration"
   | "appgallery"
   | "webviewVideo"
-  | "bots";
+  | "bots"
+  | "pullRequests";
 
 const workspaceViews: WorkspaceView[] = [
   "transcript",
@@ -51,6 +52,7 @@ const workspaceViews: WorkspaceView[] = [
   "appgallery",
   "webviewVideo",
   "bots",
+  "pullRequests",
 ];
 
 export function isWorkspaceView(value: string | null | undefined): value is WorkspaceView {
@@ -66,7 +68,7 @@ const navGroups: Array<{
     id: "primary",
     label: "工作台",
     items: [
-      { label: "新对话", icon: Plus, startsThread: true, view: "transcript" },
+      { label: "新任务", icon: Plus, startsThread: true, view: "transcript" },
       { label: "对话", icon: MessageSquare, view: "transcript" },
       { label: "搜索", icon: Search, view: "search" },
       { label: "审批", icon: GitPullRequestArrow, view: "approvals" },

@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import { SettingsDataList } from "./SettingsDataList";
 import {
-  defaultDocsIndex,
   formatNumber,
   selectWorkspacePath,
   type DiagnosticsSummaryResponse,
@@ -10,6 +9,7 @@ import {
   type ProjectAnalyzeResponse,
   type ToolDetectResponse,
 } from "./productSettingsShared";
+import { requireDocsIndexJson } from "../../../app-server/docsIndexStore";
 
 export function DiagnosticsSettingsPanel({ runtime }: { runtime: AppServerRuntimeController }) {
   const workspaceRoot = selectWorkspacePath(runtime);
@@ -176,7 +176,7 @@ export function DocsSettingsPanel({ runtime }: { runtime: AppServerRuntimeContro
 
     setStatus("正在搜索 OpenHarmony docs...");
     try {
-      const response = await runtime.searchDocs({ indexJson: defaultDocsIndex, limit: 8, query: trimmed });
+      const response = await runtime.searchDocs({ indexJson: requireDocsIndexJson(), limit: 8, query: trimmed });
       setResult(response);
       setStatus(`已返回 ${response.results.length} 条真实文档结果`);
     } catch (error) {
@@ -215,7 +215,7 @@ export function DocsSettingsPanel({ runtime }: { runtime: AppServerRuntimeContro
             status: `${docs.documentCount} documents`,
             details: [
               `Source commit: ${docs.sourceCommit ?? "未返回"}`,
-              `Search index: ${defaultDocsIndex}`,
+              "Search index: HCode desktop local index store",
             ],
             badges: ["docs", "@docs"],
           },

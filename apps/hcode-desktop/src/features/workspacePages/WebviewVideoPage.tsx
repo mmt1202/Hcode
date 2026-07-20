@@ -4,6 +4,7 @@ import type { HcodeDiagnosticsSummarizeResponse } from "../../generated/app-serv
 import { SettingsDataList } from "../settings/pages/SettingsDataList";
 
 export function WebviewVideoPage({ runtime }: { runtime: AppServerRuntimeController }) {
+  const workspaceRoot = runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "";
   const skills = (runtime.skills?.data ?? [])
     .flatMap((entry) => entry.skills.map((skill) => ({ cwd: entry.cwd, skill })))
     .filter(({ skill }) => {
@@ -14,6 +15,18 @@ export function WebviewVideoPage({ runtime }: { runtime: AppServerRuntimeControl
   const [diagnostics, setDiagnostics] = useState<HcodeDiagnosticsSummarizeResponse | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
+  async function diagnoseText(stdout: string, stderr: string, exitCode: number | null) {
+    const response = await runtime.summarizeDiagnostics({
+      exitCode,
+      stderr,
+      stdout,
+      status: exitCode === 0 ? "succeeded" : "failed",
+      tool: "hilog",
+    });
+    setDiagnostics(response);
+    setStatus(response.summary);
+  }
+
   async function summarizeLog() {
     if (!logText.trim()) {
       setStatus("请先粘贴真实 hilog / WebView / 视频日志");
@@ -22,17 +35,52 @@ export function WebviewVideoPage({ runtime }: { runtime: AppServerRuntimeControl
 
     setStatus("正在调用 hcodeDiagnostics/summarize...");
     try {
-      const response = await runtime.summarizeDiagnostics({
-        exitCode: null,
-        stderr: "",
-        stdout: logText,
-        status: "failed",
-        tool: "hilog",
-      });
-      setDiagnostics(response);
-      setStatus(response.summary);
+      await diagnoseText(logText, "", null);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "日志诊断失败");
+    }
+  }
+
+  async function captureDeviceLog() {
+    if (!workspaceRoot) {
+      setStatus("请先选择真实工作区");
+      return;
+    }
+    setStatus("正在通过 hdc/hilog 读取设备日志…");
+    try {
+      const command = await runtime.buildHcodeToolCommand({
+        action: { hilogRead: { lines: 500 } },
+        workspaceRoot,
+      });
+      const result = await runtime.executeCommand({
+        command: [command.program, ...command.args],
+        cwd: command.workingDir,
+        outputBytesCap: 80_000,
+        timeoutMs: 45_000,
+      });
+      const captured = [result.stdout, result.stderr].filter(Boolean).join("\n");
+      setLogText(captured);
+      await diagnoseText(result.stdout, result.stderr, result.exitCode);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "读取设备日志失败");
+    }
+  }
+
+  async function startExpertTask() {
+    if (!diagnostics || !workspaceRoot) return;
+    setStatus("正在启动 WebView / 视频专项修复任务…");
+    try {
+      await runtime.sendMessage([
+        "$hcode-webview-debug $hcode-video-performance",
+        "根据下面的真实 hilog 诊断当前 HarmonyOS 工程中的 WebView 与视频问题。",
+        `工作区：${workspaceRoot}`,
+        `诊断：${JSON.stringify(diagnostics.diagnostics.slice(0, 40))}`,
+        "读取相关 ArkTS/ArkUI、Web 资源、网络配置和播放器实现，区分 JS 注入、生命周期、证书/权限、解码、渲染和卡顿根因。",
+        "所有修改通过 Codex patch approval；修改后使用真实构建和 hilog 复验，并报告证据与剩余风险。",
+      ].join("\n"));
+      setStatus("专项任务已启动，请返回任务视图查看过程和审批");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "无法启动专项修复任务");
     }
   }
 
@@ -45,8 +93,11 @@ export function WebviewVideoPage({ runtime }: { runtime: AppServerRuntimeControl
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{skills.length} 个相关 Skill</span>
-          <button type="button" className="workspace-action-button" onClick={() => void summarizeLog()}>
-            诊断日志
+          <button type="button" className="workspace-action-button" disabled={!workspaceRoot} onClick={() => void captureDeviceLog()}>
+            读取设备日志并诊断
+          </button>
+          <button type="button" className="workspace-action-button primary" disabled={!diagnostics || !workspaceRoot} onClick={() => void startExpertTask()}>
+            启动专项修复
           </button>
         </div>
       </header>
@@ -58,9 +109,10 @@ export function WebviewVideoPage({ runtime }: { runtime: AppServerRuntimeControl
           <div>
             <h2>真实日志诊断</h2>
             <p>
-              粘贴真实 hilog、WebView 或视频播放日志后调用 <code>hcodeDiagnostics/summarize</code>。
+              可直接读取真实设备 hilog，也可粘贴已有 WebView 或视频播放日志后诊断。
             </p>
           </div>
+          <button type="button" disabled={!logText.trim()} onClick={() => void summarizeLog()}>诊断当前输入</button>
         </header>
         <div className="settings-inline-form single">
           <label>

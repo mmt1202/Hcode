@@ -4305,3 +4305,41 @@ fn realtime_append_text_defaults_role_to_user() {
         }
     );
 }
+
+#[test]
+fn hcode_memory_scope_and_optional_search_fields_round_trip() {
+    let params: HcodeMemorySearchParams = serde_json::from_value(json!({
+        "scope": {
+            "kind": "project",
+            "workspaceRoot": "/workspace",
+            "projectId": "project-a"
+        },
+        "query": "decision"
+    }))
+    .expect("memory search params should deserialize");
+
+    assert_eq!(
+        params,
+        HcodeMemorySearchParams {
+            scope: HcodeMemoryScope::Project {
+                workspace_root: "/workspace".to_owned(),
+                project_id: "project-a".to_owned(),
+            },
+            query: "decision".to_owned(),
+            limit: None,
+            include_archived: false,
+        }
+    );
+    assert_eq!(
+        serde_json::to_value(params).expect("memory search params should serialize"),
+        json!({
+            "scope": {
+                "kind": "project",
+                "workspaceRoot": "/workspace",
+                "projectId": "project-a"
+            },
+            "query": "decision",
+            "limit": null
+        })
+    );
+}

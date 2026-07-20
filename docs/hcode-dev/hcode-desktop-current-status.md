@@ -1,16 +1,27 @@
-# HCode Desktop 当前实现状态
+# HCode Desktop 当前实现与成熟功能迁移状态
 
-更新时间：2026-07-10
+更新时间：2026-07-15
+
+> 架构纠偏说明：正式 HCode Desktop 保持 `codex-rs/apps/hcode-desktop`。当前直接从 `Agentcode/` 迁移成熟客户端功能，并适配现有 HCode app-server Runtime；不建立第二客户端工程。
+
+## 0. 当前架构状态
+
+- 客户端主体：`codex-rs/apps/hcode-desktop`。
+- 唯一 Core：HCode/Codex `codex-rs`。
+- 通信层：现有 HCode app-server Runtime + 迁入组件 Controller。
+- 交互参考：Reasonix；不迁入 Wails/Go Core。
+- 迁移方式：从 AionUi、Reasonix、cdesktop 等直接复制成熟客户端功能到独立 Feature。
+- 当前执行入口：`docs/superpowers/plans/2026-07-15-hcode-desktop-ui-rebuild-roadmap.md` 的 AUI-001。
 
 ## 1. 文档目的
 
-本文档记录当前 HCode Desktop 客户端已经实际写入项目的功能、真实运行链路、已验证结果和仍未完成的工作。
+本文档记录旧 HCode Desktop 客户端已经实际写入项目的功能、真实运行链路和可迁移资产。
 
-本文档只描述当前代码状态，不把规划中的能力写成已完成，也不以 Web 预览作为桌面客户端交付。
+本文档中的“已实现”必须区分原有简单实现和已迁入成熟功能；只有连接真实 Runtime 的功能才能计为完成。最终状态统一以 31、32、33 号需求文档为准。
 
 ## 2. 产品定位
 
-HCode Desktop 是一个真正的跨平台桌面客户端，产品形态接近 Codex Desktop：
+现有客户端按以下目标继续开发：
 
 - Electron 桌面壳
 - HCode 自有品牌和 Provider Key 接入
@@ -20,9 +31,9 @@ HCode Desktop 是一个真正的跨平台桌面客户端，产品形态接近 Co
 - 右侧上下文、token、缓存命中率和费用统计参考 Reasonix
 - HCode 增强能力包括 HarmonyOS 工具链、OpenHarmony 文档、迁移复刻、机器人接入和 HCode Provider 管理
 
-HCode 不要求用户使用 Codex 账号登录。用户通过自己的模型 Provider 和 API Key 使用 HCode。
+新客户端仍不要求用户使用 Codex 账号登录；用户通过自己的模型 Provider 和安全 Secret 引用使用 HCode。
 
-## 3. 当前桌面端结构
+## 3. 当前客户端结构
 
 ### 3.1 Electron 主进程
 
@@ -537,4 +548,3 @@ invalid HCode docs index JSON
 5. 修复 OpenHarmony docs 索引路径/格式问题
 6. 完成真实 Provider Key 配置后的完整对话验收
 7. 完成 Windows、macOS、Linux 安装包分别验证
-

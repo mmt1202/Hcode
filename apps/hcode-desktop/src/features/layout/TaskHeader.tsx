@@ -1,27 +1,41 @@
-import { Archive, Box, ChevronDown, Copy, Ellipsis, FileDiff, GitFork, PanelRight, Pencil, Search, Trash2, X } from "lucide-react";
+import { Archive, Box, CirclePause, Copy, Ellipsis, FileDiff, GitFork, PanelRight, Pencil, Play, RefreshCcw, Search, Shrink, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 export function TaskHeader({
   cwd,
   inspectorVisible,
+  interrupted = false,
   onArchive,
   onDelete,
   onFork,
   onOpenDiff,
   onOpenSearch,
+  onCompact,
+  onContinue,
+  onInterrupt,
   onRename,
+  onResume,
+  onRetry,
   onToggleInspector,
+  running,
   title,
 }: {
   cwd: string | null;
   inspectorVisible: boolean;
+  interrupted?: boolean;
   onArchive: () => void;
   onDelete: () => void;
   onFork: () => void;
   onOpenDiff: () => void;
   onOpenSearch: () => void;
+  onCompact: () => void;
+  onContinue: () => void;
+  onInterrupt: () => void;
   onRename: (name: string) => Promise<void>;
+  onResume: () => void;
+  onRetry: () => void;
   onToggleInspector: () => void;
+  running: boolean;
   title: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -57,6 +71,10 @@ export function TaskHeader({
                 <button type="button" role="menuitem" onClick={() => menuAction(onArchive)}><Archive size={16} /><span>归档任务</span></button>
                 <div className="desktop-menu-divider" />
                 <button type="button" role="menuitem" onClick={() => menuAction(onFork)}><GitFork size={16} /><span>打开侧边任务</span></button>
+                <button type="button" role="menuitem" onClick={() => menuAction(onRetry)}><RefreshCcw size={16} /><span>重试上一轮</span></button>
+                <button type="button" role="menuitem" onClick={() => menuAction(onContinue)}><Play size={16} /><span>继续中断的任务</span></button>
+                <button type="button" role="menuitem" onClick={() => menuAction(onCompact)}><Shrink size={16} /><span>压缩上下文</span></button>
+                <button type="button" role="menuitem" onClick={() => menuAction(onResume)}><Play size={16} /><span>重新加载任务</span></button>
                 <button type="button" role="menuitem" onClick={() => menuAction(() => void navigator.clipboard.writeText(title))}><Copy size={16} /><span>复制任务名称</span></button>
                 <div className="desktop-menu-divider" />
                 <button className="danger" type="button" role="menuitem" onClick={() => menuAction(onDelete)}><Trash2 size={16} /><span>删除任务</span></button>
@@ -65,10 +83,11 @@ export function TaskHeader({
           </div>
         </div>
         <div className="task-header-actions">
+          {running ? <button type="button" aria-label="暂停当前任务" onClick={onInterrupt}><CirclePause size={17} /></button> : null}
+          {!running && interrupted ? <button className="task-continue-button" type="button" aria-label="继续中断的任务" onClick={onContinue}><Play size={15} /><span>继续</span></button> : null}
           <button type="button" aria-label="搜索" onClick={onOpenSearch}><Search size={17} /></button>
           <button type="button" aria-label="查看更改" onClick={onOpenDiff}><FileDiff size={17} /></button>
           <button type="button" aria-label="切换上下文面板" aria-pressed={inspectorVisible} onClick={onToggleInspector}><PanelRight size={17} /></button>
-          <button className="task-mode-button" type="button"><span className="task-mode-mark">H</span><ChevronDown size={14} /></button>
         </div>
       </header>
       {renameOpen ? (

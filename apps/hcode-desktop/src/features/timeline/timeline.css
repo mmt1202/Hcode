@@ -1,0 +1,266 @@
+.timeline-item-shell {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  animation: timeline-card-enter var(--motion-normal) ease-out both;
+}
+
+.timeline-inspect-button {
+  position: absolute;
+  z-index: 3;
+  top: 11px;
+  right: 40px;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease, background var(--motion-fast) ease;
+}
+
+.timeline-item-shell:hover .timeline-inspect-button,
+.timeline-inspect-button:focus-visible { opacity: 1; }
+
+.timeline-inspect-button:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.timeline-window-spacer {
+  width: 1px;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+
+.timeline-card {
+  --timeline-state: var(--border-strong);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: 0 1px 1px rgb(23 30 38 / 3%);
+}
+
+.timeline-card::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: var(--timeline-state);
+  content: "";
+}
+
+.timeline-card[data-tone="active"] { --timeline-state: var(--success); }
+.timeline-card[data-tone="attention"] { --timeline-state: var(--warning); }
+.timeline-card[data-tone="danger"] { --timeline-state: var(--danger); }
+.timeline-card[data-tone="success"] { --timeline-state: var(--success); }
+
+.timeline-card-header,
+.timeline-card-disclosure {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+}
+
+.timeline-card-disclosure {
+  cursor: pointer;
+}
+
+.timeline-card-disclosure:hover {
+  background: var(--surface-hover);
+}
+
+.timeline-card-disclosure:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.timeline-card-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--surface-canvas);
+  color: var(--text-secondary);
+}
+
+.timeline-card-heading {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.timeline-card-heading strong,
+.timeline-card-heading small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-card-heading strong {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.timeline-card-heading small,
+.timeline-card-meta {
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+
+.timeline-card-status {
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--timeline-state) 32%, var(--border-subtle));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--timeline-state) 8%, var(--surface-raised));
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.timeline-card-chevron {
+  color: var(--text-tertiary);
+  transition: transform var(--motion-fast) ease;
+}
+
+.timeline-card-disclosure[aria-expanded="true"] .timeline-card-chevron {
+  transform: rotate(90deg);
+}
+
+.timeline-card-content {
+  padding: 0 var(--space-4) var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.timeline-card-detail,
+.timeline-approval-detail,
+.timeline-prose-detail,
+.timeline-event-detail {
+  margin: 0;
+  padding-top: var(--space-3);
+}
+
+.timeline-card-detail pre,
+.timeline-diff-detail {
+  max-height: 320px;
+  overflow: auto;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-canvas);
+  color: var(--text-primary);
+  font: 11px/1.6 var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.timeline-tool-detail {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.timeline-tool-detail section h4 {
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.exploration-run {
+  margin-block: 3px;
+  border-left: 2px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface-canvas) 72%, transparent);
+}
+
+.exploration-run[data-status="running"] { border-left-color: var(--warning); }
+.exploration-run[data-status="failed"] { border-left-color: var(--danger); }
+
+.exploration-run > button {
+  width: 100%;
+  min-height: 34px;
+  display: grid;
+  grid-template-columns: 16px 16px minmax(0, auto) minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.exploration-run > button:hover { background: var(--surface-hover); }
+
+.exploration-run > button strong,
+.exploration-run > button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exploration-run > button strong { font-size: 11px; }
+.exploration-run > button span { color: var(--text-tertiary); font-size: 10px; }
+.exploration-run > button > svg:last-child { transition: transform var(--motion-fast) ease; }
+.exploration-run > button[aria-expanded="true"] > svg:last-child { transform: rotate(90deg); }
+
+.exploration-run-items {
+  display: grid;
+  gap: 4px;
+  padding: 4px 6px 7px 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.timeline-diff-detail,
+.timeline-prose-detail {
+  white-space: pre-wrap;
+}
+
+.timeline-approval-detail .approval-actions {
+  justify-content: flex-start;
+}
+
+.timeline-item-shell[data-timeline-kind="message"] .timeline-message {
+  border: 0;
+  box-shadow: none;
+}
+
+.timeline-item-shell[data-timeline-kind="message"] .timeline-message.agentMessage {
+  padding-inline: var(--space-1);
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-item-shell { animation: none; }
+  .timeline-card-chevron { transition: none; }
+}
+
+@keyframes timeline-card-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.message-action-error {
+  margin: 6px 0 0;
+  color: var(--status-danger);
+  font-size: 12px;
+}

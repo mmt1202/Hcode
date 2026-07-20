@@ -6,6 +6,9 @@ use app_test_support::TestAppServer;
 use app_test_support::to_response;
 use codex_app_server_protocol::HcodeDiagnosticsSummarizeParams;
 use codex_app_server_protocol::HcodeDiagnosticsSummarizeResponse;
+use codex_app_server_protocol::HcodeMigrationBuildFeedbackParams;
+use codex_app_server_protocol::HcodeMigrationBuildFeedbackResponse;
+use codex_app_server_protocol::HcodeMigrationBuildStage;
 use codex_app_server_protocol::HcodeMigrationGenerateParams;
 use codex_app_server_protocol::HcodeMigrationGenerateResponse;
 use codex_app_server_protocol::HcodeMigrationPlanParams;
@@ -161,6 +164,43 @@ async fn generate_hcode_migration_returns_skeleton_files_for_approval() -> Resul
     assert!(route_file.content.contains("\"pages/index\""));
     assert!(!route_file.content.contains("\"pages/main_pages\""));
 
+    Ok(())
+}
+
+#[tokio::test]
+async fn migration_build_feedback_returns_patch_candidates_without_execution_or_writes()
+-> Result<()> {
+    let codex_home = TempDir::new()?;
+    let mut mcp = TestAppServer::new(codex_home.path()).await?;
+    timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
+    let source = mini_program_fixture()?;
+    let target = source.path().join("harmony-target");
+    let stale_page = target.join("entry/src/main/ets/pages/index.ets");
+    fs::create_dir_all(stale_page.parent().expect("fixture path has parent"))?;
+    fs::write(&stale_page, "stale")?;
+
+    let request_id = mcp
+        .send_hcode_migration_build_feedback_request(HcodeMigrationBuildFeedbackParams {
+            source_root: source.path().to_path_buf(),
+            target_project: target,
+            stage: HcodeMigrationBuildStage::Compile,
+            exit_code: Some(1),
+            stdout: String::new(),
+            stderr: "ArkTS ERROR entry/src/main/ets/pages/index.ets:4: unknown symbol".to_owned(),
+        })
+        .await?;
+    let response: JSONRPCResponse = timeout(
+        DEFAULT_TIMEOUT,
+        mcp.read_stream_until_response_message(RequestId::Integer(request_id)),
+    )
+    .await??;
+    let received: HcodeMigrationBuildFeedbackResponse = to_response(response)?;
+
+    assert!(!received.succeeded);
+    assert!(!received.commands_executed);
+    assert!(!received.writes_applied);
+    assert_eq!(received.patch_candidates.len(), 1);
+    assert_eq!(fs::read_to_string(stale_page)?, "stale");
     Ok(())
 }
 

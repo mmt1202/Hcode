@@ -1,0 +1,239 @@
+name: HCode Desktop release engineering
+
+on:
+  pull_request:
+    paths:
+      - 'codex-rs/apps/hcode-desktop/electron/**'
+      - 'codex-rs/apps/hcode-desktop/scripts/release/**'
+      - 'codex-rs/apps/hcode-desktop/package.json'
+      - 'codex-rs/apps/hcode-desktop/electron-builder.config.cjs'
+      - '.github/workflows/hcode-desktop-release.yml'
+  workflow_dispatch:
+    inputs:
+      build_artifacts:
+        description: Build real target artifacts after preflight. Defaults to false.
+        required: true
+        default: false
+        type: boolean
+      require_signing:
+        description: Require signing/notarization credentials from CI secrets.
+        required: true
+        default: false
+        type: boolean
+      channel:
+        description: Channel used only for locally generated candidate manifests.
+        required: true
+        default: canary
+        type: choice
+        options: [canary, beta, stable]
+      generate_update_manifest:
+        description: Generate an update manifest from a real successful build artifact. Does not upload.
+        required: true
+        default: false
+        type: boolean
+      previous_manifest_path:
+        description: Optional retained previous manifest path for a rollback-plan artifact.
+        required: false
+        type: string
+      previous_artifact_path:
+        description: Optional retained previous artifact path paired with previous_manifest_path.
+        required: false
+        type: string
+      linux_x64_detached_signature_path:
+        description: Existing detached signature path for the Linux x64 artifact.
+        required: false
+        type: string
+      linux_arm64_detached_signature_path:
+        description: Existing detached signature path for the Linux arm64 artifact.
+        required: false
+        type: string
+      linux_signer_fingerprint:
+        description: Expected full Linux signing-key fingerprint.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hcode-desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Preflight ${{ matrix.platform }}/${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win32
+            arch: x64
+            target: x86_64-pc-windows-msvc
+          - os: windows-latest
+            platform: win32
+            arch: arm64
+            target: aarch64-pc-windows-msvc
+          - os: macos-13
+            platform: darwin
+            arch: x64
+            target: x86_64-apple-darwin
+          - os: macos-14
+            platform: darwin
+            arch: arm64
+            target: aarch64-apple-darwin
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: codex-rs/apps/hcode-desktop
+        shell: bash
+    env:
+      HCODE_RELEASE_SIGNING: ${{ inputs.require_signing && 'true' || 'false' }}
+      WIN_CSC_LINK: ${{ matrix.platform == 'win32' && secrets.HCODE_WIN_CSC_LINK || '' }}
+      CSC_LINK: ${{ matrix.platform == 'darwin' && secrets.HCODE_MAC_CSC_LINK || '' }}
+      APPLE_ID: ${{ matrix.platform == 'darwin' && secrets.HCODE_APPLE_ID || '' }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.platform == 'darwin' && secrets.HCODE_APPLE_APP_SPECIFIC_PASSWORD || '' }}
+      APPLE_TEAM_ID: ${{ matrix.platform == 'darwin' && secrets.HCODE_APPLE_TEAM_ID || '' }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: codex-rs/apps/hcode-desktop/package-lock.json
+      - name: Release preflight
+        run: node scripts/release/preflight.mjs --platform '${{ matrix.platform }}' --arch '${{ matrix.arch }}'
+      - name: Reject manifest generation without signing proof
+        if: ${{ inputs.generate_update_manifest && !inputs.require_signing }}
+        run: |
+          echo 'Update manifests require verified signatures; require_signing is false.' >&2
+          exit 1
+      - name: Explain why packaging is disabled
+        if: ${{ !inputs.build_artifacts }}
+        run: echo 'Packaging is disabled. No runtime, installer, signature, update manifest, or upload was produced.'
+
+  build-and-verify:
+    name: Build and verify ${{ matrix.platform }}/${{ matrix.arch }}
+    needs: preflight
+    if: ${{ inputs.build_artifacts }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win32
+            arch: x64
+            target: x86_64-pc-windows-msvc
+            package_script: package:win:x64
+          - os: windows-latest
+            platform: win32
+            arch: arm64
+            target: aarch64-pc-windows-msvc
+            package_script: package:win:arm64
+          - os: macos-13
+            platform: darwin
+            arch: x64
+            target: x86_64-apple-darwin
+            package_script: package:mac:x64
+          - os: macos-14
+            platform: darwin
+            arch: arm64
+            target: aarch64-apple-darwin
+            package_script: package:mac:arm64
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+            target: x86_64-unknown-linux-gnu
+            package_script: package:linux:x64
+          - os: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
+            target: aarch64-unknown-linux-gnu
+            package_script: package:linux:arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: codex-rs/apps/hcode-desktop
+        shell: bash
+    env:
+      HCODE_RELEASE_SIGNING: ${{ inputs.require_signing && 'true' || 'false' }}
+      WIN_CSC_LINK: ${{ matrix.platform == 'win32' && secrets.HCODE_WIN_CSC_LINK || '' }}
+      CSC_LINK: ${{ matrix.platform == 'darwin' && secrets.HCODE_MAC_CSC_LINK || '' }}
+      APPLE_ID: ${{ matrix.platform == 'darwin' && secrets.HCODE_APPLE_ID || '' }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.platform == 'darwin' && secrets.HCODE_APPLE_APP_SPECIFIC_PASSWORD || '' }}
+      APPLE_TEAM_ID: ${{ matrix.platform == 'darwin' && secrets.HCODE_APPLE_TEAM_ID || '' }}
+      HCODE_UPDATE_BASE_URL: ${{ inputs.generate_update_manifest && secrets.HCODE_UPDATE_BASE_URL || '' }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: codex-rs/apps/hcode-desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Install Desktop dependencies
+        run: npm ci
+      - name: Build target runtime
+        working-directory: codex-rs
+        run: cargo build --release --target '${{ matrix.target }}' -p codex-cli --bin codex
+      - name: Build renderer and Electron main process
+        run: npm run build
+      - name: Package without publishing
+        run: npm run '${{ matrix.package_script }}'
+      - name: Select real update artifact
+        id: artifact
+        run: echo "path=$(node scripts/release/select-update-artifact.mjs --platform '${{ matrix.platform }}' --arch '${{ matrix.arch }}' --release-dir release)" >> "$GITHUB_OUTPUT"
+      - name: Verify embedded artifact signature
+        id: signature
+        if: ${{ inputs.generate_update_manifest && matrix.platform != 'linux' }}
+        run: echo "evidence=$(node scripts/release/verify-artifact-signature.mjs --artifact '${{ steps.artifact.outputs.path }}' --platform '${{ matrix.platform }}')" >> "$GITHUB_OUTPUT"
+      - name: Verify detached Linux artifact signature
+        id: linux_signature
+        if: ${{ inputs.generate_update_manifest && matrix.platform == 'linux' }}
+        env:
+          LINUX_SIGNATURE_PATH: ${{ matrix.arch == 'x64' && inputs.linux_x64_detached_signature_path || inputs.linux_arm64_detached_signature_path }}
+        run: echo "evidence=$(node scripts/release/verify-artifact-signature.mjs --artifact '${{ steps.artifact.outputs.path }}' --platform linux --detached-signature "$LINUX_SIGNATURE_PATH" --signer-fingerprint '${{ inputs.linux_signer_fingerprint }}')" >> "$GITHUB_OUTPUT"
+      - name: Generate candidate update manifest
+        if: ${{ inputs.generate_update_manifest && matrix.platform != 'linux' }}
+        run: node scripts/release/generate-update-manifest.mjs --artifact '${{ steps.artifact.outputs.path }}' --signature-evidence '${{ steps.signature.outputs.evidence }}' --platform '${{ matrix.platform }}' --channel '${{ inputs.channel }}' --base-url "$HCODE_UPDATE_BASE_URL"
+      - name: Generate signed Linux candidate update manifest
+        if: ${{ inputs.generate_update_manifest && matrix.platform == 'linux' }}
+        run: node scripts/release/generate-update-manifest.mjs --artifact '${{ steps.artifact.outputs.path }}' --signature-evidence '${{ steps.linux_signature.outputs.evidence }}' --platform linux --channel '${{ inputs.channel }}' --base-url "$HCODE_UPDATE_BASE_URL"
+      - name: Explain why update manifest is skipped
+        if: ${{ !inputs.generate_update_manifest }}
+        run: echo 'Update manifest generation is disabled. No update metadata or remote distribution action was performed.'
+      - name: Generate rollback plan from retained manifest
+        if: ${{ inputs.generate_update_manifest && inputs.previous_manifest_path != '' && inputs.previous_artifact_path != '' }}
+        run: node scripts/release/generate-rollback-plan.mjs --channel '${{ inputs.channel }}' --previous-manifest '${{ inputs.previous_manifest_path }}' --previous-artifact '${{ inputs.previous_artifact_path }}' --base-url "$HCODE_UPDATE_BASE_URL"
+      - name: Reject incomplete rollback inputs
+        if: ${{ inputs.generate_update_manifest && ((inputs.previous_manifest_path != '' && inputs.previous_artifact_path == '') || (inputs.previous_manifest_path == '' && inputs.previous_artifact_path != '')) }}
+        run: |
+          echo 'Rollback planning requires both the retained previous manifest and its referenced artifact.' >&2
+          exit 1
+      - name: Upload candidate artifacts and evidence
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: hcode-desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            codex-rs/apps/hcode-desktop/release/*
+            codex-rs/apps/hcode-desktop/electron/release/manifests/**
+            codex-rs/apps/hcode-desktop/electron/release/rollback-plans/**
+            codex-rs/apps/hcode-desktop/electron/release/signature-evidence/**
+          if-no-files-found: error
+          retention-days: 14

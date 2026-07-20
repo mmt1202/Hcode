@@ -95,11 +95,16 @@ export function useHcodeLifecycle(runtime: AppServerRuntimeController) {
         const built = await runtime.buildHcodeToolCommand({ action, workspaceRoot });
         const command = [built.program, ...built.args];
         updateStage(runId, stageId, { command: command.join(" "), tool: built.tool });
+        let streamedOutput = "";
         const result = await runtime.executeCommand({
           command,
           cwd: built.workingDir,
           outputBytesCap: 100_000,
           timeoutMs: stageId === "build" || stageId === "dependencies" ? 600_000 : 120_000,
+        }, ({ stream, text, capReached }) => {
+          streamedOutput += `${stream === "stderr" ? "[stderr] " : ""}${text}`;
+          if (capReached) streamedOutput += "\n[输出已达到客户端上限]\n";
+          updateStage(runId, stageId, { output: streamedOutput.slice(-100_000) });
         });
         lastTool = built.tool;
         lastExitCode = result.exitCode;
@@ -149,8 +154,13 @@ export function useHcodeLifecycle(runtime: AppServerRuntimeController) {
       }
 
       if (request.mode === "build") {
-        await runCommand("dependencies", "ohpmInstall", true);
-        await runCommand("build", { hvigorBuild: { task: request.buildTask ?? "assembleHap" } });
+        const task = request.buildTask ?? "assembleHap";
+        if (/clean/i.test(task)) {
+          updateStage(runId, "dependencies", { detail: "clean 任务无需安装依赖", status: "skipped" });
+        } else {
+          await runCommand("dependencies", "ohpmInstall", true);
+        }
+        await runCommand("build", { hvigorBuild: { task } });
       } else if (request.mode === "diagnose") {
         try {
           await runCommand("build", { hvigorBuild: { task: request.buildTask ?? "assembleHap" } });

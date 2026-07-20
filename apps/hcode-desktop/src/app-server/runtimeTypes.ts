@@ -35,6 +35,7 @@ import type { FsWriteFileParams } from "../generated/app-server/v2/FsWriteFilePa
 import type { FsWriteFileResponse } from "../generated/app-server/v2/FsWriteFileResponse";
 import type { FuzzyFileSearchParams } from "../generated/app-server/FuzzyFileSearchParams";
 import type { FuzzyFileSearchResponse } from "../generated/app-server/FuzzyFileSearchResponse";
+import type { FeedbackUploadResponse } from "../generated/app-server/v2/FeedbackUploadResponse";
 import type { GetAccountRateLimitsResponse } from "../generated/app-server/v2/GetAccountRateLimitsResponse";
 import type { GetAccountResponse } from "../generated/app-server/v2/GetAccountResponse";
 import type { GetAccountTokenUsageResponse } from "../generated/app-server/v2/GetAccountTokenUsageResponse";
@@ -127,6 +128,7 @@ import type { ThreadResumeResponse } from "../generated/app-server/v2/ThreadResu
 import type { ThreadSetNameResponse } from "../generated/app-server/v2/ThreadSetNameResponse";
 import type { ThreadShellCommandResponse } from "../generated/app-server/v2/ThreadShellCommandResponse";
 import type { TurnInterruptResponse } from "../generated/app-server/v2/TurnInterruptResponse";
+import type { TurnSteerResponse } from "../generated/app-server/v2/TurnSteerResponse";
 import type { WindowsSandboxReadinessResponse } from "../generated/app-server/v2/WindowsSandboxReadinessResponse";
 import type { WindowsSandboxSetupStartParams } from "../generated/app-server/v2/WindowsSandboxSetupStartParams";
 import type { WindowsSandboxSetupStartResponse } from "../generated/app-server/v2/WindowsSandboxSetupStartResponse";
@@ -152,6 +154,7 @@ export interface AppServerConnectionState {
     exePath: string;
     expectedRuntimePath: string;
     homePath: string;
+    hcodeSkillsRoot: string;
     isPackaged: boolean;
     logsPath: string;
     pendingDeepLinks: string[];
@@ -224,19 +227,67 @@ export interface AppServerRuntimeState extends AppServerRuntimeData {
   connection: AppServerConnectionState;
 }
 
+export interface AutomationRunParams {
+  cwd: string;
+  prompt: string;
+  title: string;
+}
+
+export interface AutomationRunResponse {
+  threadId: string;
+  turnId: string;
+}
+
+export interface BotMessageRunParams {
+  cwd: string;
+  messageId: string;
+  platform: "qq" | "weChat" | "feishu";
+  senderId: string;
+  text: string;
+  threadId?: string | null;
+  title: string;
+}
+
+export interface BotMessageRunResponse {
+  threadId: string;
+  turnId: string;
+}
+
+export interface BotTurnResult {
+  error: string | null;
+  status: "completed" | "failed" | "inProgress" | "interrupted";
+  text: string | null;
+}
+
+export interface RuntimeMessageAttachment {
+  kind: "file" | "image" | "skill";
+  name: string;
+  path: string;
+}
+
+export interface RuntimeCommandOutputChunk {
+  capReached: boolean;
+  stream: "stdout" | "stderr";
+  text: string;
+}
+
 export interface AppServerRuntimeController extends AppServerRuntimeState {
-  answerApproval(id: string | number, decision: "accept" | "decline"): void;
+  answerApproval(id: string | number, decision: "accept" | "acceptForSession" | "acceptAlways" | "decline"): void;
+  answerUserInput(id: string | number, answers: Record<string, string[]>): void;
+  answerMcpElicitation(id: string | number, action: "accept" | "decline" | "cancel", content?: unknown): void;
+  answerDynamicToolInput(id: string | number, output: string, success: boolean): void;
   archiveSelectedThread(): Promise<ThreadArchiveResponse>;
   analyzeProject(params: HcodeProjectAnalyzeParams): Promise<HcodeProjectAnalyzeResponse>;
   buildHcodeToolCommand(params: HcodeToolsBuildCommandParams): Promise<HcodeToolsBuildCommandResponse>;
   clearSelectedThreadGoal(): Promise<ThreadGoalClearResponse>;
   compactSelectedThread(): Promise<ThreadCompactStartResponse>;
-  executeCommand(params: CommandExecParams): Promise<CommandExecResponse>;
+  executeCommand(params: CommandExecParams, onOutput?: (chunk: RuntimeCommandOutputChunk) => void): Promise<CommandExecResponse>;
   writeConfigValue(params: ConfigValueWriteParams): Promise<ConfigWriteResponse>;
   deleteSelectedThread(): Promise<ThreadDeleteResponse>;
   deleteSecretValue(params: HcodeSecretValueDeleteParams): Promise<HcodeSecretValueDeleteResponse>;
   detectHcodeTools(params: HcodeToolsDetectParams): Promise<HcodeToolsDetectResponse>;
   forkSelectedThread(): Promise<ThreadForkResponse>;
+  submitMessageFeedback(classification: "positive" | "negative", itemId: string): Promise<FeedbackUploadResponse>;
   generateMigration(params: HcodeMigrationGenerateParams): Promise<HcodeMigrationGenerateResponse>;
   installPlugin(params: PluginInstallParams): Promise<PluginInstallResponse>;
   addMarketplace(params: MarketplaceAddParams): Promise<MarketplaceAddResponse>;
@@ -279,7 +330,8 @@ export interface AppServerRuntimeController extends AppServerRuntimeState {
   saveSecrets(params: HcodeSecretsWriteParams): Promise<HcodeSecretsWriteResponse>;
   saveSecretValue(params: HcodeSecretValueWriteParams): Promise<HcodeSecretValueWriteResponse>;
   searchDocs(params: HcodeDocsSearchParams): Promise<HcodeDocsSearchResponse>;
-  sendMessage(text: string): Promise<void>;
+  sendMessage(text: string, attachments?: RuntimeMessageAttachment[]): Promise<void>;
+  steerSelectedTurn(text: string, attachments?: RuntimeMessageAttachment[]): Promise<TurnSteerResponse>;
   selectThread(threadId: string): Promise<void>;
   setExperimentalFeatureEnablement(params: ExperimentalFeatureEnablementSetParams): Promise<ExperimentalFeatureEnablementSetResponse>;
   setSkillEnabled(params: SkillsConfigWriteParams): Promise<SkillsConfigWriteResponse>;
@@ -292,5 +344,8 @@ export interface AppServerRuntimeController extends AppServerRuntimeState {
   interruptSelectedTurn(): Promise<TurnInterruptResponse>;
   resumeSelectedThread(): Promise<ThreadResumeResponse>;
   runSelectedThreadShellCommand(command: string): Promise<ThreadShellCommandResponse>;
+  runAutomation(params: AutomationRunParams): Promise<AutomationRunResponse>;
+  runBotMessage(params: BotMessageRunParams): Promise<BotMessageRunResponse>;
+  readBotTurnResult(threadId: string, turnId: string): Promise<BotTurnResult>;
   uninstallPlugin(params: PluginUninstallParams): Promise<PluginUninstallResponse>;
 }

@@ -1,6 +1,15 @@
 /// <reference types="vite/client" />
 
 interface HCodeDesktopBridge {
+  automationList: () => Promise<import("./features/scheduled/automationTypes").DesktopAutomation[]>;
+  automationRemove: (id: string) => Promise<{ removed: boolean }>;
+  automationUpdateRun: (update: import("./features/scheduled/automationTypes").DesktopAutomationRunUpdate) => Promise<import("./features/scheduled/automationTypes").DesktopAutomation>;
+  automationUpsert: (draft: import("./features/scheduled/automationTypes").DesktopAutomationDraft) => Promise<import("./features/scheduled/automationTypes").DesktopAutomation>;
+  botGatewayPull: (request: import("./features/bots/botGatewayTypes").BotGatewayPullRequest) => Promise<import("./features/bots/botGatewayTypes").BotGatewayPullResponse>;
+  botGatewayHealth: (baseUrl: string) => Promise<import("./features/bots/botGatewayTypes").BotGatewayHealthResponse>;
+  botGatewayReply: (request: import("./features/bots/botGatewayTypes").BotGatewayReplyRequest) => Promise<{ accepted: boolean }>;
+  botSessionList: () => Promise<import("./features/bots/botGatewayTypes").BotGatewaySession[]>;
+  botSessionUpsert: (session: import("./features/bots/botGatewayTypes").BotGatewaySession) => Promise<import("./features/bots/botGatewayTypes").BotGatewaySession>;
   getAppServerWsUrl: () => Promise<string>;
   notify: (options: { body?: string; title?: string }) => Promise<{ shown: boolean; supported: boolean }>;
   onDeepLink: (listener: (links: string[]) => void) => () => void;
@@ -8,6 +17,10 @@ interface HCodeDesktopBridge {
   onMenuCommand: (listener: (command: string) => void) => () => void;
   selectWorkspaceDirectory: () => Promise<string | null>;
   selectComposerFiles: () => Promise<string[]>;
+  openPath: (path: string) => Promise<{ error: string | null }>;
+  openExternal: (url: string) => Promise<void>;
+  showItemInFolder: (path: string) => Promise<void>;
+  saveClipboardFile: (name: string, bytes: number[]) => Promise<string>;
   editCommand: (command: "copy" | "cut" | "paste" | "redo" | "selectAll" | "undo") => Promise<boolean>;
   quit: () => Promise<void>;
   windowControl: (action: "close" | "maximize" | "minimize") => Promise<{
@@ -26,6 +39,7 @@ interface HCodeDesktopBridge {
     exePath: string;
     expectedRuntimePath: string;
     homePath: string;
+    hcodeSkillsRoot: string;
     isPackaged: boolean;
     logsPath: string;
     pendingDeepLinks: string[];

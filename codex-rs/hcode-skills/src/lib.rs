@@ -1,5 +1,6 @@
 //! HCode Skill and Knowledge routing models.
 
+use codex_hcode_harmony::ProjectRecommendation;
 use codex_hcode_harmony::ProjectReport;
 use codex_hcode_harmony::ProjectRisk;
 use codex_hcode_migration::MigrationReport;
@@ -11,21 +12,25 @@ use codex_hcode_tools::ToolDiagnosticKind;
 pub enum HcodeSkill {
     ArkTsFix,
     ArkUiState,
+    ArkUiPage,
     WebViewDebug,
     VideoPerformance,
     Migration,
+    AppGalleryLaunch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HcodeKnowledge {
     ArkTsErrors,
     ArkUiState,
+    ArkUiPage,
     HvigorToolchain,
     OhpmHdcHilogToolchain,
     WebViewDebug,
     VideoPerformance,
     MigrationRules,
     MigrationRisks,
+    AppGalleryRelease,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +62,11 @@ impl HcodeSkillRouter {
         let mut routes = Vec::new();
         for risk in &report.risks {
             if let Some(route) = route_for_project_risk(*risk) {
+                push_route(&mut routes, route);
+            }
+        }
+        for recommendation in &report.recommendations {
+            if let Some(route) = route_for_project_recommendation(*recommendation) {
                 push_route(&mut routes, route);
             }
         }
@@ -110,9 +120,11 @@ pub fn skill_name(skill: HcodeSkill) -> &'static str {
     match skill {
         HcodeSkill::ArkTsFix => "hcode-arkts-fix",
         HcodeSkill::ArkUiState => "hcode-arkui-state",
+        HcodeSkill::ArkUiPage => "hcode-arkui-page",
         HcodeSkill::WebViewDebug => "hcode-webview-debug",
         HcodeSkill::VideoPerformance => "hcode-video-performance",
         HcodeSkill::Migration => "hcode-migration",
+        HcodeSkill::AppGalleryLaunch => "hcode-appgallery-launch",
     }
 }
 
@@ -120,18 +132,24 @@ pub fn knowledge_path(knowledge: HcodeKnowledge) -> &'static str {
     match knowledge {
         HcodeKnowledge::ArkTsErrors => "knowledge/hcode/arkts/errors.md",
         HcodeKnowledge::ArkUiState => "knowledge/hcode/arkui/state.md",
+        HcodeKnowledge::ArkUiPage => "knowledge/hcode/arkui/page.md",
         HcodeKnowledge::HvigorToolchain => "knowledge/hcode/toolchain/hvigor.md",
         HcodeKnowledge::OhpmHdcHilogToolchain => "knowledge/hcode/toolchain/ohpm-hdc-hilog.md",
         HcodeKnowledge::WebViewDebug => "knowledge/hcode/debug/webview.md",
         HcodeKnowledge::VideoPerformance => "knowledge/hcode/performance/video.md",
         HcodeKnowledge::MigrationRules => "knowledge/hcode/migration/rules.md",
         HcodeKnowledge::MigrationRisks => "knowledge/hcode/migration/risks.md",
+        HcodeKnowledge::AppGalleryRelease => "knowledge/hcode/release/appgallery.md",
     }
 }
 
 fn route_for_diagnostic(diagnostic: &ToolDiagnostic) -> HcodeSkillRoute {
     match diagnostic.kind {
-        ToolDiagnosticKind::ArkTsCompileError => HcodeSkillRoute {
+        ToolDiagnosticKind::ArkTsCompileError
+        | ToolDiagnosticKind::ArkTsUntypedObjectLiteral
+        | ToolDiagnosticKind::ArkTsLifecycleError
+        | ToolDiagnosticKind::ArkTsTypeInferenceError
+        | ToolDiagnosticKind::ArkTsImportPathError => HcodeSkillRoute {
             skill: HcodeSkill::ArkTsFix,
             knowledge: vec![HcodeKnowledge::ArkTsErrors, HcodeKnowledge::ArkUiState],
             reason: "ArkTS 编译错误需要按严格类型和 ArkUI 规则定位".to_owned(),
@@ -139,6 +157,28 @@ fn route_for_diagnostic(diagnostic: &ToolDiagnostic) -> HcodeSkillRoute {
                 "读取诊断定位的源文件".to_owned(),
                 "生成最小 ArkTS 修复 patch".to_owned(),
                 "通过 approved hvigor 验证".to_owned(),
+            ],
+        },
+        ToolDiagnosticKind::ArkUiDecoratorError | ToolDiagnosticKind::ArkUiStateLinkError => {
+            HcodeSkillRoute {
+                skill: HcodeSkill::ArkUiState,
+                knowledge: vec![HcodeKnowledge::ArkUiState, HcodeKnowledge::ArkTsErrors],
+                reason: "ArkUI 状态装饰器和数据所有权需要按组件层级修复".to_owned(),
+                next_actions: vec![
+                    "读取组件状态声明与父子传递关系".to_owned(),
+                    "按 @State/@Prop/@Link/@ObjectLink 语义生成最小 patch".to_owned(),
+                    "通过 approved hvigor 验证".to_owned(),
+                ],
+            }
+        }
+        ToolDiagnosticKind::WebViewInjectionError => HcodeSkillRoute {
+            skill: HcodeSkill::WebViewDebug,
+            knowledge: vec![HcodeKnowledge::WebViewDebug, HcodeKnowledge::ArkTsErrors],
+            reason: "WebView 注入错误需要核对 controller、加载阶段与 JavaScript proxy".to_owned(),
+            next_actions: vec![
+                "读取 WebView controller 和页面加载回调".to_owned(),
+                "检查 JavaScript 注入与 proxy 注册时机".to_owned(),
+                "通过构建和 hilog 验证".to_owned(),
             ],
         },
         ToolDiagnosticKind::HvigorConfigError => HcodeSkillRoute {
@@ -241,6 +281,40 @@ fn route_for_project_risk(risk: ProjectRisk) -> Option<HcodeSkillRoute> {
         | ProjectRisk::MissingPageStructure
         | ProjectRisk::MissingResourceDirectory
         | ProjectRisk::MissingApiLayer => None,
+    }
+}
+
+fn route_for_project_recommendation(
+    recommendation: ProjectRecommendation,
+) -> Option<HcodeSkillRoute> {
+    match recommendation {
+        ProjectRecommendation::AddPageStructure | ProjectRecommendation::AddResourceDirectory => {
+            Some(HcodeSkillRoute {
+                skill: HcodeSkill::ArkUiPage,
+                knowledge: vec![HcodeKnowledge::ArkUiPage, HcodeKnowledge::ArkUiState],
+                reason: "项目需要补齐 ArkUI 页面结构、资源和响应式组件边界".to_owned(),
+                next_actions: vec![
+                    "读取 module.json5、页面路由和现有组件".to_owned(),
+                    "建立可构建的 ArkUI 页面与完整 UI 状态".to_owned(),
+                    "通过 approved hvigor 验证".to_owned(),
+                ],
+            })
+        }
+        ProjectRecommendation::PrepareAppGalleryChecklist => Some(HcodeSkillRoute {
+            skill: HcodeSkill::AppGalleryLaunch,
+            knowledge: vec![HcodeKnowledge::AppGalleryRelease],
+            reason: "HarmonyOS 应用需要在发布前完成 AppGallery 证据化审计".to_owned(),
+            next_actions: vec![
+                "检查应用与模块 manifest、权限、资源和发布配置".to_owned(),
+                "执行 release 构建并记录产物证据".to_owned(),
+                "输出 pass/warn/block 清单".to_owned(),
+            ],
+        }),
+        ProjectRecommendation::OpenHarmonyProjectBeforeAnalysis
+        | ProjectRecommendation::AddBuildConfiguration
+        | ProjectRecommendation::AddModuleManifest
+        | ProjectRecommendation::AddApiLayer
+        | ProjectRecommendation::AddStateManagement => None,
     }
 }
 
@@ -389,6 +463,18 @@ mod tests {
                 HcodeKnowledge::OhpmHdcHilogToolchain
             ]
         );
+    }
+
+    #[test]
+    fn routes_page_and_release_recommendations_to_dedicated_skills() {
+        let page = route_for_project_recommendation(ProjectRecommendation::AddPageStructure)
+            .expect("page recommendation should route");
+        let release =
+            route_for_project_recommendation(ProjectRecommendation::PrepareAppGalleryChecklist)
+                .expect("release recommendation should route");
+
+        assert_eq!(page.skill, HcodeSkill::ArkUiPage);
+        assert_eq!(release.skill, HcodeSkill::AppGalleryLaunch);
     }
 
     #[test]

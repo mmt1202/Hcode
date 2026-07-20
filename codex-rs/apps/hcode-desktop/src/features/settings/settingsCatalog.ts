@@ -31,6 +31,7 @@ export const settingsCatalog: SettingsCatalogItem[] = [
 
   // HCode
   { id: 'harmony', label: 'HarmonyOS', section: 'HCode' },
+  { id: 'providers', label: 'Provider', section: 'HCode' },
   { id: 'openharmonyDocs', label: 'OpenHarmony 文档', section: 'HCode' },
   { id: 'skills', label: '技能', section: 'HCode' },
   { id: 'memory', label: '记忆', section: 'HCode' },

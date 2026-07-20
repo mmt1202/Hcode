@@ -38,21 +38,25 @@ impl HcodeToolsRequestProcessor {
     ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
         let action = hcode_action_from_api(params.action);
         let tool_kind = action_tool_kind(&action);
-        let available_paths = scan_detection_paths(&params.workspace_root);
-        let detected =
-            HarmonyToolRegistry::detect_from_paths(&params.workspace_root, &available_paths)
-                .reports
-                .into_iter()
-                .find(|report| report.tool == tool_kind)
-                .and_then(|report| report.detected)
-                .ok_or_else(|| {
-                    invalid_request(format!(
-                        "HCode 未检测到 {}，请先在 DevEco Studio 或 PATH 中配置该工具",
-                        tool_command_name(tool_kind)
-                    ))
-                })?;
+        let detected = HarmonyToolRegistry::detect_from_search_paths(
+            &params.workspace_root,
+            &tool_search_roots(&params.workspace_root),
+        )
+        .reports
+        .into_iter()
+        .find(|report| report.tool == tool_kind)
+        .and_then(|report| report.detected)
+        .ok_or_else(|| {
+            invalid_request(format!(
+                "HCode 未检测到 {}，请先在 DevEco Studio 或 PATH 中配置该工具",
+                tool_command_name(tool_kind)
+            ))
+        })?;
 
         let request = action.to_command_request(&detected, &params.workspace_root);
+        request
+            .validate()
+            .map_err(|error| invalid_request(format!("HCode 工具请求包含不安全参数：{error:?}")))?;
 
         Ok(Some(
             HcodeToolsBuildCommandResponse {
@@ -74,10 +78,19 @@ pub(crate) fn detect_toolchain(params: HcodeToolsDetectParams) -> HcodeToolsDete
         candidate_paths.extend(workspace_tool_candidates(&params.workspace_root));
         candidate_paths
     } else {
-        scan_detection_paths(&params.workspace_root)
+        return detection_response_from_summary(HarmonyToolRegistry::detect_from_search_paths(
+            &params.workspace_root,
+            &tool_search_roots(&params.workspace_root),
+        ));
     };
 
     let summary = HarmonyToolRegistry::detect_from_paths(&params.workspace_root, &available_paths);
+    detection_response_from_summary(summary)
+}
+
+fn detection_response_from_summary(
+    summary: codex_hcode_tools::ToolDetectionSummary,
+) -> HcodeToolsDetectResponse {
     let chinese_summary = summary.to_chinese_summary();
     let reports: Vec<_> = summary
         .reports
@@ -188,27 +201,35 @@ fn render_path(path: &std::path::Path) -> String {
     path.display().to_string().replace('\\', "/")
 }
 
-fn scan_path_env() -> Vec<PathBuf> {
+fn path_search_roots() -> Vec<PathBuf> {
     std::env::var_os("PATH")
-        .map(|paths| {
-            std::env::split_paths(&paths)
-                .flat_map(|dir| {
-                    std::fs::read_dir(dir)
-                        .ok()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(std::result::Result::ok)
-                        .map(|entry| entry.path())
-                })
-                .collect()
-        })
+        .map(|paths| std::env::split_paths(&paths).collect())
         .unwrap_or_default()
 }
 
-fn scan_detection_paths(workspace_root: &std::path::Path) -> Vec<PathBuf> {
-    let mut paths = scan_path_env();
-    paths.extend(workspace_tool_candidates(workspace_root));
-    paths
+fn tool_search_roots(workspace_root: &std::path::Path) -> Vec<PathBuf> {
+    let mut roots = vec![workspace_root.to_path_buf()];
+    roots.extend(path_search_roots());
+    roots.extend(
+        [
+            "DEVECO_STUDIO_HOME",
+            "DEVECO_SDK_HOME",
+            "OHOS_SDK_HOME",
+            "HARMONYOS_SDK_HOME",
+        ]
+        .into_iter()
+        .filter_map(std::env::var_os)
+        .map(PathBuf::from),
+    );
+    if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
+        roots.push(PathBuf::from(local_app_data).join("Huawei/DevEco Studio"));
+    }
+    if let Some(program_files) = std::env::var_os("ProgramFiles") {
+        roots.push(PathBuf::from(program_files).join("Huawei/DevEco Studio"));
+    }
+    roots.sort();
+    roots.dedup();
+    roots
 }
 
 fn workspace_tool_candidates(workspace_root: &std::path::Path) -> Vec<PathBuf> {

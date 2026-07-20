@@ -3,6 +3,13 @@ use std::path::PathBuf;
 
 use crate::error_code::internal_error;
 use codex_app_server_protocol::ClientResponsePayload;
+use codex_app_server_protocol::HcodeAutomationBackgroundPolicy;
+use codex_app_server_protocol::HcodeAutomationEventExportParams;
+use codex_app_server_protocol::HcodeAutomationEventExportResponse;
+use codex_app_server_protocol::HcodeAutomationLogEvent;
+use codex_app_server_protocol::HcodeAutomationRecoveryAction as ApiAutomationRecoveryAction;
+use codex_app_server_protocol::HcodeAutomationStateReadParams;
+use codex_app_server_protocol::HcodeAutomationStateReadResponse;
 use codex_app_server_protocol::HcodeBotConfigReadParams;
 use codex_app_server_protocol::HcodeBotConfigReadResponse;
 use codex_app_server_protocol::HcodeBotConfigWriteParams;
@@ -16,6 +23,10 @@ use codex_app_server_protocol::HcodeBotStatusReadParams;
 use codex_app_server_protocol::HcodeBotStatusReadResponse;
 use codex_app_server_protocol::HcodeBotValidationIssue as ApiBotValidationIssue;
 use codex_app_server_protocol::JSONRPCErrorError;
+use codex_hcode_bot::AutomationBackgroundPolicy;
+use codex_hcode_bot::AutomationRecoveryAction;
+use codex_hcode_bot::AutomationRunState;
+use codex_hcode_bot::AutomationStateStore;
 use codex_hcode_bot::BotConfig;
 use codex_hcode_bot::BotConnection;
 use codex_hcode_bot::BotPlatform;
@@ -25,11 +36,13 @@ use codex_hcode_bot::platform_label;
 use codex_hcode_bot::validate_bot_config;
 
 const HCODE_BOT_CONFIG_RELATIVE_PATH: &[&str] = &["hcode", "bots.toml"];
+const HCODE_AUTOMATION_STATE_RELATIVE_PATH: &[&str] = &["hcode", "automation-state.json"];
 
 #[derive(Clone)]
 pub(crate) struct HcodeBotRequestProcessor {
     codex_home: PathBuf,
     config_path: PathBuf,
+    automation_state_store: AutomationStateStore,
 }
 
 impl HcodeBotRequestProcessor {
@@ -38,10 +51,80 @@ impl HcodeBotRequestProcessor {
         for segment in HCODE_BOT_CONFIG_RELATIVE_PATH {
             config_path.push(segment);
         }
+        let mut automation_state_path = codex_home.clone();
+        for segment in HCODE_AUTOMATION_STATE_RELATIVE_PATH {
+            automation_state_path.push(segment);
+        }
         Self {
             codex_home,
             config_path,
+            automation_state_store: AutomationStateStore::new(automation_state_path),
         }
+    }
+
+    pub(crate) async fn automation_state_read(
+        &self,
+        params: HcodeAutomationStateReadParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        let store = self.automation_state_store.clone();
+        let response = tokio::task::spawn_blocking(move || {
+            let mut state = store.load()?;
+            if let Some(client_connected) = params.client_connected {
+                state.set_client_connected(client_connected, params.now);
+            }
+            let recovered = state.recover_overdue(params.now);
+            store.save(&state)?;
+            Ok::<_, std::io::Error>(HcodeAutomationStateReadResponse {
+                background_policy: api_background_policy(state.background_policy),
+                client_connected: state.client_connected,
+                job_count: state.jobs.len(),
+                pending_recovery_count: state
+                    .jobs
+                    .values()
+                    .filter(|job| job.state == AutomationRunState::PendingRecovery)
+                    .count(),
+                notification_pending_count: state
+                    .notifications
+                    .values()
+                    .filter(|notification| {
+                        notification.delivered_at.is_none() && notification.failed_at.is_none()
+                    })
+                    .count(),
+                recovered: recovered.into_iter().map(api_recovery_action).collect(),
+            })
+        })
+        .await
+        .map_err(|err| internal_error(format!("读取自动化状态任务失败: {err}")))?
+        .map_err(|err| internal_error(format!("读取自动化状态失败: {err}")))?;
+        Ok(Some(response.into()))
+    }
+
+    pub(crate) async fn automation_event_export(
+        &self,
+        params: HcodeAutomationEventExportParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        let store = self.automation_state_store.clone();
+        let response = tokio::task::spawn_blocking(move || {
+            let state = store.load()?;
+            Ok::<_, std::io::Error>(HcodeAutomationEventExportResponse {
+                events: state
+                    .export_events(params.from_at, params.to_at)
+                    .into_iter()
+                    .map(|event| HcodeAutomationLogEvent {
+                        event_id: event.event_id,
+                        job_id: event.job_id,
+                        kind: format!("{:?}", event.kind),
+                        occurred_at: event.occurred_at,
+                        thread_id: event.thread_id,
+                        detail: event.detail,
+                    })
+                    .collect(),
+            })
+        })
+        .await
+        .map_err(|err| internal_error(format!("导出自动化日志任务失败: {err}")))?
+        .map_err(|err| internal_error(format!("导出自动化日志失败: {err}")))?;
+        Ok(Some(response.into()))
     }
 
     pub(crate) async fn config_read(
@@ -298,7 +381,10 @@ fn bot_connection_status(
     {
         HcodeBotReadiness::MissingEndpoint
     } else {
-        HcodeBotReadiness::Ready
+        // Configuration alone cannot establish a QQ, WeChat, or Feishu session.
+        // The separate gateway runtime owns provider SDK/webhook connectivity; never
+        // claim a connection merely because a credential reference resolves.
+        HcodeBotReadiness::ProviderUnavailable
     };
 
     HcodeBotConnectionStatus {
@@ -340,5 +426,29 @@ fn bot_platform_id(platform: BotPlatform) -> &'static str {
         BotPlatform::Qq => "qq",
         BotPlatform::WeChat => "weChat",
         BotPlatform::Feishu => "feishu",
+    }
+}
+
+fn api_background_policy(policy: AutomationBackgroundPolicy) -> HcodeAutomationBackgroundPolicy {
+    match policy {
+        AutomationBackgroundPolicy::StopWhenClientDisconnects => {
+            HcodeAutomationBackgroundPolicy::StopWhenClientDisconnects
+        }
+        AutomationBackgroundPolicy::ContinueWhileAppServerRuns => {
+            HcodeAutomationBackgroundPolicy::ContinueWhileAppServerRuns
+        }
+    }
+}
+
+fn api_recovery_action(action: AutomationRecoveryAction) -> ApiAutomationRecoveryAction {
+    match action {
+        AutomationRecoveryAction::RunCatchUp { job_id } => ApiAutomationRecoveryAction {
+            job_id,
+            action: "runCatchUp".to_owned(),
+        },
+        AutomationRecoveryAction::SkipMissed { job_id } => ApiAutomationRecoveryAction {
+            job_id,
+            action: "skipMissed".to_owned(),
+        },
     }
 }

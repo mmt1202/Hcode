@@ -15,16 +15,25 @@ import { SearchPage } from "./SearchPage";
 import { ScheduledPage } from "./ScheduledPage";
 import { UsagePage } from "./UsagePage";
 import { WebviewVideoPage } from "./WebviewVideoPage";
+import { PullRequestsPage } from "./PullRequestsPage";
 import type { HcodeLifecycleRequest, HcodeLifecycleRun } from "../hcode/lifecycleTypes";
+import type { DesktopAutomationController } from "../scheduled/useDesktopAutomations";
+import type { TranscriptItem } from "../threads/threadTypes";
 
 export function WorkspacePageSwitcher({
+  automations,
   lifecycleRuns,
   onRunLifecycle,
+  onOpenTask,
+  onInspectItem,
   runtime,
   view,
 }: {
+  automations: DesktopAutomationController;
   lifecycleRuns: HcodeLifecycleRun[];
   onRunLifecycle: (request: HcodeLifecycleRequest) => Promise<string>;
+  onOpenTask: () => void;
+  onInspectItem?: (item: TranscriptItem) => void;
   runtime: AppServerRuntimeController;
   view: WorkspaceView;
 }) {
@@ -36,12 +45,16 @@ export function WorkspacePageSwitcher({
     return <ApprovalsDiffPage runtime={runtime} />;
   }
 
+  if (view === "pullRequests") {
+    return <PullRequestsPage runtime={runtime} />;
+  }
+
   if (view === "usage") {
     return <UsagePage runtime={runtime} />;
   }
 
   if (view === "scheduled") {
-    return <ScheduledPage runtime={runtime} />;
+    return <ScheduledPage automations={automations} runtime={runtime} />;
   }
 
   if (view === "extensions") {
@@ -73,7 +86,7 @@ export function WorkspacePageSwitcher({
   }
 
   if (view === "appgallery") {
-    return <AppGalleryPage runtime={runtime} />;
+    return <AppGalleryPage onOpenTask={onOpenTask} runtime={runtime} />;
   }
 
   if (view === "webviewVideo") {
@@ -84,5 +97,5 @@ export function WorkspacePageSwitcher({
     return <BotsControlPage runtime={runtime} />;
   }
 
-  return <Transcript lifecycleRuns={lifecycleRuns} onRunLifecycle={onRunLifecycle} runtime={runtime} />;
+  return <Transcript lifecycleRuns={lifecycleRuns} onInspectItem={onInspectItem} onRunLifecycle={onRunLifecycle} runtime={runtime} />;
 }

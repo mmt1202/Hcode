@@ -1,0 +1,14 @@
+{
+  "renderer": {
+    "maxSingleAssetBytes": 1500000,
+    "rationale": "Keep the initial renderer asset below 1.5 MB before compression; any increase requires a release-evidence exception."
+  },
+  "performance": {
+    "startupWarmP95Ms": 3000,
+    "startupColdP95Ms": 6000,
+    "timelineItems": 10000,
+    "searchCorpusFiles": 10000,
+    "diffLines": 4000,
+    "indexEntries": 50000
+  }
+}

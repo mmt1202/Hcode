@@ -308,7 +308,7 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
           <div>
             <h2>默认模型路由</h2>
             <p>
-              将 HCode provider 写入真实 <code>config/value/write</code>，新线程使用
+              将 HCode provider 写入真实 <code>config/value/write</code>，新任务使用
               <code> hcode:&lt;providerId&gt;</code>，通过 HCode Provider Key 接入。
             </p>
           </div>

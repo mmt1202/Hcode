@@ -18,6 +18,7 @@ export interface ComposerMention {
   kind: "command" | "file" | "mcp" | "skill" | "workspace" | "docs";
   label: string;
   value: string;
+  path?: string;
   range: { start: number; end: number };
 }
 
@@ -31,7 +32,7 @@ export interface ComposerDraft {
 export function attachmentFromPath(path: string): ComposerAttachment {
   const name = path.split(/[\\/]/).pop() ?? path;
   const extension = name.includes(".") ? name.split(".").pop()?.toLowerCase() ?? "" : "";
-  if (["gif", "jpeg", "jpg", "png", "webp"].includes(extension)) {
+  if (["avif", "bmp", "gif", "jpeg", "jpg", "png", "svg", "webp"].includes(extension)) {
     return { extension, kind: "image", name, path, previewUrl: null };
   }
   return { extension, kind: "file", name, path };

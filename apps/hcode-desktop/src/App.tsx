@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { parseHCodeDeepLink } from "./app-server/deepLinks";
 import { useAppServerRuntime } from "./app-server/useAppServerRuntime";
 import { AppShell } from "./features/layout/AppShell";
@@ -9,6 +9,7 @@ import {
 } from "./features/layout/recentWorkspaces";
 import { ProviderOnboarding } from "./features/settings/ProviderOnboarding";
 import { SettingsCenter } from "./features/settings/SettingsCenter";
+import { useBotGatewayRuntime } from "./features/bots/useBotGatewayRuntime";
 
 export default function App() {
   const [view, setView] = useState<"settings" | "workspace">("workspace");
@@ -17,6 +18,9 @@ export default function App() {
   const [workspaceViewOverride, setWorkspaceViewOverride] = useState<string | null>(null);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const runtime = useAppServerRuntime(workspaceCwdOverride ?? undefined);
+  const runtimeRef = useRef(runtime);
+  runtimeRef.current = runtime;
+  useBotGatewayRuntime(runtime);
   const latestDeepLink = runtime.connection.desktopRuntime?.pendingDeepLinks.at(-1) ?? null;
   const deepLinkTarget = latestDeepLink ? parseHCodeDeepLink(latestDeepLink) : null;
   const settingsPageFromDeepLink = deepLinkTarget?.type === "settings" ? deepLinkTarget.pageId : null;
@@ -58,11 +62,17 @@ export default function App() {
       }
       if (command === "newThread") {
         setView("workspace");
-        void runtime.startThread();
+        setWorkspaceViewOverride("transcript");
+        void runtimeRef.current.startThread();
         return;
       }
       if (command === "refreshRuntime") {
-        runtime.refresh();
+        runtimeRef.current.refresh();
+        return;
+      }
+      if (command === "commandPalette") {
+        setView("workspace");
+        window.dispatchEvent(new Event("hcode:commandPalette"));
         return;
       }
       if (command.startsWith("view:")) {
@@ -70,9 +80,9 @@ export default function App() {
         setView("workspace");
       }
     });
-  }, [runtime]);
+  }, []);
 
-  function openWorkspace(cwd: string | null, nextView = "projects") {
+  function openWorkspace(cwd: string | null, nextView = "transcript") {
     if (cwd?.trim()) {
       const workspaceRoot = cwd.trim();
       setWorkspaceCwdOverride(workspaceRoot);
@@ -95,7 +105,7 @@ export default function App() {
             setRecentWorkspaces(readRecentWorkspaces());
           }
           setOnboardingDismissed(true);
-          setWorkspaceViewOverride("projects");
+          setWorkspaceViewOverride("transcript");
           setView("workspace");
         }}
       />

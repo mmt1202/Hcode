@@ -34,7 +34,7 @@ export function ProjectAnalysisPage({ runtime }: { runtime: AppServerRuntimeCont
       <header className="workspace-page-header">
         <div>
           <h2>项目分析报告</h2>
-          <p>从真实线程、工作目录、配置层和 HCode settings 汇总项目状态；可直接调用真实 hcodeProject/analyze。</p>
+          <p>从真实任务、工作目录、配置层和 HCode settings 汇总项目状态；可直接调用真实 hcodeProject/analyze。</p>
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{workspaceRoot || "未选择工作区"}</span>
@@ -78,8 +78,8 @@ export function ProjectAnalysisPage({ runtime }: { runtime: AppServerRuntimeCont
           },
           {
             id: "thread",
-            label: thread?.title ?? "未选择线程",
-            meta: thread?.cwd ?? "选择或创建真实线程后显示工作目录。",
+            label: thread?.title ?? "未选择任务",
+            meta: thread?.cwd ?? "选择或创建真实任务后显示工作目录。",
             status: thread?.status ?? "waiting",
             badges: [thread?.modelProvider ?? runtime.config?.config.model_provider ?? "未配置 Provider"],
           },

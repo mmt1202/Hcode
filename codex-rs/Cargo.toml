@@ -42,10 +42,12 @@ members = [
     "core-skills",
     "hooks",
     "hcode-bot",
+    "hcode-bot-gateway",
     "hcode-cli",
     "hcode-docs",
     "hcode-harmony",
     "hcode-migration",
+    "hcode-memory",
     "hcode-provider",
     "hcode-secrets",
     "hcode-skills",
@@ -201,10 +203,13 @@ codex-file-watcher = { path = "file-watcher" }
 codex-git-utils = { path = "git-utils" }
 codex-hooks = { path = "hooks" }
 codex-hcode-bot = { path = "hcode-bot" }
+codex-hcode-bot-gateway = { path = "hcode-bot-gateway" }
+codex-hcode-collaboration = { path = "hcode-collaboration" }
 codex-hcode-cli = { path = "hcode-cli" }
 codex-hcode-docs = { path = "hcode-docs" }
 codex-hcode-harmony = { path = "hcode-harmony" }
 codex-hcode-migration = { path = "hcode-migration" }
+codex-hcode-memory = { path = "hcode-memory" }
 codex-hcode-provider = { path = "hcode-provider" }
 codex-hcode-secrets = { path = "hcode-secrets" }
 codex-hcode-skills = { path = "hcode-skills" }

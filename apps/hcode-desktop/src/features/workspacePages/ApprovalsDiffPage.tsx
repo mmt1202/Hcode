@@ -28,7 +28,7 @@ export function ApprovalsDiffPage({ runtime }: { runtime: AppServerRuntimeContro
   const reasoningItems = items.filter((item) => item.type === "reasoning");
   const toolActivityCount = commands.length + toolCalls.length;
   const traceCount = events.length + plans.length + reasoningItems.length;
-  const currentThreadLabel = runtime.selectedThread?.title ?? "未选择线程";
+  const currentThreadLabel = runtime.selectedThread?.title ?? "未选择任务";
   const [reviewState, setReviewState] = useState<string | null>(null);
   const [approvalState, setApprovalState] = useState<string | null>(null);
 
@@ -55,7 +55,7 @@ export function ApprovalsDiffPage({ runtime }: { runtime: AppServerRuntimeContro
       <header className="workspace-page-header">
         <div>
           <h2>工具与审批</h2>
-          <p>基于当前真实线程的 approval、diff 和命令执行项，提供 HCode 审批与 Review 工作流。</p>
+          <p>基于当前任务的审批、diff 和命令执行项，提供 HCode 审批与 Review 工作流。</p>
         </div>
         <div className="workspace-page-actions">
           <span className="settings-state-pill">{currentThreadLabel}</span>
@@ -90,7 +90,7 @@ export function ApprovalsDiffPage({ runtime }: { runtime: AppServerRuntimeContro
 
       <section className="settings-field-group">
         <h2>等待审批</h2>
-        {approvals.length === 0 ? <p className="integration-note">当前真实线程没有 approval 请求。</p> : null}
+        {approvals.length === 0 ? <p className="integration-note">当前任务没有审批请求。</p> : null}
         <div className="settings-data-list">
           {approvals.map((approval) => (
             <article className="settings-data-row" key={approval.id}>
@@ -135,7 +135,7 @@ export function ApprovalsDiffPage({ runtime }: { runtime: AppServerRuntimeContro
 
       <SettingsDataList
         title="Diff 预览"
-        emptyLabel="当前真实线程没有 diff 项。"
+        emptyLabel="当前任务没有 diff 项。"
         items={diffs.map((item) => ({
           id: item.id,
           label: item.filePath,
@@ -151,7 +151,7 @@ export function ApprovalsDiffPage({ runtime }: { runtime: AppServerRuntimeContro
 
       <SettingsDataList
         title="命令执行"
-        emptyLabel="当前真实线程没有命令执行项。"
+        emptyLabel="当前任务没有命令执行项。"
         items={commands.map((item) => ({
           id: item.id,
           label: item.command,
@@ -168,7 +168,7 @@ export function ApprovalsDiffPage({ runtime }: { runtime: AppServerRuntimeContro
 
       <SettingsDataList
         title="工具调用"
-        emptyLabel="当前真实线程没有 MCP、动态工具、协作 Agent 或 Web Search 调用。"
+        emptyLabel="当前任务没有 MCP、动态工具、协作 Agent 或 Web Search 调用。"
         items={toolCalls.map((item) => ({
           id: item.id,
           label: item.name,
@@ -185,7 +185,7 @@ export function ApprovalsDiffPage({ runtime }: { runtime: AppServerRuntimeContro
 
       <SettingsDataList
         title="计划与推理"
-        emptyLabel="当前真实线程没有 plan 或 reasoning 项。"
+        emptyLabel="当前任务没有计划或推理项。"
         items={[...plans, ...reasoningItems].map((item) => ({
           id: `${item.type}-${item.id}`,
           label: item.type === "plan" ? "Plan" : "Reasoning",
@@ -197,7 +197,7 @@ export function ApprovalsDiffPage({ runtime }: { runtime: AppServerRuntimeContro
 
       <SettingsDataList
         title="运行事件"
-        emptyLabel="当前真实线程没有事件项。"
+        emptyLabel="当前任务没有事件项。"
         items={events.map((item) => ({
           id: item.id,
           label: item.title,
@@ -210,8 +210,8 @@ export function ApprovalsDiffPage({ runtime }: { runtime: AppServerRuntimeContro
       <section className="settings-field-group">
         <h2>Integration status</h2>
         <p className="integration-note">
-          当前页面消费 thread item、approval runtime 数据，并通过真实 <code>review/start</code> 启动 review。
-          Diff 明细、命令输出、工具调用、计划、推理、事件和审批状态都来自当前 app-server thread 数据。
+          当前页面消费 Codex task item 和 approval 运行数据，并通过真实 <code>review/start</code> 启动 review。
+          Diff 明细、命令输出、工具调用、计划、推理、事件和审批状态都来自当前任务。
         </p>
       </section>
     </div>

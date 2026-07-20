@@ -11,21 +11,22 @@ python := if os_family() == "windows" { "python" } else { "python3" }
 help:
     just -l
 
-# `codex`
-alias c := codex
-codex *args:
-    cargo run --bin codex -- {args}
+# HCode 统一入口：所有交互都通过 `hcode` 进行；`codex` 为内部引擎，不直接运行。
+alias c := hcode
+hcode *args:
+    cargo run --bin hcode -- {args}
 
-# `codex exec`
+# `hcode exec`（底层引擎由 hcode 拉起，无需直接调用 codex）
 exec *args:
-    cargo run --bin codex -- exec {args}
+    cargo run --bin hcode -- {args}
 
-# Start `codex exec-server` and run codex-tui.
+# 内部开发用：启动 exec-server 并运行 codex-tui（`codex` 由 HCode 内部拉起）。
+# 设置 HCODE_CODEX_INVOKED 以放行内部对 codex 引擎的调用。
 [no-cd]
 [positional-arguments]
 [unix]
 tui-with-exec-server *args:
-    {{ justfile_directory() }}/scripts/run_tui_with_exec_server.sh "$@"
+    HCODE_CODEX_INVOKED=1 {{ justfile_directory() }}/scripts/run_tui_with_exec_server.sh "$@"
 
 # Run the CLI version of the file-search crate.
 file-search *args:
@@ -35,10 +36,11 @@ file-search *args:
 code-mode-host *args:
     cargo run --bin codex-code-mode-host -- {args}
 
-# Build the CLI and run the app-server test client
+# 内部开发用：构建并运行 app-server 测试客户端（--codex-bin 指向内部引擎）。
+# 设置 HCODE_CODEX_INVOKED 以放行内部对 codex 引擎的调用。
 app-server-test-client *args:
     cargo build -p codex-cli
-    cargo run -p codex-app-server-test-client -- --codex-bin ./target/debug/codex {args}
+    HCODE_CODEX_INVOKED=1 cargo run -p codex-app-server-test-client -- --codex-bin ./target/debug/codex {args}
 
 # Format the justfile, Rust, Bazel/Starlark, Python SDK code, and Python scripts.
 fmt:
@@ -99,17 +101,8 @@ bench *args:
 bench-smoke:
     just bench -- --test
 
-# Build and run Codex from source using Bazel.
-# On Unix, use `[no-cd]` and `--run_under="cd $PWD &&"` to ensure Bazel runs
-# the command in the current working directory.
-[no-cd]
-[unix]
-bazel-codex *args:
-    bazel run //codex-rs/cli:codex --run_under="cd $PWD &&" -- "$@"
-
-[windows]
-bazel-codex *args:
-    bazel run //codex-rs/cli:codex --run_under='cd /d "{{ invocation_directory_native() }}" &&' -- @($args | Select-Object -Skip 1)
+# `codex` 为 HCode 内部引擎，不再提供独立的 bazel run 入口。
+# 多平台引擎产物请使用 `just build-for-release`（//codex-rs/cli:release_binaries）。
 
 # Build and run the standalone code-mode host from source using Bazel.
 [no-cd]

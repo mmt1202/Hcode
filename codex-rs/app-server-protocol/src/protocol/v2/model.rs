@@ -303,6 +303,138 @@ pub struct HcodeDocsSearchResponse {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
+pub struct HcodeDocsLicense {
+    pub identifier: String,
+    pub notice: Option<String>,
+    pub source_url: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsSource {
+    pub id: String,
+    pub root: PathBuf,
+    pub label: String,
+    pub license: HcodeDocsLicense,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeDocsUnavailableReason {
+    SourceMissing,
+    SourceNotDirectory,
+    EmptyQuery,
+    IndexMissing,
+    SourceNotRegistered,
+    CapacityExceeded,
+    RemoteAccessUnsupported,
+    InvalidDocument,
+    IoError,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsSourceRegisterParams {
+    pub source: HcodeDocsSource,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsSourceListParams {}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsSourceListResponse {
+    pub available: bool,
+    pub unavailable_reason: Option<HcodeDocsUnavailableReason>,
+    pub sources: Vec<HcodeDocsSource>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsIndexUpdateParams {
+    pub source_id: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsIndexOperationResponse {
+    pub available: bool,
+    pub unavailable_reason: Option<HcodeDocsUnavailableReason>,
+    pub source_id: Option<String>,
+    pub indexed: usize,
+    pub reused: usize,
+    pub removed: usize,
+    pub skipped_oversized: usize,
+    pub document_count: usize,
+    pub indexed_bytes: u64,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsIndexStatusParams {}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsIndexStatusResponse {
+    pub available: bool,
+    pub unavailable_reason: Option<HcodeDocsUnavailableReason>,
+    pub version: Option<u32>,
+    pub source_count: usize,
+    pub document_count: usize,
+    pub indexed_bytes: u64,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsLocalSearchParams {
+    pub query: String,
+    #[ts(optional = nullable)]
+    pub source_ids: Option<Vec<String>>,
+    #[ts(optional = nullable)]
+    pub project_context: Option<Vec<String>>,
+    #[ts(optional = nullable)]
+    pub limit: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsLocalSearchResult {
+    pub source_id: String,
+    pub relative_path: String,
+    pub title: String,
+    pub summary: String,
+    pub score: usize,
+    pub line: usize,
+    pub column: usize,
+    pub source_url: Option<String>,
+    pub license: HcodeDocsLicense,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDocsLocalSearchResponse {
+    pub available: bool,
+    pub unavailable_reason: Option<HcodeDocsUnavailableReason>,
+    pub query: String,
+    pub results: Vec<HcodeDocsLocalSearchResult>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
 pub struct HcodeProjectAnalyzeParams {
     pub project_root: PathBuf,
 }
@@ -324,6 +456,42 @@ pub struct HcodeProjectAnalyzeResponse {
     pub risks: Vec<String>,
     pub recommendations: Vec<String>,
     pub summary: String,
+    pub app_gallery_preflight: HcodeAppGalleryPreflightResponse,
+    pub device_workflow: HcodeDeviceWorkflowResponse,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeAppGalleryPreflightResponse {
+    /// Static project inspection only; this is never a publication approval.
+    pub release_ready: bool,
+    pub checks: Vec<HcodeAppGalleryCheck>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeAppGalleryCheck {
+    pub id: String,
+    pub status: String,
+    pub location: Option<String>,
+    pub message: String,
+    pub remediation: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeDeviceWorkflowResponse {
+    /// Tool discovery is performed by hcodeTools/detect before any planned action.
+    pub tool_status: String,
+    pub artifact_path: Option<String>,
+    pub bundle_name: Option<String>,
+    pub ability_name: Option<String>,
+    /// Every action must be submitted to hcodeTools/buildCommand and then the
+    /// existing Codex approval/exec path; this response never executes it.
+    pub actions: Vec<HcodeToolAction>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
@@ -742,7 +910,7 @@ pub struct HcodeSettingsReadResponse {
     pub toolchain_summary: String,
 }
 
-// HCode Migration skeleton generation
+// HCode semantic migration generation
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
@@ -752,6 +920,142 @@ pub struct HcodeMigrationGenerateParams {
     pub target_project: PathBuf,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeMigrationPatchKind {
+    CreateText,
+    CopyBinaryResource,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeMigrationContentEncoding {
+    Utf8,
+    Base64,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeMigrationPatchCandidate {
+    pub target_path: String,
+    pub source_path: Option<String>,
+    pub kind: HcodeMigrationPatchKind,
+    pub encoding: HcodeMigrationContentEncoding,
+    pub content: String,
+    pub requirement_ids: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeMigrationBuildStage {
+    InstallDependencies,
+    Clean,
+    Compile,
+    Package,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeMigrationBuildCommand {
+    pub stage: HcodeMigrationBuildStage,
+    pub program: String,
+    pub args: Vec<String>,
+    pub cwd: String,
+    pub requires_approval: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeMigrationBuildFeedbackParams {
+    pub source_root: PathBuf,
+    pub target_project: PathBuf,
+    pub stage: HcodeMigrationBuildStage,
+    #[ts(optional = nullable)]
+    pub exit_code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeMigrationBuildDiagnostic {
+    pub kind: String,
+    pub severity: String,
+    pub code: Option<String>,
+    pub message: String,
+    pub source_path: Option<String>,
+    pub line: Option<u32>,
+    pub patch_guidance: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeMigrationBuildFeedbackResponse {
+    pub stage: HcodeMigrationBuildStage,
+    pub exit_code: Option<i32>,
+    pub succeeded: bool,
+    pub diagnostics: Vec<HcodeMigrationBuildDiagnostic>,
+    /// Canonical generated files implicated by diagnostics and differing from disk.
+    /// Applying them still requires the normal Patch approval flow.
+    pub patch_candidates: Vec<HcodeMigrationPatchCandidate>,
+    pub summary: String,
+    pub commands_executed: bool,
+    pub writes_applied: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum HcodeMigrationVisualReviewStatus {
+    Pending,
+    Matched,
+    Different,
+    AcceptedDifference,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeMigrationVisualComparison {
+    pub source_path: String,
+    pub target_path: String,
+    pub source_semantics: Vec<String>,
+    pub target_semantics: Vec<String>,
+    pub interaction_semantics: Vec<String>,
+    pub review_checklist: Vec<String>,
+    pub status: HcodeMigrationVisualReviewStatus,
+    pub reviewer_note: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeMigrationPlatformCapability {
+    pub source_path: String,
+    pub capability: String,
+    pub source_api: String,
+    pub harmony_api: String,
+    pub permission: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct HcodeMigrationRequirementCoverage {
+    pub requirement_id: String,
+    pub generated_file_count: usize,
+    pub evidence: Vec<String>,
+}
+
+/// Compatibility view for clients that only understand UTF-8 file candidates.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
@@ -764,6 +1068,17 @@ pub struct HcodeMigrationSkeletonFile {
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
 pub struct HcodeMigrationGenerateResponse {
+    /// Canonical migration output. Applying these entries requires the normal Patch approval flow.
+    pub patch_candidates: Vec<HcodeMigrationPatchCandidate>,
+    pub patch_candidate_count: usize,
+    /// UTF-8 compatibility projection of `patch_candidates` for older clients.
     pub files: Vec<HcodeMigrationSkeletonFile>,
     pub file_count: usize,
+    pub platform_capabilities: Vec<HcodeMigrationPlatformCapability>,
+    /// Suggested commands only. Generation never executes these commands.
+    pub build_commands: Vec<HcodeMigrationBuildCommand>,
+    pub build_status: String,
+    pub visual_comparisons: Vec<HcodeMigrationVisualComparison>,
+    pub coverage: Vec<HcodeMigrationRequirementCoverage>,
+    pub writes_applied: bool,
 }

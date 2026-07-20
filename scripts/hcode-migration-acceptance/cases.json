@@ -1,0 +1,37 @@
+{
+  "android": {
+    "directory": "android-taskboard",
+    "sourceStack": "android",
+    "minimums": { "pages": 2, "resources": 1, "routes": 1 },
+    "requiredTargetPatterns": [
+      { "pattern": "entry/src/main/ets/pages/*.ets", "minimum": 2 }, { "pattern": "entry/src/main/ets/components/*.ets", "minimum": 1 },
+      { "pattern": "entry/src/main/ets/state/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/ets/api/*.ets", "minimum": 1 },
+      { "pattern": "entry/src/main/resources/base/profile/main_pages.json", "minimum": 1 }, { "pattern": "entry/src/main/resources/base/media/*", "minimum": 1 }
+    ],
+    "artifactGlobs": ["entry/build/default/outputs/default/*.hap", "entry/build/outputs/**/*.hap"]
+  },
+  "react-native": {
+    "directory": "react-native-taskboard", "sourceStack": "reactNative",
+    "minimums": { "pages": 2, "resources": 1, "routes": 1 },
+    "requiredTargetPatterns": [{ "pattern": "entry/src/main/ets/pages/*.ets", "minimum": 2 }, { "pattern": "entry/src/main/ets/components/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/ets/state/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/ets/api/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/resources/base/profile/main_pages.json", "minimum": 1 }, { "pattern": "entry/src/main/resources/base/media/*", "minimum": 1 }],
+    "artifactGlobs": ["entry/build/default/outputs/default/*.hap", "entry/build/outputs/**/*.hap"]
+  },
+  "flutter": {
+    "directory": "flutter-taskboard", "sourceStack": "flutter",
+    "minimums": { "pages": 2, "resources": 1, "routes": 1 },
+    "requiredTargetPatterns": [{ "pattern": "entry/src/main/ets/pages/*.ets", "minimum": 2 }, { "pattern": "entry/src/main/ets/components/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/ets/state/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/ets/api/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/resources/base/profile/main_pages.json", "minimum": 1 }, { "pattern": "entry/src/main/resources/base/media/*", "minimum": 1 }],
+    "artifactGlobs": ["entry/build/default/outputs/default/*.hap", "entry/build/outputs/**/*.hap"]
+  },
+  "miniprogram": {
+    "directory": "miniprogram-taskboard", "sourceStack": "miniProgram",
+    "minimums": { "pages": 2, "resources": 1, "routes": 1 },
+    "requiredTargetPatterns": [{ "pattern": "entry/src/main/ets/pages/*.ets", "minimum": 2 }, { "pattern": "entry/src/main/ets/components/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/ets/state/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/ets/api/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/resources/base/profile/main_pages.json", "minimum": 1 }, { "pattern": "entry/src/main/resources/base/media/*", "minimum": 1 }],
+    "artifactGlobs": ["entry/build/default/outputs/default/*.hap", "entry/build/outputs/**/*.hap"]
+  },
+  "h5": {
+    "directory": "h5-taskboard", "sourceStack": "webH5",
+    "minimums": { "pages": 2, "resources": 1, "routes": 1 },
+    "requiredTargetPatterns": [{ "pattern": "entry/src/main/ets/pages/*.ets", "minimum": 2 }, { "pattern": "entry/src/main/ets/components/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/ets/state/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/ets/api/*.ets", "minimum": 1 }, { "pattern": "entry/src/main/resources/base/profile/main_pages.json", "minimum": 1 }, { "pattern": "entry/src/main/resources/base/media/*", "minimum": 1 }],
+    "artifactGlobs": ["entry/build/default/outputs/default/*.hap", "entry/build/outputs/**/*.hap"]
+  }
+}

@@ -70,7 +70,7 @@ export function MigrationSettingsPanel({ runtime }: { runtime: AppServerRuntimeC
           {
             id: "source-workspace",
             label: "Source workspace",
-            meta: sourceRoot || "选择真实线程后显示源项目路径。",
+            meta: sourceRoot || "选择真实任务后显示源项目路径。",
             status: runtime.selectedThread ? "selected" : "waiting",
             badges: ["workspace"],
           },
@@ -169,7 +169,7 @@ export function AppGallerySettingsPanel({ runtime }: { runtime: AppServerRuntime
           {
             id: "workspace",
             label: "Workspace",
-            meta: runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未选择真实线程。",
+            meta: runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? "未选择真实任务。",
             status: runtime.selectedThread ? "selected" : "waiting",
             badges: ["project"],
           },

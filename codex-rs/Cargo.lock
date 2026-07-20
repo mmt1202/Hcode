@@ -1991,8 +1991,10 @@ dependencies = [
  "codex-goal-extension",
  "codex-guardian",
  "codex-hcode-bot",
+ "codex-hcode-collaboration",
  "codex-hcode-docs",
  "codex-hcode-harmony",
+ "codex-hcode-memory",
  "codex-hcode-migration",
  "codex-hcode-provider",
  "codex-hcode-secrets",
@@ -3192,7 +3194,31 @@ name = "codex-hcode-bot"
 version = "0.0.0"
 dependencies = [
  "serde",
+ "serde_json",
  "toml 0.9.11+spec-1.1.0",
+]
+
+[[package]]
+name = "codex-hcode-bot-gateway"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "base64 0.22.1",
+ "codex-app-server-client",
+ "codex-app-server-protocol",
+ "codex-hcode-bot",
+ "codex-hcode-secrets",
+ "hmac 0.12.1",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "toml 0.9.11+spec-1.1.0",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
@@ -3218,6 +3244,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "codex-hcode-collaboration"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "codex-hcode-docs"
 version = "0.0.0"
 dependencies = [
@@ -3235,6 +3269,17 @@ version = "0.0.0"
 dependencies = [
  "codex-utils-cargo-bin",
  "pretty_assertions",
+]
+
+[[package]]
+name = "codex-hcode-memory"
+version = "0.0.0"
+dependencies = [
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -3277,6 +3322,7 @@ dependencies = [
 name = "codex-hcode-tools"
 version = "0.0.0"
 dependencies = [
+ "codex-hcode-harmony",
  "pretty_assertions",
 ]
 

@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, screen } from "electron";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
+import { getStrictRuntimeSupervisorState, restartStrictRuntime } from "./strictRuntimeSupervisor.js";
 
 const CHANNEL = {
   checkpoint: "hcode:recovery:createUpgradeCheckpoint",
@@ -22,7 +23,7 @@ const MAX_RENDERER_RECOVERIES = 3;
 type RecoveryState = {
   mainCrashes: number[];
   rendererCrashes: Array<{ at: number; reason: string; exitCode: number }>;
-  runtimeRestarts: Array<{ at: number; pid: number }>;
+  runtimeRestarts: Array<{ at: number; previousPid: number | null; nextPid: number | null }>;
   lastHealthyLaunchAt: number | null;
 };
 
@@ -104,11 +105,17 @@ function attachWindowRecovery(window: BrowserWindow) {
   window.webContents.on("did-finish-load", () => { recoveryAttempts = 0; });
 }
 
+function normalizedPath(path: string) {
+  const resolved = existsSync(path) ? realpathSync(path) : resolve(path);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
 function allowedPath(path: string) {
   if (!isAbsolute(path)) return false;
-  const resolved = existsSync(path) ? realpathSync(path) : resolve(path);
-  const roots = [process.resourcesPath, app.getAppPath(), app.getPath("userData")].map((root) => existsSync(root) ? realpathSync(root) : resolve(root));
-  return roots.some((root) => resolved === root || resolved.startsWith(`${root}${process.platform === "win32" ? "\\" : "/"}`));
+  const resolved = normalizedPath(path);
+  const separator = process.platform === "win32" ? "\\" : "/";
+  const roots = [process.resourcesPath, app.getAppPath(), app.getPath("userData")].map(normalizedPath);
+  return roots.some((root) => resolved === root || resolved.startsWith(`${root}${separator}`));
 }
 
 function sha256(path: string) {
@@ -123,6 +130,7 @@ function verifyRuntimeIntegrity(input: { runtimePath: string; manifestPath: stri
   if (!existsSync(input.manifestPath)) return { valid: false, issues: [`Manifest 不存在：${input.manifestPath}`], sha256: sha256(input.runtimePath) };
   const manifest = readJson<Record<string, unknown>>(input.manifestPath, {});
   const issues: string[] = [];
+  if (manifest.schemaVersion !== 2) issues.push(`Manifest schema 必须为 2，实际为 ${String(manifest.schemaVersion)}`);
   if (manifest.platform !== input.platform) issues.push(`平台不匹配：manifest=${String(manifest.platform)} desktop=${input.platform}`);
   if (manifest.arch !== input.arch) issues.push(`架构不匹配：manifest=${String(manifest.arch)} desktop=${input.arch}`);
   const digest = sha256(input.runtimePath);
@@ -145,26 +153,27 @@ function diagnosticSnapshot() {
     process: { pid: process.pid, uptimeSeconds: process.uptime(), memory },
     windows: BrowserWindow.getAllWindows().map((window) => ({ id: window.id, visible: window.isVisible(), focused: window.isFocused(), maximized: window.isMaximized(), minimized: window.isMinimized(), destroyed: window.isDestroyed() })),
     recovery: readRecoveryState(),
+    runtimeSupervisor: getStrictRuntimeSupervisorState(),
   };
 }
 
 function registerIpc() {
   ipcMain.handle(CHANNEL.snapshot, () => diagnosticSnapshot());
-  ipcMain.handle(CHANNEL.getRecoveryState, () => readRecoveryState());
+  ipcMain.handle(CHANNEL.getRecoveryState, () => ({ ...readRecoveryState(), runtimeSupervisor: getStrictRuntimeSupervisorState() }));
   ipcMain.handle(CHANNEL.verifyRuntime, (_event, input) => verifyRuntimeIntegrity(input));
-  ipcMain.handle(CHANNEL.restartRuntime, (_event, pid: number) => {
-    if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) throw new Error("无效 Runtime PID");
-    process.kill(pid);
-    const state = readRecoveryState();
-    state.runtimeRestarts.push({ at: Date.now(), pid });
-    state.runtimeRestarts = state.runtimeRestarts.slice(-50);
-    writeRecoveryState(state);
-    sendRuntimeEvent({ type: "runtime-restart-requested", pid, at: Date.now() });
-    return { restarted: true };
+  ipcMain.handle(CHANNEL.restartRuntime, async () => {
+    const before = getStrictRuntimeSupervisorState();
+    const after = await restartStrictRuntime();
+    const recovery = readRecoveryState();
+    recovery.runtimeRestarts.push({ at: Date.now(), previousPid: before.pid, nextPid: after.pid });
+    recovery.runtimeRestarts = recovery.runtimeRestarts.slice(-50);
+    writeRecoveryState(recovery);
+    sendRuntimeEvent({ type: "runtime-restarted", before, after, at: Date.now() });
+    return { restarted: true, state: after };
   });
   ipcMain.handle(CHANNEL.checkpoint, (_event, metadata: Record<string, unknown> = {}) => {
     const path = join(recoveryDir(), UPGRADE_CHECKPOINT_FILE);
-    writeJsonAtomic(path, { schemaVersion: 1, createdAt: new Date().toISOString(), appVersion: app.getVersion(), metadata });
+    writeJsonAtomic(path, { schemaVersion: 1, createdAt: new Date().toISOString(), appVersion: app.getVersion(), runtimeSupervisor: getStrictRuntimeSupervisorState(), metadata });
     return { path };
   });
   ipcMain.handle(CHANNEL.exportDiagnostics, async () => {
@@ -198,6 +207,6 @@ export function installDesktopDiagnosticsAndRecovery() {
     state.lastHealthyLaunchAt = Date.now();
     state.mainCrashes = state.mainCrashes.filter((at) => Date.now() - at < CRASH_WINDOW_MS);
     writeRecoveryState(state);
-    sendRuntimeEvent({ type: "desktop-recovery-ready", at: Date.now() });
+    sendRuntimeEvent({ type: "desktop-recovery-ready", runtimeSupervisor: getStrictRuntimeSupervisorState(), at: Date.now() });
   });
 }

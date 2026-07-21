@@ -88,7 +88,7 @@ export function PermissionsPreferencesSettings({ runtime }: { runtime: AppServer
       <label className="settings-wide-control"><span>可写目录，每行一个</span><textarea value={writableRoots} onChange={(event) => setWritableRoots(event.target.value)} /></label>
     </div>
     <div className="settings-toggle-list"><label><input type="checkbox" checked={networkAccess} onChange={(event) => setNetworkAccess(event.target.checked)} /><span>允许 workspace-write 任务访问网络</span></label></div>
-    {runtime.configRequirements?.requirements.allowManagedHooksOnly ? <p className="settings-error-note">企业策略只允许 Managed Hooks。</p> : null}
+    {runtime.configRequirements?.requirements?.allowManagedHooksOnly ? <p className="settings-error-note">企业策略只允许 Managed Hooks。</p> : null}
     {status ? <p className="integration-note">{status}</p> : null}
   </section></div>;
 }

@@ -10,12 +10,24 @@ The active HCode Desktop product is now `apps/hcode-desktop`. The legacy client 
 | Memory safe import/export | `MemoryCenterPage.tsx` | 4 MiB / 200 item limits, scope validation, field validation, second-pass redaction |
 | Agent orchestration | `AgentOrchestrationPage.tsx` | real `thread/list`, `thread/resume`, existing approval handlers |
 | Collaboration and RBAC | `CollaborationCenterPage.tsx` | `hcodeCollaboration/*`; explicit Team ID and Actor ID |
-| Persistent notification inbox | `NotificationsCenterPage.tsx` | local durable inbox plus approval/runtime/automation reconciliation |
+| Persistent notification inbox | `NotificationsCenterPage.tsx` | local durable inbox plus approval/runtime/automation reconciliation and pre-persistence redaction |
 | Automation reliability | `ScheduledPage.tsx` | existing local CRUD/run plus `hcodeAutomation/state/read` and event export |
-| Migration build feedback | `MigrationPage.tsx` | `hcodeMigration/buildFeedback`; patch candidates still require existing approvals |
-| Crash/recovery/diagnostics | `electron/diagnosticsRecovery.ts` | local recovery state, consent-based redacted export |
+| Migration build feedback | `MigrationPage.tsx`, `src/features/migration/migrationRuntimeController.ts` | `hcodeMigration/buildFeedback`; patch candidates still require existing approvals |
+| Crash/recovery/diagnostics | `electron/diagnosticsRecovery.ts` | local recovery state, bounded renderer recovery, consent-based redacted export |
 | Strict Runtime supervision | `electron/strictRuntimeSupervisor.ts` | loopback allocation, port probe, manifest and SHA-256 verification, bounded restart window |
 | Signed release engineering | `scripts/release/*`, release workflow | six target matrix, signature evidence, update manifests, rollback plans |
+
+## Local validation
+
+From the repository root, run one of these commands:
+
+```text
+pnpm --dir apps/hcode-desktop validate:migration
+pnpm --dir apps/hcode-desktop validate:migration:runtime
+pnpm --dir apps/hcode-desktop validate:migration:pack
+```
+
+The first command runs a frozen workspace install, TypeScript checks, Vitest, Renderer/Electron build, and release input preflight. The second also builds and verifies the staged HCode Runtime and its SHA-256 manifest. The third additionally creates an unpacked desktop package. Each run writes a JSON evidence file under `apps/hcode-desktop/electron/release/validation/`.
 
 ## Legacy-client retirement gates
 

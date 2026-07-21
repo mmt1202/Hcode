@@ -27,14 +27,9 @@ export function TelemetrySettings({ runtime }: { runtime: AppServerRuntimeContro
         filePath: null,
         keyPath: "analytics",
         mergeStrategy: "replace",
-        value: {
-          enabled: settings.telemetry.enabled,
-          error_reports: settings.telemetry.enabled && settings.telemetry.errorReports,
-          performance: settings.telemetry.enabled && settings.telemetry.performance,
-          usage: settings.telemetry.enabled && settings.telemetry.usage,
-        },
+        value: { enabled: settings.telemetry.enabled },
       });
-      setStatus("遥测设置已保存；关闭总开关时所有子项均停止");
+      setStatus("遥测总开关已写入 Runtime；分类开关已保存为桌面端采集策略");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "遥测设置保存失败");
     }
@@ -42,20 +37,20 @@ export function TelemetrySettings({ runtime }: { runtime: AppServerRuntimeContro
 
   return <div className="settings-form-surface">
     <section className="settings-field-group">
-      <header className="settings-card-header"><div><h2>遥测与质量数据</h2><p>默认关闭。只控制聚合错误、性能和用量信号，不上传 Prompt、文件内容、API Key 或工作区路径。</p></div><button type="button" onClick={() => void save()}>保存隐私设置</button></header>
+      <header className="settings-card-header"><div><h2>遥测与质量数据</h2><p>默认关闭。Runtime 使用正式 analytics.enabled 总开关，桌面端分类策略决定允许采集哪些聚合信号。</p></div><button type="button" onClick={() => void save()}>保存隐私设置</button></header>
       <div className="settings-toggle-list">
         <label><input type="checkbox" checked={settings.telemetry.enabled} onChange={(event) => setSettings((current) => ({ ...current, telemetry: { ...current.telemetry, enabled: event.target.checked } }))} /><span>启用聚合遥测</span></label>
-        <label><input type="checkbox" disabled={!settings.telemetry.enabled} checked={settings.telemetry.errorReports} onChange={(event) => setSettings((current) => ({ ...current, telemetry: { ...current.telemetry, errorReports: event.target.checked } }))} /><span>发送脱敏错误分类和崩溃计数</span></label>
-        <label><input type="checkbox" disabled={!settings.telemetry.enabled} checked={settings.telemetry.performance} onChange={(event) => setSettings((current) => ({ ...current, telemetry: { ...current.telemetry, performance: event.target.checked } }))} /><span>发送启动耗时和 Runtime 延迟区间</span></label>
-        <label><input type="checkbox" disabled={!settings.telemetry.enabled} checked={settings.telemetry.usage} onChange={(event) => setSettings((current) => ({ ...current, telemetry: { ...current.telemetry, usage: event.target.checked } }))} /><span>发送功能使用计数，不发送内容</span></label>
+        <label><input type="checkbox" disabled={!settings.telemetry.enabled} checked={settings.telemetry.errorReports} onChange={(event) => setSettings((current) => ({ ...current, telemetry: { ...current.telemetry, errorReports: event.target.checked } }))} /><span>允许脱敏错误分类和崩溃计数</span></label>
+        <label><input type="checkbox" disabled={!settings.telemetry.enabled} checked={settings.telemetry.performance} onChange={(event) => setSettings((current) => ({ ...current, telemetry: { ...current.telemetry, performance: event.target.checked } }))} /><span>允许启动耗时和 Runtime 延迟区间</span></label>
+        <label><input type="checkbox" disabled={!settings.telemetry.enabled} checked={settings.telemetry.usage} onChange={(event) => setSettings((current) => ({ ...current, telemetry: { ...current.telemetry, usage: event.target.checked } }))} /><span>允许功能使用计数和 Token 聚合</span></label>
       </div>
       {status ? <p className="integration-note">{status}</p> : null}
     </section>
-    <section className="settings-field-group"><h2>将被收集的字段</h2><div className="settings-data-list">
-      <article className="settings-data-row"><div><strong>错误信号</strong><p>错误 scope、错误类别、客户端版本、Runtime 版本和发生次数。</p></div><span>{settings.telemetry.enabled && settings.telemetry.errorReports ? "enabled" : "disabled"}</span></article>
-      <article className="settings-data-row"><div><strong>性能信号</strong><p>启动、连接、工具调用的耗时区间，不包含命令和输出。</p></div><span>{settings.telemetry.enabled && settings.telemetry.performance ? "enabled" : "disabled"}</span></article>
-      <article className="settings-data-row"><div><strong>用量信号</strong><p>功能调用次数、Token 聚合和缓存命中率，不包含对话正文。</p></div><span>{settings.telemetry.enabled && settings.telemetry.usage ? "enabled" : "disabled"}</span></article>
-    </div></section>
+    <section className="settings-field-group"><h2>允许采集的字段</h2><div className="settings-data-list">
+      <article className="settings-data-row"><div><strong>错误信号</strong><p>错误 scope、错误类别、客户端版本、Runtime 版本和发生次数；不含错误正文。</p></div><span>{settings.telemetry.enabled && settings.telemetry.errorReports ? "enabled" : "disabled"}</span></article>
+      <article className="settings-data-row"><div><strong>性能信号</strong><p>启动、连接、工具调用的耗时区间；不含命令和输出。</p></div><span>{settings.telemetry.enabled && settings.telemetry.performance ? "enabled" : "disabled"}</span></article>
+      <article className="settings-data-row"><div><strong>用量信号</strong><p>功能调用次数、Token 聚合和缓存命中率；不含对话正文。</p></div><span>{settings.telemetry.enabled && settings.telemetry.usage ? "enabled" : "disabled"}</span></article>
+    </div><p className="integration-note">无论开关状态如何，桌面端策略都禁止采集 Prompt、文件内容、API Key 和完整工作区路径。</p></section>
   </div>;
 }
 
@@ -129,7 +124,7 @@ export function DataExportSettings({ runtime }: { runtime: AppServerRuntimeContr
 
   return <div className="settings-form-surface">
     <section className="settings-field-group">
-      <header className="settings-card-header"><div><h2>数据导出</h2><p>通过系统保存对话框写出脱敏 JSON；不会导出加密 Secret 的真实值。</p></div></header>
+      <header className="settings-card-header"><div><h2>数据导出</h2><p>通过系统保存对话框写出脱敏 JSON；不会导出本机加密 Secret 的真实值。</p></div></header>
       <div className="settings-action-grid">
         <button type="button" onClick={() => void exportBundle("all")}><strong>导出全部 HCode 数据</strong><span>设置、配置引用、任务和当前工作区 Memory</span></button>
         <button type="button" onClick={() => void exportBundle("conversation")}><strong>导出当前任务</strong><span>当前 Thread、Turns 和运行状态</span></button>
@@ -157,7 +152,7 @@ export function UpdateSettings({ runtime }: { runtime: AppServerRuntimeControlle
   }
 
   async function check() {
-    setStatus("正在检查签名发布清单...");
+    setStatus("正在检查 HTTPS 发布清单...");
     try {
       const checked = await window.hcodeDesktop?.updateCheck?.({ channel: settings.updates.channel, manifestUrl: settings.updates.manifestUrl });
       if (!checked) throw new Error("桌面壳未提供更新能力");

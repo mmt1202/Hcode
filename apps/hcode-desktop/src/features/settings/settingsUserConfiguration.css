@@ -1,0 +1,204 @@
+:root {
+  --hcode-ui-font: Inter, system-ui, sans-serif;
+  --hcode-mono-font: "JetBrains Mono", Consolas, monospace;
+  --hcode-base-font-size: 14px;
+}
+
+:root[data-hcode-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-hcode-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-hcode-theme="dark"] body,
+:root[data-hcode-theme="dark"] #root {
+  background: #111827;
+  color: #e5e7eb;
+}
+
+:root[data-hcode-theme="dark"] .settings-window,
+:root[data-hcode-theme="dark"] .settings-center,
+:root[data-hcode-theme="dark"] .settings-nav,
+:root[data-hcode-theme="dark"] .settings-content,
+:root[data-hcode-theme="dark"] .settings-field-group,
+:root[data-hcode-theme="dark"] .settings-data-row {
+  background: #111827;
+  color: #e5e7eb;
+  border-color: #374151;
+}
+
+:root[data-hcode-theme="dark"] input,
+:root[data-hcode-theme="dark"] select,
+:root[data-hcode-theme="dark"] textarea {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #475569;
+}
+
+:root[data-hcode-density="compact"] .settings-field-group {
+  padding: 12px;
+}
+
+:root[data-hcode-density="compact"] .settings-data-row {
+  padding-block: 8px;
+}
+
+:root[data-hcode-status-bar="hidden"] .status-bar,
+:root[data-hcode-status-bar="hidden"] [data-hcode-status-bar] {
+  display: none !important;
+}
+
+.settings-window,
+.settings-window input,
+.settings-window button,
+.settings-window select,
+.settings-window textarea {
+  font-family: var(--hcode-ui-font);
+  font-size: var(--hcode-base-font-size);
+}
+
+.settings-code-block,
+.settings-toml-editor,
+.settings-window code {
+  font-family: var(--hcode-mono-font);
+}
+
+.settings-control-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-block: 14px;
+}
+
+.settings-control-grid > label,
+.settings-shortcut-list > label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.settings-control-grid label > span,
+.settings-shortcut-list label > span {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.settings-control-grid input,
+.settings-control-grid select,
+.settings-control-grid textarea,
+.settings-shortcut-list input {
+  box-sizing: border-box;
+  min-height: 38px;
+  width: 100%;
+}
+
+.settings-control-grid textarea {
+  min-height: 94px;
+  resize: vertical;
+}
+
+.settings-wide-control {
+  grid-column: 1 / -1;
+}
+
+.settings-input-action {
+  display: flex;
+  gap: 8px;
+}
+
+.settings-input-action input {
+  flex: 1;
+}
+
+.settings-toggle-list {
+  display: grid;
+  gap: 10px;
+  margin-block: 12px;
+}
+
+.settings-toggle-list > label {
+  align-items: center;
+  display: flex;
+  gap: 9px;
+}
+
+.settings-shortcut-list {
+  display: grid;
+  gap: 10px;
+  margin-block: 14px;
+}
+
+.settings-shortcut-list > label {
+  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(180px, 260px);
+}
+
+.settings-shortcut-list input {
+  cursor: pointer;
+  font-family: var(--hcode-mono-font);
+  text-align: center;
+}
+
+.settings-inline-action {
+  align-items: center;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  display: flex;
+  justify-content: space-between;
+  padding-block: 9px;
+}
+
+.settings-action-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: 14px;
+}
+
+.settings-action-grid > button {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 92px;
+  padding: 14px;
+  text-align: left;
+}
+
+.settings-action-grid > button span {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.settings-error-note {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
+  color: #b91c1c;
+  padding: 9px 11px;
+}
+
+.settings-danger-button {
+  border-color: rgba(220, 38, 38, 0.45) !important;
+  color: #b91c1c !important;
+}
+
+@media (max-width: 900px) {
+  .settings-control-grid,
+  .settings-action-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-wide-control {
+    grid-column: auto;
+  }
+
+  .settings-shortcut-list > label {
+    grid-template-columns: 1fr;
+  }
+}

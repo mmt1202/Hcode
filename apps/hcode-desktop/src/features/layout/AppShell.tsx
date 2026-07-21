@@ -22,6 +22,35 @@ import {
   type DesktopUserSettings,
 } from "../settings/desktopSettings";
 
+function isPathSeparator(code: number) {
+  return code === 47 || code === 92;
+}
+
+function stripLeadingSeparators(value: string) {
+  let index = 0;
+  while (index < value.length && isPathSeparator(value.charCodeAt(index))) index += 1;
+  return value.slice(index);
+}
+
+function stripTrailingSeparators(value: string) {
+  let index = value.length;
+  while (index > 0 && isPathSeparator(value.charCodeAt(index - 1))) index -= 1;
+  return value.slice(0, index);
+}
+
+function normalizePathSeparators(value: string, separator: string) {
+  return [...value].map((character) => isPathSeparator(character.charCodeAt(0)) ? separator : character).join("");
+}
+
+function isAbsolutePath(value: string) {
+  if (!value) return false;
+  if (isPathSeparator(value.charCodeAt(0))) return true;
+  return value.length >= 3
+    && /[A-Za-z]/.test(value[0] ?? "")
+    && value[1] === ":"
+    && isPathSeparator(value.charCodeAt(2));
+}
+
 export function AppShell({
   initialView,
   onOpenWorkspace,
@@ -170,9 +199,10 @@ export function AppShell({
       const detail = (event as CustomEvent<{ path: string; line?: number }>).detail;
       if (!detail?.path) return;
       const root = runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot;
-      const isAbsolute = /^(?:[A-Za-z]:[\/]|[/\]{2}|\/)/.test(detail.path);
       const separator = root?.includes("\\") ? "\\" : "/";
-      const path = !isAbsolute && root ? `${root.replace(/[\/]$/, "")}${separator}${detail.path.replace(/^[\/]/, "").replace(/[\/]/g, separator)}` : detail.path;
+      const path = !isAbsolutePath(detail.path) && root
+        ? `${stripTrailingSeparators(root)}${separator}${normalizePathSeparators(stripLeadingSeparators(detail.path), separator)}`
+        : detail.path;
       setInspectorTarget({ kind: "file", path, line: detail.line });
       setIsInspectorVisible(true);
     };

@@ -1,6 +1,5 @@
 packages:
   - apps/hcode-desktop
-  - codex-rs/apps/hcode-desktop
   - codex-cli
   - codex-rs/responses-api-proxy/npm
   - sdk/typescript

@@ -17,9 +17,8 @@ type Snapshot = {
 
 function nowSeconds() { return Math.floor(Date.now() / 1000); }
 function readIdentity() {
-  try {
-    return JSON.parse(localStorage.getItem("hcode:collaboration:identity") ?? "{}") as { teamId?: string; actorId?: string };
-  } catch { return {}; }
+  try { return JSON.parse(localStorage.getItem("hcode:collaboration:identity") ?? "{}") as { teamId?: string; actorId?: string }; }
+  catch { return {}; }
 }
 
 export function CollaborationCenterPage({ runtime }: { runtime: AppServerRuntimeController }) {
@@ -42,10 +41,7 @@ export function CollaborationCenterPage({ runtime }: { runtime: AppServerRuntime
   const canRead = Boolean(identity.teamId && identity.actorId && runtime.connection.status === "connected");
 
   const refresh = useCallback(async () => {
-    if (!canRead) {
-      setSnapshot(null);
-      return;
-    }
+    if (!canRead) { setSnapshot(null); return; }
     setStatus("正在读取协作 Runtime…");
     try {
       const response = await requestAdvancedRuntime<Snapshot>(runtime.connection.url, "hcodeCollaboration/read", identity);
@@ -79,8 +75,13 @@ export function CollaborationCenterPage({ runtime }: { runtime: AppServerRuntime
   }
 
   async function openThread(threadId: string) {
-    await requestAdvancedRuntime(runtime.connection.url, "thread/resume", { threadId });
-    await runtime.selectThread(threadId);
+    try {
+      await requestAdvancedRuntime(runtime.connection.url, "thread/resume", { threadId });
+      await runtime.selectThread(threadId);
+      window.dispatchEvent(new CustomEvent("hcode:navigate", { detail: "transcript" }));
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "打开远程任务失败");
+    }
   }
 
   function submitTeam(event: FormEvent) {
@@ -90,17 +91,14 @@ export function CollaborationCenterPage({ runtime }: { runtime: AppServerRuntime
 
   return <div className="advanced-runtime-page collaboration-center-page">
     <header className="workspace-page-header">
-      <div><h2>协作中心</h2><p>Team、RBAC、远程任务、共享审批和审计事件都通过真实 HCode Collaboration Runtime。</p></div>
+      <div><h2>协作中心</h2><p>Team、RBAC、远程任务、共享审批、Permission Denied 与审计事件都通过真实 HCode Collaboration Runtime。</p></div>
       <div className="workspace-page-actions"><button className="workspace-action-button" type="button" disabled={!canRead} onClick={() => void refresh()}><RefreshCw size={15} />刷新</button></div>
     </header>
     {status ? <p className="integration-note">{status}</p> : null}
 
     <section className="advanced-runtime-card">
       <header><div><h3>协作身份</h3><p>不再使用空的 teamId / actorId；身份由用户明确配置并持久化在本机。</p></div><Shield size={18} /></header>
-      <div className="advanced-runtime-form" style={{ marginTop: 12 }}>
-        <label><span>Team ID</span><input value={teamId} onChange={(event) => setTeamId(event.target.value)} placeholder="team-alpha" /></label>
-        <label><span>Actor ID</span><input value={actorId} onChange={(event) => setActorId(event.target.value)} placeholder="user@example.com" /></label>
-      </div>
+      <div className="advanced-runtime-form" style={{ marginTop: 12 }}><label><span>Team ID</span><input value={teamId} onChange={(event) => setTeamId(event.target.value)} placeholder="team-alpha" /></label><label><span>Actor ID</span><input value={actorId} onChange={(event) => setActorId(event.target.value)} placeholder="user@example.com" /></label></div>
       <div className="advanced-runtime-actions" style={{ marginTop: 12 }}><button type="button" disabled={!teamId.trim() || !actorId.trim()} onClick={saveIdentity}>保存并连接</button></div>
     </section>
 
@@ -112,7 +110,7 @@ export function CollaborationCenterPage({ runtime }: { runtime: AppServerRuntime
       <div className="advanced-runtime-metric"><span>审计事件</span><strong>{snapshot?.audit?.length ?? 0}</strong></div>
     </div>
 
-    {snapshot?.rejection ? <div className="advanced-runtime-note advanced-runtime-danger"><strong>{snapshot.rejection.code}</strong>：{snapshot.rejection.message}</div> : null}
+    {snapshot?.rejection ? <div className="advanced-runtime-note advanced-runtime-danger"><strong>{snapshot.rejection.code ?? "PERMISSION_DENIED"}</strong>：{snapshot.rejection.message}{snapshot.rejection.retryable ? "（可重试）" : ""}</div> : null}
 
     <div className="advanced-runtime-grid">
       <section className="advanced-runtime-card">
@@ -142,6 +140,11 @@ export function CollaborationCenterPage({ runtime }: { runtime: AppServerRuntime
     <section className="advanced-runtime-card">
       <header><div><h3>成员与权限</h3><p>真实团队成员列表</p></div></header>
       <div className="advanced-runtime-list">{(snapshot?.members ?? []).map((member) => <article className="advanced-runtime-row" key={member.id}><div className="advanced-runtime-row-main"><strong>{member.actorId}</strong><small>{member.id}</small></div><span className="advanced-runtime-badge">{member.role}</span></article>)}{!snapshot?.members?.length ? <div className="advanced-runtime-empty">暂无成员数据。</div> : null}</div>
+    </section>
+
+    <section className="advanced-runtime-card">
+      <header><div><h3>Remote Task</h3><p>团队共享的远程任务与真实 Thread 映射</p></div></header>
+      <div className="advanced-runtime-list">{(snapshot?.remoteTasks ?? []).map((task) => <article className="advanced-runtime-row" key={task.id}><div className="advanced-runtime-row-main"><strong>{task.id}</strong><small>{task.runtimeDescription || "未提供 Runtime 描述"}</small><code>{task.threadId} · requested by {task.requestedBy}</code></div><div className="advanced-runtime-actions"><span className="advanced-runtime-badge">remote</span><button type="button" onClick={() => void openThread(task.threadId)}>打开 / Resume</button></div></article>)}{!snapshot?.remoteTasks?.length ? <div className="advanced-runtime-empty">暂无远程任务。</div> : null}</div>
     </section>
 
     <section className="advanced-runtime-card">

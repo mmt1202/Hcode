@@ -66,23 +66,22 @@ export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeControll
     const bridge = window.hcodeDesktop;
     if (!bridge) return;
     try {
-      const info = await bridge.getRuntimeInfo();
-      if (!info.appServerProcessId) throw new Error("当前 app-server 不是桌面托管进程，不能由客户端重启");
-      await bridge.restartRuntime(info.appServerProcessId);
-      setStatus("Runtime 重启请求已提交；Supervisor 将按退避策略恢复连接");
+      await bridge.restartRuntime();
+      setStatus("Runtime 已由严格 Supervisor 重启；重启窗口计数与退避状态已记录");
+      await loadDesktopDiagnostics();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Runtime 重启失败");
     }
   }
 
   async function exportDiagnostics() {
-    const result = await window.hcodeDesktop?.exportDiagnostics();
-    setStatus(result?.exported ? `诊断已导出：${result.path}` : `未导出：${result?.reason ?? "不可用"}`);
+    const exported = await window.hcodeDesktop?.exportDiagnostics();
+    setStatus(exported?.exported ? `诊断已导出：${exported.path}` : `未导出：${exported?.reason ?? "不可用"}`);
   }
 
   async function createUpgradeCheckpoint() {
-    const result = await window.hcodeDesktop?.createUpgradeCheckpoint({ selectedThreadId: runtime.selectedThreadId, runtimeUrl: runtime.connection.url });
-    setStatus(result ? `升级恢复检查点已创建：${result.path}` : "检查点功能不可用");
+    const checkpoint = await window.hcodeDesktop?.createUpgradeCheckpoint({ selectedThreadId: runtime.selectedThreadId, runtimeUrl: runtime.connection.url });
+    setStatus(checkpoint ? `升级恢复检查点已创建：${checkpoint.path}` : "检查点功能不可用");
   }
 
   async function runDetect() {
@@ -138,9 +137,14 @@ export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeControll
     } catch (error) { setStatus(error instanceof Error ? error.message : "无法启动修复任务"); }
   }
 
+  const mainCrashes = Array.isArray(recoveryState?.mainCrashes) ? recoveryState.mainCrashes.length : "--";
+  const rendererCrashes = Array.isArray(recoveryState?.rendererCrashes) ? recoveryState.rendererCrashes.length : "--";
+  const runtimeRestarts = Array.isArray(recoveryState?.runtimeRestarts) ? recoveryState.runtimeRestarts.length : "--";
+  const supervisor = recoveryState?.runtimeSupervisor && typeof recoveryState.runtimeSupervisor === "object" ? recoveryState.runtimeSupervisor as Record<string, unknown> : null;
+
   return <div className="workspace-page diagnostics-page">
     <header className="workspace-page-header">
-      <div><h2>构建与桌面诊断</h2><p>同时覆盖 HarmonyOS 工具链诊断、主进程/Renderer 恢复、Runtime 完整性和脱敏诊断导出。</p></div>
+      <div><h2>构建与桌面诊断</h2><p>同时覆盖 HarmonyOS 工具链诊断、主进程/Renderer 恢复、严格 Runtime Supervisor、完整性和脱敏诊断导出。</p></div>
       <div className="workspace-page-actions">
         <button type="button" className="workspace-action-button" onClick={() => void loadDesktopDiagnostics()}>桌面诊断</button>
         <button type="button" className="workspace-action-button" onClick={() => void restartRuntime()}>重启 Runtime</button>
@@ -154,14 +158,17 @@ export function DiagnosticsPage({ runtime }: { runtime: AppServerRuntimeControll
 
     <div className="advanced-runtime-metrics">
       <div className="advanced-runtime-metric"><span>Runtime 完整性</span><strong>{integrity ? integrity.valid ? "通过" : "失败" : "未检查"}</strong></div>
-      <div className="advanced-runtime-metric"><span>主进程崩溃</span><strong>{Array.isArray(recoveryState?.mainCrashes) ? recoveryState.mainCrashes.length : "--"}</strong></div>
-      <div className="advanced-runtime-metric"><span>Renderer 崩溃</span><strong>{Array.isArray(recoveryState?.rendererCrashes) ? recoveryState.rendererCrashes.length : "--"}</strong></div>
-      <div className="advanced-runtime-metric"><span>Runtime 重启</span><strong>{Array.isArray(recoveryState?.runtimeRestarts) ? recoveryState.runtimeRestarts.length : "--"}</strong></div>
+      <div className="advanced-runtime-metric"><span>Supervisor</span><strong>{String(supervisor?.phase ?? "未读取")}</strong></div>
+      <div className="advanced-runtime-metric"><span>5 分钟重启</span><strong>{String(supervisor?.restartCountInWindow ?? "--")}</strong></div>
+      <div className="advanced-runtime-metric"><span>主进程崩溃</span><strong>{mainCrashes}</strong></div>
+      <div className="advanced-runtime-metric"><span>Renderer 崩溃</span><strong>{rendererCrashes}</strong></div>
+      <div className="advanced-runtime-metric"><span>手动重启</span><strong>{runtimeRestarts}</strong></div>
     </div>
     {integrity?.issues.length ? <div className="advanced-runtime-note advanced-runtime-danger">{integrity.issues.join("；")}</div> : null}
+    {supervisor?.lastError ? <div className="advanced-runtime-note advanced-runtime-danger">{String(supervisor.lastError)}</div> : null}
 
     <SettingsDataList title="Desktop recovery events" emptyLabel="尚未捕获桌面恢复事件。" items={runtimeEvents.map((event, index) => ({ id: `${String(event.type)}:${index}`, label: String(event.type ?? "runtime event"), meta: JSON.stringify(event), status: String(event.at ?? "--"), badges: ["desktop", "recovery"] }))} />
-    <SettingsDataList title="Desktop diagnostic snapshot" emptyLabel="点击“桌面诊断”读取脱敏快照。" items={desktopSnapshot ? [{ id: "desktop-snapshot", label: "Desktop snapshot", meta: String(desktopSnapshot.privacy ?? "脱敏诊断"), status: String(desktopSnapshot.generatedAt ?? "--"), details: [JSON.stringify(desktopSnapshot.app), JSON.stringify(desktopSnapshot.platform), JSON.stringify(desktopSnapshot.process)], badges: ["local", "redacted"] }] : []} />
+    <SettingsDataList title="Desktop diagnostic snapshot" emptyLabel="点击“桌面诊断”读取脱敏快照。" items={desktopSnapshot ? [{ id: "desktop-snapshot", label: "Desktop snapshot", meta: String(desktopSnapshot.privacy ?? "脱敏诊断"), status: String(desktopSnapshot.generatedAt ?? "--"), details: [JSON.stringify(desktopSnapshot.app), JSON.stringify(desktopSnapshot.platform), JSON.stringify(desktopSnapshot.process), JSON.stringify(desktopSnapshot.runtimeSupervisor)], badges: ["local", "redacted"] }] : []} />
 
     <SettingsDataList title="Toolchain reports" emptyLabel={runtime.errors["hcodeSettings/read"] ?? "app-server 当前没有返回工具链检测。"} items={reports.map((report) => ({ id: report.tool, label: report.tool, meta: (report.detected?.resolvedPath ?? report.candidateCommands.join(", ")) || "no candidate", status: report.status, details: [`Candidates: ${report.candidateCommands.join(", ") || "none"}`], badges: ["toolchain", report.status] }))} />
 

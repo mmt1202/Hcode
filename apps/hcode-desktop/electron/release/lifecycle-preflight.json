@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "install": {
+    "required": ["fresh-user-profile", "runtime-manifest-sha256-check", "protocol-and-file-association", "first-window-and-provider-setup"],
+    "result": "must-be-recorded-on-target-host"
+  },
+  "upgrade": {
+    "required": ["existing-user-data-preserved", "upgrade-recovery-checkpoint", "runtime-restart", "previous-version-artifact-retained"],
+    "result": "must-be-recorded-on-target-host"
+  },
+  "uninstall": {
+    "required": ["default-preserves-user-data", "optional-user-data-deletion-confirmed", "no-hcode-process-remains"],
+    "result": "must-be-recorded-on-target-host"
+  },
+  "rollback": {
+    "required": ["previous-stable-manifest-retained", "previous-stable-artifact-retained", "user-data-compatibility-confirmed", "channel-pointer-reverted"],
+    "result": "must-be-recorded-on-target-host",
+    "boundaries": ["plan-is-not-approval", "plan-does-not-change-channel-pointer", "plan-does-not-prove-user-data-compatibility", "plan-does-not-prove-target-host-health"]
+  }
+}

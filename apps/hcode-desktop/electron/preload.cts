@@ -9,6 +9,71 @@ import type {
 } from "../src/features/bots/botGatewayTypes.js";
 
 type HCodeDesktopPlatform = "aix" | "android" | "darwin" | "freebsd" | "haiku" | "linux" | "openbsd" | "sunos" | "win32" | "cygwin" | "netbsd";
+type RuntimeInfo = {
+  appId: string;
+  appName: string;
+  appVersion: string;
+  appServerManaged: boolean;
+  appServerOwnership: "unresolved" | "owned" | "external" | "unavailable";
+  appServerWsUrl: string;
+  appServerProcessId: number | null;
+  documentsPath: string;
+  exePath: string;
+  expectedRuntimePath: string;
+  homePath: string;
+  hcodeSkillsRoot: string;
+  isPackaged: boolean;
+  logsPath: string;
+  pendingDeepLinks: string[];
+  pendingWorkspaceFiles: string[];
+  platform: HCodeDesktopPlatform;
+  processId: number;
+  protocol: string;
+  protocolRegistered: boolean;
+  rendererMode: "development-url" | "packaged-file";
+  runtimeCommand: string;
+  runtimeCommandSource: "env" | "packaged" | "development" | "path";
+  runtimeExists: boolean;
+  runtimeManifest: {
+    arch: string;
+    binaries: string[];
+    hashes?: Record<string, string>;
+    platform: string;
+    profile: string;
+  } | null;
+  runtimeManifestPath: string;
+  runtimePlatformDir: string;
+  userDataPath: string;
+};
+
+type SupervisorState = {
+  phase?: "idle" | "starting" | "running" | "backoff" | "failed" | "stopped" | "external";
+  wsUrl?: string | null;
+  pid?: number | null;
+  runtimePath?: string | null;
+};
+
+async function getMergedRuntimeInfo(): Promise<RuntimeInfo> {
+  const [legacy, recovery] = await Promise.all([
+    ipcRenderer.invoke("hcode:getRuntimeInfo") as Promise<RuntimeInfo>,
+    ipcRenderer.invoke("hcode:recovery:state") as Promise<Record<string, unknown>>,
+  ]);
+  const supervisor = recovery.runtimeSupervisor && typeof recovery.runtimeSupervisor === "object"
+    ? recovery.runtimeSupervisor as SupervisorState
+    : null;
+  if (!supervisor?.phase) return legacy;
+  const external = supervisor.phase === "external";
+  const owned = ["idle", "starting", "running", "backoff"].includes(supervisor.phase);
+  return {
+    ...legacy,
+    appServerManaged: !external,
+    appServerOwnership: external ? "external" : owned ? "owned" : "unavailable",
+    appServerProcessId: typeof supervisor.pid === "number" ? supervisor.pid : null,
+    appServerWsUrl: supervisor.wsUrl || legacy.appServerWsUrl,
+    runtimeCommand: supervisor.runtimePath || legacy.runtimeCommand,
+    runtimeExists: supervisor.runtimePath ? true : legacy.runtimeExists,
+  };
+}
 
 export type HCodeDesktopBridge = {
   automationList: () => Promise<DesktopAutomation[]>;
@@ -21,10 +86,17 @@ export type HCodeDesktopBridge = {
   botSessionList: () => Promise<BotGatewaySession[]>;
   botSessionUpsert: (session: BotGatewaySession) => Promise<BotGatewaySession>;
   getAppServerWsUrl: () => Promise<string>;
+  getDiagnosticSnapshot: () => Promise<Record<string, unknown>>;
+  exportDiagnostics: () => Promise<{ exported: boolean; path?: string; reason?: string }>;
+  getRecoveryState: () => Promise<Record<string, unknown>>;
+  createUpgradeCheckpoint: (metadata?: Record<string, unknown>) => Promise<{ path: string }>;
+  restartRuntime: () => Promise<{ restarted: boolean; state?: Record<string, unknown> }>;
+  verifyRuntimeIntegrity: (input: { runtimePath: string; manifestPath: string; platform: string; arch: string }) => Promise<{ valid: boolean; issues: string[]; sha256: string | null; expectedSha256?: string | null }>;
   notify: (options: { body?: string; title?: string }) => Promise<{ shown: boolean; supported: boolean }>;
   onDeepLink: (listener: (links: string[]) => void) => () => void;
   onOpenFile: (listener: (paths: string[]) => void) => () => void;
   onMenuCommand: (listener: (command: string) => void) => () => void;
+  onRuntimeEvent: (listener: (payload: Record<string, unknown>) => void) => () => void;
   selectWorkspaceDirectory: () => Promise<string | null>;
   selectComposerFiles: () => Promise<string[]>;
   openPath: (path: string) => Promise<{ error: string | null }>;
@@ -33,45 +105,8 @@ export type HCodeDesktopBridge = {
   saveClipboardFile: (name: string, bytes: number[]) => Promise<string>;
   editCommand: (command: "copy" | "cut" | "paste" | "redo" | "selectAll" | "undo") => Promise<boolean>;
   quit: () => Promise<void>;
-  windowControl: (action: "close" | "maximize" | "minimize") => Promise<{
-    handled: boolean;
-    maximized: boolean;
-  }>;
-  getRuntimeInfo: () => Promise<{
-    appId: string;
-    appName: string;
-    appVersion: string;
-    appServerManaged: boolean;
-    appServerOwnership: "unresolved" | "owned" | "external" | "unavailable";
-    appServerWsUrl: string;
-    appServerProcessId: number | null;
-    documentsPath: string;
-    exePath: string;
-    expectedRuntimePath: string;
-    homePath: string;
-    hcodeSkillsRoot: string;
-    isPackaged: boolean;
-    logsPath: string;
-    pendingDeepLinks: string[];
-    pendingWorkspaceFiles: string[];
-    platform: HCodeDesktopPlatform;
-    processId: number;
-    protocol: string;
-    protocolRegistered: boolean;
-    rendererMode: "development-url" | "packaged-file";
-    runtimeCommand: string;
-    runtimeCommandSource: "env" | "packaged" | "development" | "path";
-    runtimeExists: boolean;
-    runtimeManifest: {
-      arch: string;
-      binaries: string[];
-      platform: string;
-      profile: string;
-    } | null;
-    runtimeManifestPath: string;
-    runtimePlatformDir: string;
-    userDataPath: string;
-  }>;
+  windowControl: (action: "close" | "maximize" | "minimize") => Promise<{ handled: boolean; maximized: boolean }>;
+  getRuntimeInfo: () => Promise<RuntimeInfo>;
 };
 
 const bridge: HCodeDesktopBridge = {
@@ -85,6 +120,12 @@ const bridge: HCodeDesktopBridge = {
   botSessionList: () => ipcRenderer.invoke("hcode:botSessionList") as Promise<BotGatewaySession[]>,
   botSessionUpsert: (botSession) => ipcRenderer.invoke("hcode:botSessionUpsert", botSession) as Promise<BotGatewaySession>,
   getAppServerWsUrl: () => ipcRenderer.invoke("hcode:getAppServerWsUrl") as Promise<string>,
+  getDiagnosticSnapshot: () => ipcRenderer.invoke("hcode:diagnostics:snapshot") as Promise<Record<string, unknown>>,
+  exportDiagnostics: () => ipcRenderer.invoke("hcode:diagnostics:export") as Promise<{ exported: boolean; path?: string; reason?: string }>,
+  getRecoveryState: () => ipcRenderer.invoke("hcode:recovery:state") as Promise<Record<string, unknown>>,
+  createUpgradeCheckpoint: (metadata) => ipcRenderer.invoke("hcode:recovery:createUpgradeCheckpoint", metadata ?? {}) as Promise<{ path: string }>,
+  restartRuntime: () => ipcRenderer.invoke("hcode:runtime:restart") as Promise<{ restarted: boolean; state?: Record<string, unknown> }>,
+  verifyRuntimeIntegrity: (input) => ipcRenderer.invoke("hcode:runtime:verifyIntegrity", input) as Promise<{ valid: boolean; issues: string[]; sha256: string | null; expectedSha256?: string | null }>,
   notify: (options) => ipcRenderer.invoke("hcode:notify", options) as Promise<{ shown: boolean; supported: boolean }>,
   onDeepLink: (listener) => {
     const handler = (_event: IpcRendererEvent, links: string[]) => listener(links);
@@ -101,6 +142,11 @@ const bridge: HCodeDesktopBridge = {
     ipcRenderer.on("hcode:menuCommand", handler);
     return () => ipcRenderer.off("hcode:menuCommand", handler);
   },
+  onRuntimeEvent: (listener) => {
+    const handler = (_event: IpcRendererEvent, payload: Record<string, unknown>) => listener(payload);
+    ipcRenderer.on("hcode:runtimeEvent", handler);
+    return () => ipcRenderer.off("hcode:runtimeEvent", handler);
+  },
   selectWorkspaceDirectory: () => ipcRenderer.invoke("hcode:selectWorkspaceDirectory") as Promise<string | null>,
   selectComposerFiles: () => ipcRenderer.invoke("hcode:selectComposerFiles") as Promise<string[]>,
   openPath: (path) => ipcRenderer.invoke("hcode:openPath", path) as Promise<{ error: string | null }>,
@@ -109,45 +155,8 @@ const bridge: HCodeDesktopBridge = {
   saveClipboardFile: (name, bytes) => ipcRenderer.invoke("hcode:saveClipboardFile", name, bytes) as Promise<string>,
   editCommand: (command) => ipcRenderer.invoke("hcode:editCommand", command) as Promise<boolean>,
   quit: () => ipcRenderer.invoke("hcode:quit") as Promise<void>,
-  windowControl: (action) => ipcRenderer.invoke("hcode:windowControl", action) as Promise<{
-    handled: boolean;
-    maximized: boolean;
-  }>,
-  getRuntimeInfo: () => ipcRenderer.invoke("hcode:getRuntimeInfo") as Promise<{
-    appId: string;
-    appName: string;
-    appVersion: string;
-    appServerManaged: boolean;
-    appServerOwnership: "unresolved" | "owned" | "external" | "unavailable";
-    appServerWsUrl: string;
-    appServerProcessId: number | null;
-    documentsPath: string;
-    exePath: string;
-    expectedRuntimePath: string;
-    homePath: string;
-    hcodeSkillsRoot: string;
-    isPackaged: boolean;
-    logsPath: string;
-    pendingDeepLinks: string[];
-    pendingWorkspaceFiles: string[];
-    platform: HCodeDesktopPlatform;
-    processId: number;
-    protocol: string;
-    protocolRegistered: boolean;
-    rendererMode: "development-url" | "packaged-file";
-    runtimeCommand: string;
-    runtimeCommandSource: "env" | "packaged" | "development" | "path";
-    runtimeExists: boolean;
-    runtimeManifest: {
-      arch: string;
-      binaries: string[];
-      platform: string;
-      profile: string;
-    } | null;
-    runtimeManifestPath: string;
-    runtimePlatformDir: string;
-    userDataPath: string;
-  }>,
+  windowControl: (action) => ipcRenderer.invoke("hcode:windowControl", action) as Promise<{ handled: boolean; maximized: boolean }>,
+  getRuntimeInfo: getMergedRuntimeInfo,
 };
 
 contextBridge.exposeInMainWorld("hcodeDesktop", bridge);

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "channels": {
+    "canary": { "updateFilePrefix": "canary", "promotionRequires": ["signed-artifacts", "target-host-smoke"] },
+    "beta": { "updateFilePrefix": "beta", "promotionRequires": ["canary-soak", "signed-artifacts", "target-host-smoke"] },
+    "stable": { "updateFilePrefix": "latest", "promotionRequires": ["beta-soak", "signed-artifacts", "target-host-smoke", "rollback-plan"] }
+  }
+}

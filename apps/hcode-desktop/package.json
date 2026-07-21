@@ -4,7 +4,7 @@
   "version": "0.1.4",
   "description": "HCode desktop client for real app-server, CodexCLI runtime, provider-key model routing, and HCode project automation.",
   "type": "module",
-  "main": "dist-electron/electron/main.js",
+  "main": "dist-electron/electron/bootstrap.js",
   "scripts": {
     "build": "pnpm desktop:build",
     "desktop:build": "tsc -p tsconfig.node.json && vite build",
@@ -32,7 +32,10 @@
     "sync:schema": "node ../../scripts/sync-app-server-schema.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false",
+    "validate:migration": "node scripts/validate-migration.mjs",
+    "validate:migration:runtime": "node scripts/validate-migration.mjs --runtime",
+    "validate:migration:pack": "node scripts/validate-migration.mjs --runtime --pack"
   },
   "build": {
     "appId": "dev.hcode.desktop",

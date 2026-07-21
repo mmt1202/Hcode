@@ -49,4 +49,11 @@ describe("memory safety boundaries", () => {
     const runtime = new MemoryRuntime("ws://127.0.0.1:4222");
     expect(() => runtime.previewImport(scope, JSON.stringify({ ...exportDocument(), formatVersion: 2 }))).toThrow(/formatVersion/);
   });
+
+  it("rejects malformed entry fields before any Runtime call", () => {
+    const runtime = new MemoryRuntime("ws://127.0.0.1:4222");
+    const malformed = exportDocument() as unknown as { formatVersion: number; entries: Array<Record<string, unknown>> };
+    malformed.entries[0].tags = "not-an-array";
+    expect(() => runtime.previewImport(scope, JSON.stringify(malformed))).toThrow(/必要字段|无效字段/);
+  });
 });

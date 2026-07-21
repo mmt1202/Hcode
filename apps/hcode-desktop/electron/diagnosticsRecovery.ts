@@ -90,19 +90,27 @@ function attachWindowRecovery(window: BrowserWindow) {
   window.on("move", saveBounds);
   window.on("resize", saveBounds);
 
-  let recoveryAttempts = 0;
+  if (app.isPackaged) {
+    window.webContents.on("devtools-opened", () => {
+      if (!window.isDestroyed()) window.webContents.closeDevTools();
+    });
+  }
+
   window.webContents.on("render-process-gone", (_event, details) => {
+    const now = Date.now();
     const state = readRecoveryState();
-    state.rendererCrashes.push({ at: Date.now(), reason: details.reason, exitCode: details.exitCode });
-    state.rendererCrashes = state.rendererCrashes.slice(-50);
+    const recent = state.rendererCrashes.filter((entry) => now - entry.at < CRASH_WINDOW_MS);
+    recent.push({ at: now, reason: details.reason, exitCode: details.exitCode });
+    state.rendererCrashes = [...state.rendererCrashes.filter((entry) => now - entry.at >= CRASH_WINDOW_MS), ...recent].slice(-50);
     writeRecoveryState(state);
-    sendRuntimeEvent({ type: "renderer-crash", reason: details.reason, exitCode: details.exitCode, at: Date.now() });
-    if (recoveryAttempts >= MAX_RENDERER_RECOVERIES || window.isDestroyed()) return;
-    const delay = Math.min(5000, 500 * 2 ** recoveryAttempts);
-    recoveryAttempts += 1;
+    sendRuntimeEvent({ type: "renderer-crash", reason: details.reason, exitCode: details.exitCode, attemptsInWindow: recent.length, at: now });
+    if (recent.length > MAX_RENDERER_RECOVERIES || window.isDestroyed()) {
+      sendRuntimeEvent({ type: "renderer-recovery-halted", reason: "crash-window-limit", attemptsInWindow: recent.length, at: now });
+      return;
+    }
+    const delay = Math.min(5000, 500 * 2 ** Math.max(0, recent.length - 1));
     setTimeout(() => { if (!window.isDestroyed()) window.webContents.reload(); }, delay);
   });
-  window.webContents.on("did-finish-load", () => { recoveryAttempts = 0; });
 }
 
 function normalizedPath(path: string) {
@@ -206,6 +214,7 @@ export function installDesktopDiagnosticsAndRecovery() {
     const state = readRecoveryState();
     state.lastHealthyLaunchAt = Date.now();
     state.mainCrashes = state.mainCrashes.filter((at) => Date.now() - at < CRASH_WINDOW_MS);
+    state.rendererCrashes = state.rendererCrashes.filter((entry) => Date.now() - entry.at < CRASH_WINDOW_MS).slice(-50);
     writeRecoveryState(state);
     sendRuntimeEvent({ type: "desktop-recovery-ready", runtimeSupervisor: getStrictRuntimeSupervisorState(), at: Date.now() });
   });

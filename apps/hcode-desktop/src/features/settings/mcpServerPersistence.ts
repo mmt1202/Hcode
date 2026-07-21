@@ -1,5 +1,8 @@
+import { requestAdvancedRuntime } from "../../app-server/advancedRuntimeClient";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import type { JsonValue } from "../../generated/app-server/serde_json/JsonValue";
+import type { ConfigBatchWriteParams } from "../../generated/app-server/v2/ConfigBatchWriteParams";
+import type { ConfigWriteResponse } from "../../generated/app-server/v2/ConfigWriteResponse";
 
 export type StoredMcpServer = {
   config: JsonValue;
@@ -42,20 +45,16 @@ export async function writeStoredMcpServers(
     (server.enabled ? active : disabled)[name] = server.config;
   }
 
-  await runtime.writeConfigValue({
+  const params: ConfigBatchWriteParams = {
+    edits: [
+      { keyPath: "mcp_servers", mergeStrategy: "replace", value: active },
+      { keyPath: "desktop.hcode_disabled_mcp_servers", mergeStrategy: "replace", value: disabled },
+    ],
     expectedVersion: null,
     filePath: null,
-    keyPath: "mcp_servers",
-    mergeStrategy: "replace",
-    value: active,
-  });
-  await runtime.writeConfigValue({
-    expectedVersion: null,
-    filePath: null,
-    keyPath: "desktop.hcode_disabled_mcp_servers",
-    mergeStrategy: "replace",
-    value: disabled,
-  });
+    reloadUserConfig: true,
+  };
+  await requestAdvancedRuntime<ConfigWriteResponse>(runtime.connection.url, "config/batchWrite", params);
   await runtime.reloadMcpServers();
   await runtime.refreshCapabilityState();
 }

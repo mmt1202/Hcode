@@ -11,10 +11,17 @@ interface HCodeDesktopBridge {
   botSessionList: () => Promise<import("./features/bots/botGatewayTypes").BotGatewaySession[]>;
   botSessionUpsert: (session: import("./features/bots/botGatewayTypes").BotGatewaySession) => Promise<import("./features/bots/botGatewayTypes").BotGatewaySession>;
   getAppServerWsUrl: () => Promise<string>;
+  getDiagnosticSnapshot: () => Promise<Record<string, unknown>>;
+  exportDiagnostics: () => Promise<{ exported: boolean; path?: string; reason?: string }>;
+  getRecoveryState: () => Promise<Record<string, unknown>>;
+  createUpgradeCheckpoint: (metadata?: Record<string, unknown>) => Promise<{ path: string }>;
+  restartRuntime: (pid: number) => Promise<{ restarted: boolean }>;
+  verifyRuntimeIntegrity: (input: { runtimePath: string; manifestPath: string; platform: string; arch: string }) => Promise<{ valid: boolean; issues: string[]; sha256: string | null; expectedSha256?: string | null }>;
   notify: (options: { body?: string; title?: string }) => Promise<{ shown: boolean; supported: boolean }>;
   onDeepLink: (listener: (links: string[]) => void) => () => void;
   onOpenFile: (listener: (paths: string[]) => void) => () => void;
   onMenuCommand: (listener: (command: string) => void) => () => void;
+  onRuntimeEvent: (listener: (payload: Record<string, unknown>) => void) => () => void;
   selectWorkspaceDirectory: () => Promise<string | null>;
   selectComposerFiles: () => Promise<string[]>;
   openPath: (path: string) => Promise<{ error: string | null }>;
@@ -23,10 +30,7 @@ interface HCodeDesktopBridge {
   saveClipboardFile: (name: string, bytes: number[]) => Promise<string>;
   editCommand: (command: "copy" | "cut" | "paste" | "redo" | "selectAll" | "undo") => Promise<boolean>;
   quit: () => Promise<void>;
-  windowControl: (action: "close" | "maximize" | "minimize") => Promise<{
-    handled: boolean;
-    maximized: boolean;
-  }>;
+  windowControl: (action: "close" | "maximize" | "minimize") => Promise<{ handled: boolean; maximized: boolean }>;
   getRuntimeInfo: () => Promise<{
     appId: string;
     appName: string;
@@ -55,6 +59,7 @@ interface HCodeDesktopBridge {
     runtimeManifest: {
       arch: string;
       binaries: string[];
+      hashes?: Record<string, string>;
       platform: string;
       profile: string;
     } | null;

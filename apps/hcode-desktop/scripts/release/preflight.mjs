@@ -2,9 +2,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { appRoot, argument, repositoryRoot, requireReadable, stagedRuntimeRoot, targetFor } from "./release-lib.mjs";
 
-const platform = argument("--platform");
-const arch = argument("--arch");
-if (!platform || !arch) throw new Error("Usage: preflight.mjs --platform <platform> --arch <arch>");
+const platform = argument("--platform", process.env.HCODE_DESKTOP_TARGET_PLATFORM ?? process.platform);
+const arch = argument("--arch", process.env.HCODE_DESKTOP_TARGET_ARCH ?? process.arch);
 const target = targetFor(platform, arch);
 const signingRequired = process.env.HCODE_RELEASE_SIGNING === "true";
 if (!["true", "false", undefined].includes(process.env.HCODE_RELEASE_SIGNING)) throw new Error("HCODE_RELEASE_SIGNING must be exactly true or false when set");

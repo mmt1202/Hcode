@@ -97,21 +97,9 @@ export function AppearancePreferencesSettings() {
     }
   }
 
-  function toggleStatusItem(item: string) {
-    setSettings((current) => ({
-      ...current,
-      appearance: {
-        ...current.appearance,
-        statusBarItems: current.appearance.statusBarItems.includes(item)
-          ? current.appearance.statusBarItems.filter((entry) => entry !== item)
-          : [...current.appearance.statusBarItems, item],
-      },
-    }));
-  }
-
   return <div className="settings-form-surface">
     <section className="settings-field-group">
-      <header className="settings-card-header"><div><h2>外观</h2><p>主题、字体、字号、缩放和密度会立即预览。</p></div><button type="button" disabled={!loaded} onClick={() => void save()}>保存外观</button></header>
+      <header className="settings-card-header"><div><h2>外观</h2><p>主题、字体、字号、缩放、密度和状态栏会立即预览。</p></div><button type="button" disabled={!loaded} onClick={() => void save()}>保存外观</button></header>
       <div className="settings-control-grid">
         <label><span>主题</span><select value={settings.appearance.theme} onChange={(event) => setSettings((current) => ({ ...current, appearance: { ...current.appearance, theme: event.target.value as DesktopUserSettings["appearance"]["theme"] } }))}><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
         <label><span>布局密度</span><select value={settings.appearance.density} onChange={(event) => setSettings((current) => ({ ...current, appearance: { ...current.appearance, density: event.target.value as DesktopUserSettings["appearance"]["density"] } }))}><option value="comfortable">舒适</option><option value="compact">紧凑</option></select></label>
@@ -121,7 +109,6 @@ export function AppearancePreferencesSettings() {
         <label><span>缩放 {Math.round(settings.appearance.zoom * 100)}%</span><input type="range" min="0.75" max="1.5" step="0.05" value={settings.appearance.zoom} onChange={(event) => setSettings((current) => ({ ...current, appearance: { ...current.appearance, zoom: Number(event.target.value) } }))} /></label>
       </div>
       <div className="settings-toggle-list"><label><input type="checkbox" checked={settings.appearance.showStatusBar} onChange={(event) => setSettings((current) => ({ ...current, appearance: { ...current.appearance, showStatusBar: event.target.checked } }))} /><span>显示状态栏</span></label></div>
-      <div className="settings-chip-row">{["runtime", "provider", "workspace", "usage", "git", "approvals"].map((item) => <button type="button" aria-pressed={settings.appearance.statusBarItems.includes(item)} key={item} onClick={() => toggleStatusItem(item)}>{item}</button>)}</div>
       {status ? <p className="integration-note">{status}</p> : null}
     </section>
   </div>;

@@ -18,6 +18,23 @@ type InboxRecord = {
 
 const STORAGE_KEY = "hcode:notifications:inbox:v1";
 const STORAGE_LIMIT = 500;
+const SENSITIVE_BLOCK = "[敏感内容已从通知摘要中移除]";
+const HIGH_RISK = [
+  /authorization\s*:\s*bearer/i,
+  /-----begin (?:openssh )?private key-----/i,
+  /(?:^|\W)(?:sk-|ghp_|github_pat_)[a-z0-9_-]+/i,
+];
+const ASSIGNMENT = /\b((?:api[_-]?key|apikey|password|passwd|secret|token)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s&,;]*)/gi;
+
+function safeSummary(value: unknown) {
+  const text = String(value ?? "").slice(0, 2000);
+  if (HIGH_RISK.some((pattern) => pattern.test(text))) return SENSITIVE_BLOCK;
+  return text.replace(ASSIGNMENT, (_match, prefix: string) => `${prefix}[REDACTED]`);
+}
+
+function safeIdentifier(value: unknown) {
+  return String(value ?? "unknown").replace(/[^a-zA-Z0-9._:-]/g, "_").slice(0, 180);
+}
 
 function isRecord(value: unknown): value is InboxRecord {
   if (!value || typeof value !== "object") return false;
@@ -34,20 +51,21 @@ function isRecord(value: unknown): value is InboxRecord {
 function readStored(): InboxRecord[] {
   try {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]") as unknown;
-    return Array.isArray(value) ? value.filter(isRecord).slice(0, STORAGE_LIMIT) : [];
+    return Array.isArray(value) ? value.filter(isRecord).map((item) => ({ ...item, title: safeSummary(item.title), detail: safeSummary(item.detail) })).slice(0, STORAGE_LIMIT) : [];
   } catch { return []; }
 }
 
 function mergeRecords(current: InboxRecord[], incoming: InboxRecord[]) {
   const map = new Map(current.map((item) => [item.id, item]));
   for (const item of incoming) {
-    const previous = map.get(item.id);
-    map.set(item.id, previous ? {
-      ...item,
+    const safe = { ...item, title: safeSummary(item.title), detail: safeSummary(item.detail) };
+    const previous = map.get(safe.id);
+    map.set(safe.id, previous ? {
+      ...safe,
       occurredAt: previous.occurredAt,
       read: previous.read,
-      resolved: previous.resolved || item.resolved,
-    } : item);
+      resolved: previous.resolved || safe.resolved,
+    } : safe);
   }
   return Array.from(map.values()).sort((left, right) => right.occurredAt - left.occurredAt).slice(0, STORAGE_LIMIT);
 }
@@ -60,10 +78,10 @@ export function NotificationsCenterPage({ runtime }: { runtime: AppServerRuntime
   useEffect(() => {
     const now = Date.now();
     const approvalRecords: InboxRecord[] = runtime.pendingApprovals.map((approval) => ({
-      id: `approval:${String(approval.id)}`,
+      id: `approval:${safeIdentifier(approval.id)}`,
       kind: "approval",
       title: approval.kind === "permissions" ? "权限审批" : approval.kind === "fileChange" ? "文件修改审批" : approval.kind === "command" ? "命令执行审批" : "交互请求",
-      detail: approval.description,
+      detail: safeSummary(approval.description),
       occurredAt: now,
       threadId: approval.threadId,
       approvalId: approval.id,
@@ -71,20 +89,21 @@ export function NotificationsCenterPage({ runtime }: { runtime: AppServerRuntime
       resolved: approval.status === "resolved",
     }));
     const runtimeErrors: InboxRecord[] = Object.entries(runtime.errors).map(([scope, detail]) => ({
-      id: `runtime:${scope}:${detail}`,
+      id: `runtime:${safeIdentifier(scope)}:${safeIdentifier(safeSummary(detail))}`,
       kind: "runtime-error",
-      title: `Runtime 错误 · ${scope}`,
-      detail,
+      title: `Runtime 错误 · ${safeSummary(scope)}`,
+      detail: safeSummary(detail),
       occurredAt: now,
       read: false,
       resolved: false,
     }));
     if (runtime.connection.status === "error") {
+      const connectionError = safeSummary(runtime.connection.errorMessage ?? "Runtime 未提供错误摘要");
       runtimeErrors.push({
-        id: `runtime:connection:${runtime.connection.errorMessage ?? "unknown"}`,
+        id: `runtime:connection:${safeIdentifier(connectionError)}`,
         kind: "runtime-error",
         title: "app-server 连接错误",
-        detail: runtime.connection.errorMessage ?? "Runtime 未提供错误摘要",
+        detail: connectionError,
         occurredAt: now,
         read: false,
         resolved: false,
@@ -109,10 +128,10 @@ export function NotificationsCenterPage({ runtime }: { runtime: AppServerRuntime
     try {
       const response = await requestAdvancedRuntime<{ events?: Array<{ eventId?: string; kind?: string; detail?: string; occurredAt?: number; threadId?: string | null }> }>(runtime.connection.url, "hcodeAutomation/event/export", { fromAt: null, toAt: null });
       const incoming: InboxRecord[] = (response.events ?? []).map((event, index) => ({
-        id: `automation:${event.eventId ?? index}`,
+        id: `automation:${safeIdentifier(event.eventId ?? index)}`,
         kind: "automation",
-        title: event.kind ?? "自动化事件",
-        detail: event.detail ?? "Runtime 未提供事件详情",
+        title: safeSummary(event.kind ?? "自动化事件"),
+        detail: safeSummary(event.detail ?? "Runtime 未提供事件详情"),
         occurredAt: (event.occurredAt ?? Math.floor(Date.now() / 1000)) * 1000,
         threadId: event.threadId,
         read: false,
@@ -121,7 +140,7 @@ export function NotificationsCenterPage({ runtime }: { runtime: AppServerRuntime
       setRecords((current) => mergeRecords(current, incoming));
       setStatus(`已同步 ${incoming.length} 条自动化事件`);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "自动化事件读取失败");
+      setStatus(error instanceof Error ? safeSummary(error.message) : "自动化事件读取失败");
     }
   }
 
@@ -136,7 +155,7 @@ export function NotificationsCenterPage({ runtime }: { runtime: AppServerRuntime
       update(record.id, { read: true });
       window.dispatchEvent(new CustomEvent("hcode:navigate", { detail: "transcript" }));
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "打开任务失败");
+      setStatus(error instanceof Error ? safeSummary(error.message) : "打开任务失败");
     }
   }
 
@@ -152,7 +171,7 @@ export function NotificationsCenterPage({ runtime }: { runtime: AppServerRuntime
 
   return <div className="advanced-runtime-page notifications-center-page">
     <header className="workspace-page-header">
-      <div><h2>通知收件箱</h2><p>持久化保存审批、Runtime 错误和自动化事件；敏感命令参数不会写入摘要。</p></div>
+      <div><h2>通知收件箱</h2><p>持久化保存审批、Runtime 错误和自动化事件；敏感命令参数、密钥和令牌会在写入前脱敏。</p></div>
       <div className="workspace-page-actions">
         <button className="workspace-action-button" type="button" onClick={() => void refreshAutomationEvents()}><RefreshCw size={15} />同步事件</button>
         <button className="workspace-action-button" type="button" onClick={() => setRecords((current) => current.map((item) => ({ ...item, read: true })))}><CheckCircle2 size={15} />全部已读</button>

@@ -7,6 +7,7 @@ import type {
   BotGatewayReplyRequest,
   BotGatewaySession,
 } from "../src/features/bots/botGatewayTypes.js";
+import type { DesktopUserSettings, UpdateArtifact, UpdateCheckResult } from "./userConfiguration.js";
 
 type HCodeDesktopPlatform = "aix" | "android" | "darwin" | "freebsd" | "haiku" | "linux" | "openbsd" | "sunos" | "win32" | "cygwin" | "netbsd";
 type RuntimeInfo = {
@@ -85,6 +86,13 @@ export type HCodeDesktopBridge = {
   botGatewayReply: (request: BotGatewayReplyRequest) => Promise<{ accepted: boolean }>;
   botSessionList: () => Promise<BotGatewaySession[]>;
   botSessionUpsert: (session: BotGatewaySession) => Promise<BotGatewaySession>;
+  settingsRead: () => Promise<DesktopUserSettings>;
+  settingsWrite: (settings: DesktopUserSettings) => Promise<DesktopUserSettings>;
+  updateCheck: (input: { channel?: string; manifestUrl?: string }) => Promise<UpdateCheckResult>;
+  updateDownload: (artifact: UpdateArtifact) => Promise<{ downloaded: boolean; path: string; sha512: string }>;
+  updateInstall: (path: string) => Promise<{ launched: boolean; path: string }>;
+  exportDataBundle: (input: { filename?: string; payload: unknown }) => Promise<{ exported: boolean; path?: string; reason?: string }>;
+  clearDesktopCache: (input: { cache?: boolean; serviceWorkers?: boolean; storage?: boolean }) => Promise<{ cleared: boolean; cache: boolean; storages: string[] }>;
   getAppServerWsUrl: () => Promise<string>;
   getDiagnosticSnapshot: () => Promise<Record<string, unknown>>;
   exportDiagnostics: () => Promise<{ exported: boolean; path?: string; reason?: string }>;
@@ -97,6 +105,7 @@ export type HCodeDesktopBridge = {
   onOpenFile: (listener: (paths: string[]) => void) => () => void;
   onMenuCommand: (listener: (command: string) => void) => () => void;
   onRuntimeEvent: (listener: (payload: Record<string, unknown>) => void) => () => void;
+  onDesktopSettingsChanged: (listener: (settings: DesktopUserSettings) => void) => () => void;
   selectWorkspaceDirectory: () => Promise<string | null>;
   selectComposerFiles: () => Promise<string[]>;
   openPath: (path: string) => Promise<{ error: string | null }>;
@@ -119,6 +128,13 @@ const bridge: HCodeDesktopBridge = {
   botGatewayReply: (request) => ipcRenderer.invoke("hcode:botGatewayReply", request) as Promise<{ accepted: boolean }>,
   botSessionList: () => ipcRenderer.invoke("hcode:botSessionList") as Promise<BotGatewaySession[]>,
   botSessionUpsert: (botSession) => ipcRenderer.invoke("hcode:botSessionUpsert", botSession) as Promise<BotGatewaySession>,
+  settingsRead: () => ipcRenderer.invoke("hcode:settings:read") as Promise<DesktopUserSettings>,
+  settingsWrite: (settings) => ipcRenderer.invoke("hcode:settings:write", settings) as Promise<DesktopUserSettings>,
+  updateCheck: (input) => ipcRenderer.invoke("hcode:update:check", input) as Promise<UpdateCheckResult>,
+  updateDownload: (artifact) => ipcRenderer.invoke("hcode:update:download", artifact) as Promise<{ downloaded: boolean; path: string; sha512: string }>,
+  updateInstall: (path) => ipcRenderer.invoke("hcode:update:install", path) as Promise<{ launched: boolean; path: string }>,
+  exportDataBundle: (input) => ipcRenderer.invoke("hcode:data:export", input) as Promise<{ exported: boolean; path?: string; reason?: string }>,
+  clearDesktopCache: (input) => ipcRenderer.invoke("hcode:data:clearCache", input) as Promise<{ cleared: boolean; cache: boolean; storages: string[] }>,
   getAppServerWsUrl: () => ipcRenderer.invoke("hcode:getAppServerWsUrl") as Promise<string>,
   getDiagnosticSnapshot: () => ipcRenderer.invoke("hcode:diagnostics:snapshot") as Promise<Record<string, unknown>>,
   exportDiagnostics: () => ipcRenderer.invoke("hcode:diagnostics:export") as Promise<{ exported: boolean; path?: string; reason?: string }>,
@@ -146,6 +162,11 @@ const bridge: HCodeDesktopBridge = {
     const handler = (_event: IpcRendererEvent, payload: Record<string, unknown>) => listener(payload);
     ipcRenderer.on("hcode:runtimeEvent", handler);
     return () => ipcRenderer.off("hcode:runtimeEvent", handler);
+  },
+  onDesktopSettingsChanged: (listener) => {
+    const handler = (_event: IpcRendererEvent, settings: DesktopUserSettings) => listener(settings);
+    ipcRenderer.on("hcode:desktopSettingsChanged", handler);
+    return () => ipcRenderer.off("hcode:desktopSettingsChanged", handler);
   },
   selectWorkspaceDirectory: () => ipcRenderer.invoke("hcode:selectWorkspaceDirectory") as Promise<string | null>,
   selectComposerFiles: () => ipcRenderer.invoke("hcode:selectComposerFiles") as Promise<string[]>,

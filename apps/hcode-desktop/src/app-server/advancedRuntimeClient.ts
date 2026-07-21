@@ -85,11 +85,11 @@ async function connect(url: string): Promise<AdvancedRuntimeConnection> {
 export async function requestAdvancedRuntime<TResult = unknown>(
   url: string,
   method: string,
-  params: Record<string, unknown> = {},
+  params: object = {},
 ): Promise<TResult> {
   if (!url || url === "resolving") throw new Error("HCode app-server 尚未连接");
   const connection = await connect(url);
-  return connection.rpc.request<Record<string, unknown>, TResult>(method, params);
+  return connection.rpc.request<object, TResult>(method, params);
 }
 
 export function closeAdvancedRuntimeClient() {

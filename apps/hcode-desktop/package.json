@@ -4,7 +4,7 @@
   "version": "0.1.4",
   "description": "HCode desktop client for real app-server, CodexCLI runtime, provider-key model routing, and HCode project automation.",
   "type": "module",
-  "main": "dist-electron/electron/main.js",
+  "main": "dist-electron/electron/bootstrap.js",
   "scripts": {
     "build": "pnpm desktop:build",
     "desktop:build": "tsc -p tsconfig.node.json && vite build",

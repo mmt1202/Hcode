@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
+import type { JsonValue } from "../../../generated/app-server/serde_json/JsonValue";
 import { SettingsDataList } from "./SettingsDataList";
 
 type HookDraft = {
@@ -43,9 +44,9 @@ function decodeText(value: string) {
   return new TextDecoder().decode(Uint8Array.from(binary, (character) => character.charCodeAt(0)));
 }
 
-function parseManagedHooks(raw: string): HookDraft[] {
-  const value = JSON.parse(raw) as { hcodeDesktop?: { hooks?: HookDraft[] } };
-  return Array.isArray(value.hcodeDesktop?.hooks) ? value.hcodeDesktop.hooks : [];
+function parseDraftStore(raw: string): HookDraft[] {
+  const value = JSON.parse(raw) as { formatVersion?: number; hooks?: HookDraft[] };
+  return value.formatVersion === 1 && Array.isArray(value.hooks) ? value.hooks : [];
 }
 
 function hookCommand(path: string) {
@@ -55,21 +56,25 @@ function hookCommand(path: string) {
   return quoted;
 }
 
-function buildDocument(hooks: HookDraft[]) {
-  const active: Record<string, Array<{ matcher: string; hooks: Array<{ type: string; command: string; timeout: number }> }>> = {};
+function buildRuntimeHooks(hooks: HookDraft[]): JsonValue {
+  const active: Record<string, JsonValue> = {};
   for (const hook of hooks.filter((item) => item.enabled)) {
-    (active[fileEvent[hook.event] ?? hook.event] ??= []).push({
+    const event = fileEvent[hook.event] ?? hook.event;
+    const groups = Array.isArray(active[event]) ? active[event] as JsonValue[] : [];
+    groups.push({
       matcher: hook.matcher.trim() || "*",
       hooks: [{ type: "command", command: hookCommand(hook.scriptPath), timeout: hook.timeout }],
     });
+    active[event] = groups;
   }
-  return { description: "Managed by HCode Desktop", hooks: active, hcodeDesktop: { formatVersion: 1, hooks } };
+  return active;
 }
 
 export function HooksManagementSettings({ runtime }: { runtime: AppServerRuntimeController }) {
   const workspace = runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? "";
   const directory = workspace ? joinPath(workspace, ".hcode") : "";
-  const filePath = directory ? joinPath(directory, "hooks.json") : "";
+  const configPath = directory ? joinPath(directory, "config.toml") : "";
+  const draftStorePath = directory ? joinPath(directory, "desktop-hooks.json") : "";
   const [hooks, setHooks] = useState<HookDraft[]>([]);
   const [draft, setDraft] = useState<HookDraft>(emptyDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -77,28 +82,37 @@ export function HooksManagementSettings({ runtime }: { runtime: AppServerRuntime
   const runtimeHooks = useMemo(() => (runtime.hooks?.data ?? []).flatMap((entry) => entry.hooks.map((hook) => ({ entry, hook }))), [runtime.hooks]);
 
   async function load() {
-    if (!filePath) return setStatus("请先选择工作区");
+    if (!draftStorePath) return setStatus("请先选择工作区");
     try {
-      const response = await runtime.readFsFile({ path: filePath });
-      const next = parseManagedHooks(decodeText(response.dataBase64));
+      const response = await runtime.readFsFile({ path: draftStorePath });
+      const next = parseDraftStore(decodeText(response.dataBase64));
       setHooks(next);
       setStatus(`已读取 ${next.length} 个项目 Hook`);
     } catch {
       setHooks([]);
-      setStatus("当前项目尚未创建 HCode Hooks 配置");
+      setStatus("当前项目尚未创建 HCode Hook 配置");
     }
   }
-  useEffect(() => { void load(); }, [filePath]);
+  useEffect(() => { void load(); }, [draftStorePath]);
 
   async function persist(next: HookDraft[]) {
-    if (!workspace || !directory || !filePath) throw new Error("请先选择工作区");
+    if (!workspace || !directory || !configPath || !draftStorePath) throw new Error("请先选择工作区");
     if (next.some((hook) => !isSafeWorkspaceScript(workspace, hook.scriptPath))) throw new Error("Hook 只能引用当前工作区内的 js/mjs/cjs/ps1/sh 脚本，且路径不能包含 Shell 元字符");
     await runtime.createDirectory({ path: directory });
-    await runtime.writeFsFile({ path: filePath, dataBase64: encodeText(`${JSON.stringify(buildDocument(next), null, 2)}\n`) });
-    await runtime.writeConfigValue({ expectedVersion: null, filePath: null, keyPath: "hooks", mergeStrategy: "replace", value: filePath });
+    await runtime.writeFsFile({
+      path: draftStorePath,
+      dataBase64: encodeText(`${JSON.stringify({ formatVersion: 1, hooks: next }, null, 2)}\n`),
+    });
+    await runtime.writeConfigValue({
+      expectedVersion: null,
+      filePath: configPath,
+      keyPath: "hooks",
+      mergeStrategy: "replace",
+      value: buildRuntimeHooks(next),
+    });
     await runtime.refreshCapabilityState();
     setHooks(next);
-    setStatus(`Hooks 已保存到 ${filePath}`);
+    setStatus(`活动 Hook 已写入 ${configPath}；禁用草稿保存在 ${draftStorePath}`);
   }
 
   async function saveDraft() {
@@ -121,7 +135,7 @@ export function HooksManagementSettings({ runtime }: { runtime: AppServerRuntime
 
   return <div className="settings-form-surface">
     <section className="settings-field-group">
-      <header className="settings-card-header"><div><h2>项目 Hooks</h2><p>只允许引用当前工作区内的脚本文件；保存后写入 .hcode/hooks.json 并刷新 Runtime。</p></div><button type="button" onClick={() => { setDraft(emptyDraft); setEditingId(null); }}>新建 Hook</button></header>
+      <header className="settings-card-header"><div><h2>项目 Hooks</h2><p>活动 Hook 写入项目 .hcode/config.toml 的正式 HooksToml；禁用草稿单独保存，便于再次启用。</p></div><button type="button" onClick={() => { setDraft(emptyDraft); setEditingId(null); }}>新建 Hook</button></header>
       <div className="settings-control-grid">
         <label><span>事件</span><select value={draft.event} onChange={(event) => setDraft((current) => ({ ...current, event: event.target.value }))}>{events.map((event) => <option key={event} value={event}>{event}</option>)}</select></label>
         <label><span>Matcher</span><input value={draft.matcher} onChange={(event) => setDraft((current) => ({ ...current, matcher: event.target.value }))} /></label>
@@ -130,7 +144,7 @@ export function HooksManagementSettings({ runtime }: { runtime: AppServerRuntime
       </div>
       <div className="settings-toggle-list"><label><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft((current) => ({ ...current, enabled: event.target.checked }))} /><span>启用 Hook</span></label></div>
       <div className="settings-button-row"><button type="button" disabled={!workspace} onClick={() => void saveDraft()}>{editingId ? "保存修改" : "添加 Hook"}</button><button type="button" onClick={() => void load()}>重新读取</button></div>
-      <p className="integration-note">{filePath || "未选择工作区"}</p>
+      <p className="integration-note">Runtime 配置：{configPath || "未选择工作区"}</p>
       {runtime.configRequirements?.requirements?.allowManagedHooksOnly ? <p className="settings-error-note">企业策略只允许 Managed Hooks，项目 Hook 会被忽略。</p> : null}
       {status ? <p className="integration-note">{status}</p> : null}
     </section>

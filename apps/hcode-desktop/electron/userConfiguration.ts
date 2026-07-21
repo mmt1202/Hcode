@@ -372,14 +372,17 @@ function redactExport(value: unknown, key = ""): unknown {
 }
 
 async function exportDataBundle(input: { filename?: string; payload: unknown }) {
-  const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+  const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null;
   const defaultName = (input.filename || `hcode-export-${new Date().toISOString().slice(0, 10)}.json`)
     .replace(/[^a-zA-Z0-9._-]/g, "_");
-  const result = await dialog.showSaveDialog(parent ?? undefined, {
+  const options = {
     defaultPath: join(app.getPath("documents"), defaultName),
     filters: [{ name: "HCode JSON", extensions: ["json"] }],
     title: "导出 HCode 数据",
-  });
+  };
+  const result = parent
+    ? await dialog.showSaveDialog(parent, options)
+    : await dialog.showSaveDialog(options);
   if (result.canceled || !result.filePath) return { exported: false, reason: "cancelled" };
   const document = {
     formatVersion: 1,

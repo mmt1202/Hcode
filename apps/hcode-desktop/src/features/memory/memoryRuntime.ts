@@ -75,6 +75,17 @@ function safeEntry(entry: MemoryEntry): MemoryEntry {
   };
 }
 
+function validScope(value: unknown): value is MemoryScope {
+  if (!value || typeof value !== "object") return false;
+  const scope = value as Partial<MemoryScope>;
+  if (scope.kind === "workspace") return typeof scope.workspaceRoot === "string" && scope.workspaceRoot.length > 0;
+  return scope.kind === "project"
+    && typeof scope.workspaceRoot === "string"
+    && scope.workspaceRoot.length > 0
+    && typeof scope.projectId === "string"
+    && scope.projectId.length > 0;
+}
+
 function sameScope(left: MemoryScope, right: MemoryScope) {
   return left.kind === right.kind
     && left.workspaceRoot === right.workspaceRoot
@@ -86,6 +97,21 @@ function validateExport(value: unknown): asserts value is MemoryExportDocument {
   const candidate = value as Partial<MemoryExportDocument>;
   if (candidate.formatVersion !== 1 || !Array.isArray(candidate.entries)) throw new Error("仅支持 Memory formatVersion 1");
   if (candidate.entries.length > API_LIMIT) throw new Error("导入条目超过 200 条上限");
+  for (const entry of candidate.entries) {
+    if (!entry || typeof entry !== "object") throw new Error("导入条目格式无效");
+    const item = entry as Partial<MemoryEntry>;
+    if (typeof item.id !== "string" || item.id.length === 0
+      || typeof item.title !== "string"
+      || typeof item.content !== "string"
+      || !Array.isArray(item.tags) || !item.tags.every((tag) => typeof tag === "string")
+      || !validScope(item.scope)
+      || !["explicitUser", "imported"].includes(String(item.source))
+      || typeof item.createdAt !== "number" || !Number.isFinite(item.createdAt)
+      || typeof item.updatedAt !== "number" || !Number.isFinite(item.updatedAt)
+      || (item.archivedAt !== null && (typeof item.archivedAt !== "number" || !Number.isFinite(item.archivedAt)))) {
+      throw new Error("导入条目缺少必要字段或包含无效字段");
+    }
+  }
 }
 
 function fingerprint(value: string) {
@@ -107,6 +133,7 @@ export class MemoryRuntime {
       limit: API_LIMIT,
       includeArchived,
     });
+    if (!Array.isArray(response.data)) throw new Error("hcodeMemory/search 未返回有效 data 数组");
     const entries = response.data.map(safeEntry);
     const exact = entries.length < API_LIMIT;
     return {
@@ -185,10 +212,15 @@ export class MemoryRuntime {
   }
 
   async commitImport(scope: MemoryScope, preview: MemoryImportPreview) {
+    validateExport(preview.export);
+    for (const entry of preview.export.entries) {
+      if (!sameScope(entry.scope, scope)) throw new Error("导入确认内容包含目标 scope 之外的条目");
+    }
     const response = await requestAdvancedRuntime<{ imported: MemoryEntry[] }>(this.url, "hcodeMemory/import", {
       scope,
       export: preview.export,
     });
+    if (!Array.isArray(response.imported)) throw new Error("hcodeMemory/import 未返回有效 imported 数组");
     return response.imported.map(safeEntry);
   }
 }

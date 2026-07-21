@@ -70,8 +70,8 @@ export const desktopSettingsDefaults: DesktopUserSettings = {
   appearance: {
     theme: "system",
     density: "comfortable",
-    fontFamily: "Inter, system-ui, sans-serif",
-    monoFontFamily: "JetBrains Mono, Consolas, monospace",
+    fontFamily: "Aptos, Segoe UI Variable, Microsoft YaHei UI, sans-serif",
+    monoFontFamily: "Cascadia Code, SFMono-Regular, Consolas, monospace",
     fontSize: 14,
     zoom: 1,
     showStatusBar: true,
@@ -128,10 +128,12 @@ export function applyDesktopSettings(settings: DesktopUserSettings) {
   root.style.setProperty("--hcode-ui-font", settings.appearance.fontFamily);
   root.style.setProperty("--hcode-mono-font", settings.appearance.monoFontFamily);
   root.style.setProperty("--hcode-base-font-size", `${settings.appearance.fontSize}px`);
-  root.style.colorScheme = settings.appearance.theme === "system" ? "light dark" : settings.appearance.theme;
+  root.style.setProperty("--font-sans", settings.appearance.fontFamily);
+  root.style.setProperty("--font-mono", settings.appearance.monoFontFamily);
+  root.style.colorScheme = settings.appearance.theme === "system" ? "" : settings.appearance.theme;
   const bodyStyle = document.body.style as CSSStyleDeclaration & { zoom?: string };
   bodyStyle.zoom = String(settings.appearance.zoom);
-  document.body.style.fontFamily = settings.appearance.fontFamily;
+  document.body.style.fontFamily = "var(--font-sans)";
   document.body.style.fontSize = `${settings.appearance.fontSize}px`;
 }
 

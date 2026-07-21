@@ -10,6 +10,13 @@ interface HCodeDesktopBridge {
   botGatewayReply: (request: import("./features/bots/botGatewayTypes").BotGatewayReplyRequest) => Promise<{ accepted: boolean }>;
   botSessionList: () => Promise<import("./features/bots/botGatewayTypes").BotGatewaySession[]>;
   botSessionUpsert: (session: import("./features/bots/botGatewayTypes").BotGatewaySession) => Promise<import("./features/bots/botGatewayTypes").BotGatewaySession>;
+  settingsRead: () => Promise<import("./features/settings/desktopSettings").DesktopUserSettings>;
+  settingsWrite: (settings: import("./features/settings/desktopSettings").DesktopUserSettings) => Promise<import("./features/settings/desktopSettings").DesktopUserSettings>;
+  updateCheck: (input: { channel?: string; manifestUrl?: string }) => Promise<import("./features/settings/desktopSettings").UpdateCheckResult>;
+  updateDownload: (artifact: import("./features/settings/desktopSettings").UpdateArtifact) => Promise<{ downloaded: boolean; path: string; sha512: string }>;
+  updateInstall: (path: string) => Promise<{ launched: boolean; path: string }>;
+  exportDataBundle: (input: { filename?: string; payload: unknown }) => Promise<{ exported: boolean; path?: string; reason?: string }>;
+  clearDesktopCache: (input: { cache?: boolean; serviceWorkers?: boolean; storage?: boolean }) => Promise<{ cleared: boolean; cache: boolean; storages: string[] }>;
   getAppServerWsUrl: () => Promise<string>;
   getDiagnosticSnapshot: () => Promise<Record<string, unknown>>;
   exportDiagnostics: () => Promise<{ exported: boolean; path?: string; reason?: string }>;
@@ -22,6 +29,7 @@ interface HCodeDesktopBridge {
   onOpenFile: (listener: (paths: string[]) => void) => () => void;
   onMenuCommand: (listener: (command: string) => void) => () => void;
   onRuntimeEvent: (listener: (payload: Record<string, unknown>) => void) => () => void;
+  onDesktopSettingsChanged: (listener: (settings: import("./features/settings/desktopSettings").DesktopUserSettings) => void) => () => void;
   selectWorkspaceDirectory: () => Promise<string | null>;
   selectComposerFiles: () => Promise<string[]>;
   openPath: (path: string) => Promise<{ error: string | null }>;

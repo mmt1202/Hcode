@@ -53,7 +53,6 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
         writeRuntimePreference(runtime, "approval_policy", saved.general.approvalPolicy),
         writeRuntimePreference(runtime, "sandbox_mode", saved.general.sandboxMode),
         writeRuntimePreference(runtime, "web_search", saved.general.webSearch),
-        writeRuntimePreference(runtime, "shell", saved.general.defaultShell),
       ]);
       if (saved.general.defaultWorkspace) onOpenWorkspace(saved.general.defaultWorkspace, "transcript");
       setStatus("常规设置已保存并应用");
@@ -65,12 +64,12 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
   return <div className="settings-form-surface">
     <section className="settings-field-group">
       <header className="settings-card-header">
-        <div><h2>常规偏好</h2><p>桌面偏好持久化，同时写入真实 Runtime 默认值。</p></div>
+        <div><h2>常规偏好</h2><p>语言、Shell、启动和工作区保存在桌面配置；审批、Sandbox 和 Web Search 写入真实 Runtime 配置。</p></div>
         <button type="button" disabled={!loaded} onClick={() => void save()}>保存并应用</button>
       </header>
       <div className="settings-control-grid">
         <label><span>界面语言</span><select value={settings.general.language} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, language: event.target.value as DesktopUserSettings["general"]["language"] } }))}><option value="zh-CN">简体中文</option><option value="en-US">English</option></select></label>
-        <label><span>默认 Shell</span><input value={settings.general.defaultShell} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, defaultShell: event.target.value } }))} /></label>
+        <label><span>桌面默认 Shell</span><input value={settings.general.defaultShell} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, defaultShell: event.target.value } }))} placeholder="powershell / bash / zsh" /></label>
         <label><span>默认审批模式</span><select value={settings.general.approvalPolicy} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, approvalPolicy: event.target.value as DesktopUserSettings["general"]["approvalPolicy"] } }))}><option value="untrusted">仅可信命令</option><option value="on-request">按需审批</option><option value="never">不弹审批</option></select></label>
         <label><span>默认 Sandbox</span><select value={settings.general.sandboxMode} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, sandboxMode: event.target.value as DesktopUserSettings["general"]["sandboxMode"] } }))}><option value="read-only">Read only</option><option value="workspace-write">Workspace write</option><option value="danger-full-access">Full access</option></select></label>
         <label><span>Web Search</span><select value={settings.general.webSearch} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, webSearch: event.target.value as DesktopUserSettings["general"]["webSearch"] } }))}><option value="disabled">关闭</option><option value="cached">缓存</option><option value="indexed">索引</option><option value="live">实时</option></select></label>

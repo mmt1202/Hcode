@@ -17,11 +17,24 @@ type InboxRecord = {
 };
 
 const STORAGE_KEY = "hcode:notifications:inbox:v1";
+const STORAGE_LIMIT = 500;
+
+function isRecord(value: unknown): value is InboxRecord {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Partial<InboxRecord>;
+  return typeof item.id === "string"
+    && ["approval", "runtime-error", "automation"].includes(String(item.kind))
+    && typeof item.title === "string"
+    && typeof item.detail === "string"
+    && typeof item.occurredAt === "number"
+    && typeof item.read === "boolean"
+    && typeof item.resolved === "boolean";
+}
 
 function readStored(): InboxRecord[] {
   try {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]") as unknown;
-    return Array.isArray(value) ? value.filter((item): item is InboxRecord => Boolean(item && typeof item === "object" && typeof (item as InboxRecord).id === "string")) : [];
+    return Array.isArray(value) ? value.filter(isRecord).slice(0, STORAGE_LIMIT) : [];
   } catch { return []; }
 }
 
@@ -29,9 +42,14 @@ function mergeRecords(current: InboxRecord[], incoming: InboxRecord[]) {
   const map = new Map(current.map((item) => [item.id, item]));
   for (const item of incoming) {
     const previous = map.get(item.id);
-    map.set(item.id, previous ? { ...item, read: previous.read, resolved: previous.resolved || item.resolved } : item);
+    map.set(item.id, previous ? {
+      ...item,
+      occurredAt: previous.occurredAt,
+      read: previous.read,
+      resolved: previous.resolved || item.resolved,
+    } : item);
   }
-  return Array.from(map.values()).sort((left, right) => right.occurredAt - left.occurredAt).slice(0, 500);
+  return Array.from(map.values()).sort((left, right) => right.occurredAt - left.occurredAt).slice(0, STORAGE_LIMIT);
 }
 
 export function NotificationsCenterPage({ runtime }: { runtime: AppServerRuntimeController }) {
@@ -40,12 +58,13 @@ export function NotificationsCenterPage({ runtime }: { runtime: AppServerRuntime
   const [filter, setFilter] = useState<"all" | InboxRecord["kind"]>("all");
 
   useEffect(() => {
+    const now = Date.now();
     const approvalRecords: InboxRecord[] = runtime.pendingApprovals.map((approval) => ({
       id: `approval:${String(approval.id)}`,
       kind: "approval",
-      title: approval.kind === "permissions" ? "权限审批" : approval.kind === "fileChange" ? "文件修改审批" : "命令执行审批",
+      title: approval.kind === "permissions" ? "权限审批" : approval.kind === "fileChange" ? "文件修改审批" : approval.kind === "command" ? "命令执行审批" : "交互请求",
       detail: approval.description,
-      occurredAt: Date.now(),
+      occurredAt: now,
       threadId: approval.threadId,
       approvalId: approval.id,
       read: false,
@@ -56,7 +75,7 @@ export function NotificationsCenterPage({ runtime }: { runtime: AppServerRuntime
       kind: "runtime-error",
       title: `Runtime 错误 · ${scope}`,
       detail,
-      occurredAt: Date.now(),
+      occurredAt: now,
       read: false,
       resolved: false,
     }));
@@ -66,12 +85,21 @@ export function NotificationsCenterPage({ runtime }: { runtime: AppServerRuntime
         kind: "runtime-error",
         title: "app-server 连接错误",
         detail: runtime.connection.errorMessage ?? "Runtime 未提供错误摘要",
-        occurredAt: Date.now(),
+        occurredAt: now,
         read: false,
         resolved: false,
       });
     }
-    setRecords((current) => mergeRecords(current, [...approvalRecords, ...runtimeErrors]));
+    const activeApprovalIds = new Set(approvalRecords.map((item) => item.id));
+    const activeErrorIds = new Set(runtimeErrors.map((item) => item.id));
+    setRecords((current) => {
+      const reconciled = current.map((item) => {
+        if (item.kind === "approval" && !activeApprovalIds.has(item.id)) return { ...item, read: true, resolved: true };
+        if (item.kind === "runtime-error" && !activeErrorIds.has(item.id)) return { ...item, read: true, resolved: true };
+        return item;
+      });
+      return mergeRecords(reconciled, [...approvalRecords, ...runtimeErrors]);
+    });
   }, [runtime.connection.errorMessage, runtime.connection.status, runtime.errors, runtime.pendingApprovals]);
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }, [records]);
@@ -136,7 +164,7 @@ export function NotificationsCenterPage({ runtime }: { runtime: AppServerRuntime
       <div className="advanced-runtime-metric"><span>全部通知</span><strong>{records.length}</strong></div>
       <div className="advanced-runtime-metric"><span>未读</span><strong>{unread}</strong></div>
       <div className="advanced-runtime-metric"><span>待处理</span><strong>{pending}</strong></div>
-      <div className="advanced-runtime-metric"><span>存储上限</span><strong>500</strong></div>
+      <div className="advanced-runtime-metric"><span>存储上限</span><strong>{STORAGE_LIMIT}</strong></div>
     </div>
 
     <div className="advanced-runtime-tabs">

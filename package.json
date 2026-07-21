@@ -27,7 +27,7 @@
     "hcode-desktop:runtime:stage": "pnpm --filter ./apps/hcode-desktop runtime:stage",
     "hcode-desktop:runtime:stage:debug": "pnpm --filter ./apps/hcode-desktop runtime:stage:debug",
     "hcode-desktop:runtime:verify": "pnpm --filter ./apps/hcode-desktop runtime:verify",
-    "hcode-desktop:release:preflight": "node ./apps/hcode-desktop/scripts/release/preflight.mjs --platform ${HCODE_DESKTOP_TARGET_PLATFORM:-win32} --arch ${HCODE_DESKTOP_TARGET_ARCH:-x64}",
+    "hcode-desktop:release:preflight": "node ./apps/hcode-desktop/scripts/release/preflight.mjs",
     "hcode-desktop:typecheck": "pnpm --filter ./apps/hcode-desktop typecheck",
     "hcode-desktop:test": "pnpm --filter ./apps/hcode-desktop test",
     "write-hooks-schema": "cargo run --manifest-path ./codex-rs/Cargo.toml -p codex-hooks --bin write_hooks_schema_fixtures"

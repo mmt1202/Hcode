@@ -56,5 +56,5 @@ export async function writeStoredMcpServers(
   };
   await requestAdvancedRuntime<ConfigWriteResponse>(runtime.connection.url, "config/batchWrite", params);
   await runtime.reloadMcpServers();
-  await runtime.refreshCapabilityState();
+  runtime.refresh();
 }

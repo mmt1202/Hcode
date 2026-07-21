@@ -15,7 +15,7 @@ interface HCodeDesktopBridge {
   exportDiagnostics: () => Promise<{ exported: boolean; path?: string; reason?: string }>;
   getRecoveryState: () => Promise<Record<string, unknown>>;
   createUpgradeCheckpoint: (metadata?: Record<string, unknown>) => Promise<{ path: string }>;
-  restartRuntime: (pid: number) => Promise<{ restarted: boolean }>;
+  restartRuntime: () => Promise<{ restarted: boolean; state?: Record<string, unknown> }>;
   verifyRuntimeIntegrity: (input: { runtimePath: string; manifestPath: string; platform: string; arch: string }) => Promise<{ valid: boolean; issues: string[]; sha256: string | null; expectedSha256?: string | null }>;
   notify: (options: { body?: string; title?: string }) => Promise<{ shown: boolean; supported: boolean }>;
   onDeepLink: (listener: (links: string[]) => void) => () => void;

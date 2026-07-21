@@ -46,6 +46,35 @@ type RuntimeInfo = {
   userDataPath: string;
 };
 
+type SupervisorState = {
+  phase?: "idle" | "starting" | "running" | "backoff" | "failed" | "stopped" | "external";
+  wsUrl?: string | null;
+  pid?: number | null;
+  runtimePath?: string | null;
+};
+
+async function getMergedRuntimeInfo(): Promise<RuntimeInfo> {
+  const [legacy, recovery] = await Promise.all([
+    ipcRenderer.invoke("hcode:getRuntimeInfo") as Promise<RuntimeInfo>,
+    ipcRenderer.invoke("hcode:recovery:state") as Promise<Record<string, unknown>>,
+  ]);
+  const supervisor = recovery.runtimeSupervisor && typeof recovery.runtimeSupervisor === "object"
+    ? recovery.runtimeSupervisor as SupervisorState
+    : null;
+  if (!supervisor?.phase) return legacy;
+  const external = supervisor.phase === "external";
+  const owned = ["idle", "starting", "running", "backoff"].includes(supervisor.phase);
+  return {
+    ...legacy,
+    appServerManaged: !external,
+    appServerOwnership: external ? "external" : owned ? "owned" : "unavailable",
+    appServerProcessId: typeof supervisor.pid === "number" ? supervisor.pid : null,
+    appServerWsUrl: supervisor.wsUrl || legacy.appServerWsUrl,
+    runtimeCommand: supervisor.runtimePath || legacy.runtimeCommand,
+    runtimeExists: supervisor.runtimePath ? true : legacy.runtimeExists,
+  };
+}
+
 export type HCodeDesktopBridge = {
   automationList: () => Promise<DesktopAutomation[]>;
   automationRemove: (id: string) => Promise<{ removed: boolean }>;
@@ -127,7 +156,7 @@ const bridge: HCodeDesktopBridge = {
   editCommand: (command) => ipcRenderer.invoke("hcode:editCommand", command) as Promise<boolean>,
   quit: () => ipcRenderer.invoke("hcode:quit") as Promise<void>,
   windowControl: (action) => ipcRenderer.invoke("hcode:windowControl", action) as Promise<{ handled: boolean; maximized: boolean }>,
-  getRuntimeInfo: () => ipcRenderer.invoke("hcode:getRuntimeInfo") as Promise<RuntimeInfo>,
+  getRuntimeInfo: getMergedRuntimeInfo,
 };
 
 contextBridge.exposeInMainWorld("hcodeDesktop", bridge);

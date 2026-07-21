@@ -54,8 +54,7 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
         writeRuntimePreference(runtime, "sandbox_mode", saved.general.sandboxMode),
         writeRuntimePreference(runtime, "web_search", saved.general.webSearch),
       ]);
-      if (saved.general.defaultWorkspace) onOpenWorkspace(saved.general.defaultWorkspace, "transcript");
-      setStatus("常规设置已保存并应用");
+      setStatus("常规设置已保存；默认工作区将在下次启动时生效");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "常规设置保存失败");
     }
@@ -73,7 +72,7 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
         <label><span>默认审批模式</span><select value={settings.general.approvalPolicy} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, approvalPolicy: event.target.value as DesktopUserSettings["general"]["approvalPolicy"] } }))}><option value="untrusted">仅可信命令</option><option value="on-request">按需审批</option><option value="never">不弹审批</option></select></label>
         <label><span>默认 Sandbox</span><select value={settings.general.sandboxMode} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, sandboxMode: event.target.value as DesktopUserSettings["general"]["sandboxMode"] } }))}><option value="read-only">Read only</option><option value="workspace-write">Workspace write</option><option value="danger-full-access">Full access</option></select></label>
         <label><span>Web Search</span><select value={settings.general.webSearch} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, webSearch: event.target.value as DesktopUserSettings["general"]["webSearch"] } }))}><option value="disabled">关闭</option><option value="cached">缓存</option><option value="indexed">索引</option><option value="live">实时</option></select></label>
-        <label className="settings-wide-control"><span>默认工作区</span><div className="settings-input-action"><input value={settings.general.defaultWorkspace} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, defaultWorkspace: event.target.value } }))} /><button type="button" onClick={() => void chooseWorkspace()}>选择</button></div></label>
+        <label className="settings-wide-control"><span>默认工作区</span><div className="settings-input-action"><input value={settings.general.defaultWorkspace} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, defaultWorkspace: event.target.value } }))} /><button type="button" onClick={() => void chooseWorkspace()}>选择</button><button type="button" disabled={!settings.general.defaultWorkspace.trim()} onClick={() => onOpenWorkspace(settings.general.defaultWorkspace.trim(), "transcript")}>立即打开</button></div></label>
       </div>
       <div className="settings-toggle-list">
         <label><input type="checkbox" checked={settings.general.openLastWorkspace} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, openLastWorkspace: event.target.checked } }))} /><span>启动时恢复最近工作区</span></label>

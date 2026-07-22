@@ -1,13 +1,12 @@
 import { AlertTriangle, FolderCog, FolderOpen, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 function DialogShell({ children, labelledBy, onClose, size = "small" }: {
-  children: React.ReactNode;
+  children: ReactNode;
   labelledBy: string;
   onClose: () => void;
   size?: "small" | "medium";
 }) {
-  const surfaceRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -23,7 +22,6 @@ function DialogShell({ children, labelledBy, onClose, size = "small" }: {
         aria-modal="true"
         className={`dialog-container dialog-container--${size}`}
         onMouseDown={(event) => event.stopPropagation()}
-        ref={surfaceRef}
         role="dialog"
       >
         {children}
@@ -48,7 +46,7 @@ export function RenameDialog({ title, currentName, description, onClose, onConfi
   const [name, setName] = useState(currentName);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const normalized = name.trim();
     if (!normalized) {
@@ -94,7 +92,7 @@ export function CreateThreadDialog({ projects, defaultProject, onClose, onConfir
   const [selectedProject, setSelectedProject] = useState(defaultProject || projects[0]?.cwd || "");
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const normalizedName = name.trim();
     if (!normalizedName) {
@@ -152,7 +150,7 @@ export function ProjectSettingsDialog({ cwd, currentName, folderName, onClose, o
         {displayName.trim() !== folderName ? <p className="dialog-hint">磁盘文件夹名称仍为 <strong>{folderName}</strong>。</p> : null}
       </div>
       <footer className="dialog-footer dialog-footer--split">
-        <button className="dialog-button dialog-button--danger" onClick={onRemove} type="button">从列表移除</button>
+        <button className="dialog-button dialog-button--danger" onClick={() => { onClose(); onRemove(); }} type="button">从列表移除</button>
         <div><button className="dialog-button dialog-button--secondary" onClick={onClose} type="button">取消</button><button className="dialog-button dialog-button--primary" disabled={!displayName.trim()} onClick={() => onSave(displayName.trim())} type="button">保存</button></div>
       </footer>
     </DialogShell>

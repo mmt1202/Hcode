@@ -1,3 +1,4 @@
+import "./selectPortalPatches.css";
 import "./settingsIntegration.css";
 
 export * from "./ChoiceCards";

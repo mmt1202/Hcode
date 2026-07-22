@@ -113,3 +113,7 @@ export function createThreadContextMenuItems(
     },
   ];
 }
+
+// Transitional aliases keep existing imports stable while the callers move to the clearer builder names.
+export const useProjectContextMenu = createProjectContextMenuItems;
+export const useThreadContextMenu = createThreadContextMenuItems;

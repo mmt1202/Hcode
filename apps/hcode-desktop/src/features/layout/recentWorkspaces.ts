@@ -9,15 +9,17 @@ function normalizeWorkspaceKey(value: string) {
 }
 
 function normalizeWorkspaceList(values: string[]) {
-  const unique = new Map<string, string>();
+  const unique: string[] = [];
+  const seen = new Set<string>();
   for (const value of values) {
     const normalized = value.trim();
     if (!normalized) continue;
     const key = normalizeWorkspaceKey(normalized);
-    unique.delete(key);
-    unique.set(key, normalized);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(normalized);
   }
-  return [...unique.values()].reverse().slice(0, 8);
+  return unique.slice(0, 8);
 }
 
 function readHiddenWorkspaceKeys() {

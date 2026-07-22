@@ -6,6 +6,7 @@ import type { HcodeProviderRecommendation } from "../../../generated/app-server/
 import type { HcodeProviderRecommendResponse } from "../../../generated/app-server/v2/HcodeProviderRecommendResponse";
 import type { HcodeProviderTask } from "../../../generated/app-server/v2/HcodeProviderTask";
 import type { HcodeSecretValueStatus } from "../../../generated/app-server/v2/HcodeSecretValueStatus";
+import { HCodeSelect, type HCodeSelectOption } from "../../../ui/select";
 import { createDefaultProviderDraft } from "../settingsModels";
 import { SettingsDataList } from "./SettingsDataList";
 import { SettingsFieldGroup } from "./SettingsFieldGroup";
@@ -92,14 +93,8 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
   const [selectedProviderId, setSelectedProviderId] = useState(firstProvider?.id ?? "deepseek");
   const selectedProvider = providers.find((provider) => provider.id === selectedProviderId) ?? firstProvider ?? null;
   const initialToml = useMemo(() => {
-    if (runtime.providerConfig?.configToml) {
-      return runtime.providerConfig.configToml;
-    }
-
-    if (firstProvider) {
-      return providerTemplateFromProfile(firstProvider);
-    }
-
+    if (runtime.providerConfig?.configToml) return runtime.providerConfig.configToml;
+    if (firstProvider) return providerTemplateFromProfile(firstProvider);
     return providerTemplate("deepseek", "DeepSeek", "deepSeek", "https://api.deepseek.com/v1", "deepseek-chat");
   }, [firstProvider, runtime.providerConfig?.configToml]);
   const [configToml, setConfigToml] = useState(initialToml);
@@ -115,47 +110,46 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
   const [recommendations, setRecommendations] = useState<HcodeProviderRecommendResponse | null>(null);
   const [recommendState, setRecommendState] = useState<string | null>(null);
 
+  const providerOptions = useMemo<HCodeSelectOption<string>[]>(() => {
+    if (!providers.length) {
+      return [{ value: "deepseek", label: "DeepSeek", description: "hcode:deepseek · deepseek-chat", badge: "fallback" }];
+    }
+    return providers.map((provider) => ({
+      value: provider.id,
+      label: provider.name,
+      description: `hcode:${provider.id} · ${provider.defaultModel ?? provider.baseUrl ?? provider.kind}`,
+      badge: provider.kind,
+      group: provider.kind === "local" ? "本地 Provider" : "远程 Provider",
+      keywords: [provider.id, provider.defaultModel ?? "", provider.baseUrl ?? "", ...(provider.capabilities ?? [])],
+    }));
+  }, [providers]);
+
   useEffect(() => {
     setConfigToml(initialToml);
   }, [initialToml]);
 
   useEffect(() => {
     if (firstProvider?.id) {
-      setSelectedProviderId((current) =>
-        providers.some((provider) => provider.id === current) ? current : firstProvider.id,
-      );
-      setApiKeyProviderId((current) =>
-        providers.some((provider) => provider.id === current) ? current : firstProvider.id,
-      );
+      setSelectedProviderId((current) => providers.some((provider) => provider.id === current) ? current : firstProvider.id);
+      setApiKeyProviderId((current) => providers.some((provider) => provider.id === current) ? current : firstProvider.id);
     }
   }, [firstProvider?.id, providerLookupKey]);
 
   useEffect(() => {
-    const lookups = providers.map((provider) => ({
-      key: provider.id,
-      namespace: "hcode",
-    }));
+    const lookups = providers.map((provider) => ({ key: provider.id, namespace: "hcode" }));
     if (!lookups.length) {
       setSecretStatuses([]);
       return;
     }
-
     let cancelled = false;
     runtime.readSecretValueStatus({ secrets: lookups })
       .then((response) => {
-        if (!cancelled) {
-          setSecretStatuses(response.statuses);
-        }
+        if (!cancelled) setSecretStatuses(response.statuses);
       })
       .catch(() => {
-        if (!cancelled) {
-          setSecretStatuses([]);
-        }
+        if (!cancelled) setSecretStatuses([]);
       });
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [providerLookupKey, runtime.readSecretValueStatus]);
 
   async function saveProviderConfig() {
@@ -188,7 +182,6 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
       setRouteState("请选择 provider");
       return;
     }
-
     const providerId = "providerId" in provider ? provider.providerId : provider.id;
     setRouteState(`正在应用 hcode:${providerId}...`);
     const defaultModel = provider.defaultModel?.trim() ?? "";
@@ -223,7 +216,6 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
       setApiKeyState("Provider ID 和 API Key 都必须填写");
       return;
     }
-
     setApiKeyState("正在写入本机加密 secrets...");
     try {
       const response = await runtime.saveSecretValue({
@@ -231,9 +223,7 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
         namespace: "hcode",
         value: apiKeyValue.trim(),
       });
-      const status = await runtime.readSecretValueStatus({
-        secrets: [{ key: providerId, namespace: "hcode" }],
-      });
+      const status = await runtime.readSecretValueStatus({ secrets: [{ key: providerId, namespace: "hcode" }] });
       setSecretStatuses((previous) => [
         ...previous.filter((entry) => entry.namespace !== "hcode" || entry.key !== providerId),
         ...status.statuses,
@@ -248,10 +238,7 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
   async function recommendProvider() {
     setRecommendState("正在调用 hcodeProvider/recommend...");
     try {
-      const response = await runtime.recommendProvider({
-        configToml,
-        task: recommendTask,
-      });
+      const response = await runtime.recommendProvider({ configToml, task: recommendTask });
       setRecommendations(response);
       setRecommendState(`已返回 ${response.recommendations.length} 个推荐`);
     } catch (error) {
@@ -307,45 +294,21 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
         <header className="settings-card-header">
           <div>
             <h2>默认模型路由</h2>
-            <p>
-              将 HCode provider 写入真实 <code>config/value/write</code>，新任务使用
-              <code> hcode:&lt;providerId&gt;</code>，通过 HCode Provider Key 接入。
-            </p>
+            <p>将 HCode provider 写入真实 <code>config/value/write</code>，新任务使用 <code>hcode:&lt;providerId&gt;</code>，通过 HCode Provider Key 接入。</p>
           </div>
-          <button type="button" onClick={() => void applyDefaultRoute(selectedProvider)}>
-            应用当前 Provider
-          </button>
+          <button type="button" onClick={() => void applyDefaultRoute(selectedProvider)}>应用当前 Provider</button>
         </header>
         <div className="settings-inline-form single">
-          <label>
+          <div className="settings-control-field">
             <span>Provider preset</span>
-            <select value={selectedProviderId} onChange={(event) => selectProvider(event.target.value)}>
-              {providers.map((provider) => (
-                <option key={provider.id} value={provider.id}>
-                  {provider.name} · hcode:{provider.id}
-                </option>
-              ))}
-              {!providers.length ? <option value="deepseek">DeepSeek · hcode:deepseek</option> : null}
-            </select>
-          </label>
+            <HCodeSelect searchable searchPlaceholder="搜索 Provider、模型或路由" value={selectedProviderId} options={providerOptions} onChange={selectProvider} />
+          </div>
         </div>
         <div className="settings-metric-row">
-          <div>
-            <span>Current provider</span>
-            <strong>{runtime.config?.config.model_provider ?? "未配置"}</strong>
-          </div>
-          <div>
-            <span>Selected route</span>
-            <strong>{selectedProvider ? `hcode:${selectedProvider.id}` : "未选择"}</strong>
-          </div>
-          <div>
-            <span>Current model</span>
-            <strong>{runtime.config?.config.model ?? "未配置"}</strong>
-          </div>
-          <div>
-            <span>Selected model</span>
-            <strong>{selectedProvider?.defaultModel ?? "未返回"}</strong>
-          </div>
+          <div><span>Current provider</span><strong>{runtime.config?.config.model_provider ?? "未配置"}</strong></div>
+          <div><span>Selected route</span><strong>{selectedProvider ? `hcode:${selectedProvider.id}` : "未选择"}</strong></div>
+          <div><span>Current model</span><strong>{runtime.config?.config.model ?? "未配置"}</strong></div>
+          <div><span>Selected model</span><strong>{selectedProvider?.defaultModel ?? "未返回"}</strong></div>
         </div>
         {routeState ? <p className="integration-note">{routeState}</p> : null}
       </section>
@@ -354,24 +317,12 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
         <header className="settings-card-header">
           <div>
             <h2>Provider 配置</h2>
-            <p>
-              通过真实 <code>hcodeProvider/config/write</code> 保存到 app-server。这里只保存
-              <code> env_key </code> 或 <code> secret_ref </code> 引用，不保存明文 API Key。
-            </p>
+            <p>通过真实 <code>hcodeProvider/config/write</code> 保存到 app-server。这里只保存 <code>env_key</code> 或 <code>secret_ref</code> 引用，不保存明文 API Key。</p>
           </div>
-          <button type="button" onClick={() => void saveProviderConfig()}>
-            保存配置
-          </button>
-          <button type="button" onClick={() => void validateProviderConfig()}>
-            校验配置
-          </button>
+          <button type="button" onClick={() => void saveProviderConfig()}>保存配置</button>
+          <button type="button" onClick={() => void validateProviderConfig()}>校验配置</button>
         </header>
-        <textarea
-          aria-label="HCode provider TOML"
-          className="settings-toml-editor"
-          value={configToml}
-          onChange={(event) => setConfigToml(event.target.value)}
-        />
+        <textarea aria-label="HCode provider TOML" className="settings-toml-editor" value={configToml} onChange={(event) => setConfigToml(event.target.value)} />
         {saveState ? <p className="integration-note">{saveState}</p> : null}
         {validateState ? <p className="integration-note">{validateState}</p> : null}
       </section>
@@ -380,35 +331,18 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
         <header className="settings-card-header">
           <div>
             <h2>Provider API Key</h2>
-            <p>
-              API Key 通过真实 <code>hcodeSecrets/value/write</code> 写入本机加密 secrets；
-              <code> providers.toml </code> 只保存 <code>secret_ref</code>。
-            </p>
+            <p>API Key 通过真实 <code>hcodeSecrets/value/write</code> 写入本机加密 secrets；<code>providers.toml</code> 只保存 <code>secret_ref</code>。</p>
           </div>
-          <button type="button" onClick={() => void saveProviderApiKey()}>
-            保存 Key
-          </button>
+          <button type="button" onClick={() => void saveProviderApiKey()}>保存 Key</button>
         </header>
         <div className="settings-inline-form">
-          <label>
+          <div className="settings-control-field">
             <span>Provider ID</span>
-            <select value={apiKeyProviderId} onChange={(event) => setApiKeyProviderId(event.target.value)}>
-              {providers.map((provider) => (
-                <option key={provider.id} value={provider.id}>
-                  {provider.name}
-                </option>
-              ))}
-              {!providers.length ? <option value="deepseek">DeepSeek</option> : null}
-            </select>
-          </label>
+            <HCodeSelect searchable searchPlaceholder="选择要保存密钥的 Provider" value={apiKeyProviderId} options={providerOptions} onChange={setApiKeyProviderId} />
+          </div>
           <label>
             <span>API Key</span>
-            <input
-              autoComplete="off"
-              type="password"
-              value={apiKeyValue}
-              onChange={(event) => setApiKeyValue(event.target.value)}
-            />
+            <input autoComplete="off" type="password" value={apiKeyValue} onChange={(event) => setApiKeyValue(event.target.value)} />
           </label>
         </div>
         {apiKeyState ? <p className="integration-note">{apiKeyState}</p> : null}
@@ -429,11 +363,7 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
             `Input: ${model.inputModalities.join(", ") || "text"}`,
             `Service tiers: ${model.serviceTiers.map((tier) => tier.id).join(", ") || "none"}`,
           ],
-          badges: [
-            model.isDefault ? "default" : "model",
-            model.supportsPersonality ? "personality" : "standard",
-            ...model.inputModalities.slice(0, 3),
-          ],
+          badges: [model.isDefault ? "default" : "model", model.supportsPersonality ? "personality" : "standard", ...model.inputModalities.slice(0, 3)],
         }))}
       />
 
@@ -480,26 +410,12 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
 
       <section className="settings-field-group">
         <header className="settings-card-header">
-          <div>
-            <h2>Provider 推荐</h2>
-            <p>
-              通过真实 <code>hcodeProvider/recommend</code> 按任务推荐 provider。
-            </p>
-          </div>
-          <button type="button" onClick={() => void recommendProvider()}>
-            获取推荐
-          </button>
+          <div><h2>Provider 推荐</h2><p>通过真实 <code>hcodeProvider/recommend</code> 按任务推荐 provider。</p></div>
+          <button type="button" onClick={() => void recommendProvider()}>获取推荐</button>
         </header>
         <div className="settings-chip-row">
           {providerTasks.map((task) => (
-            <button
-              aria-pressed={recommendTask === task.value}
-              key={task.value}
-              type="button"
-              onClick={() => setRecommendTask(task.value)}
-            >
-              {task.label}
-            </button>
+            <button aria-pressed={recommendTask === task.value} key={task.value} type="button" onClick={() => setRecommendTask(task.value)}>{task.label}</button>
           ))}
         </div>
         {recommendState ? <p className="integration-note">{recommendState}</p> : null}
@@ -526,19 +442,11 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
                 <div>
                   <strong>{provider.name}</strong>
                   <p>{provider.reasons.join("；")}</p>
-                  <div className="settings-chip-row">
-                    <span>{provider.kind}</span>
-                    <span>{provider.defaultModel ?? "未返回默认模型"}</span>
-                    <span>score {provider.score}</span>
-                  </div>
+                  <div className="settings-chip-row"><span>{provider.kind}</span><span>{provider.defaultModel ?? "未返回默认模型"}</span><span>score {provider.score}</span></div>
                 </div>
                 <div className="settings-row-actions">
-                  <button type="button" onClick={() => applyRecommendationDraft(provider)}>
-                    写入编辑器
-                  </button>
-                  <button type="button" onClick={() => void applyDefaultRoute(provider)}>
-                    设为默认
-                  </button>
+                  <button type="button" onClick={() => applyRecommendationDraft(provider)}>写入编辑器</button>
+                  <button type="button" onClick={() => void applyDefaultRoute(provider)}>设为默认</button>
                 </div>
               </article>
             ))}
@@ -548,10 +456,7 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
 
       <section className="settings-field-group">
         <h2>HCode provider namespace</h2>
-        <p>
-          当前 provider 示例使用 <code>{draft.modelProvider}</code> 和 <code>{draft.secretRef}</code>。
-          HCode 默认路径使用 Provider API Key。
-        </p>
+        <p>当前 provider 示例使用 <code>{draft.modelProvider}</code> 和 <code>{draft.secretRef}</code>。HCode 默认路径使用 Provider API Key。</p>
       </section>
 
       {runtime.providerConfig?.issues.length ? (
@@ -560,10 +465,7 @@ export function ModelProviderSettings({ runtime }: { runtime: AppServerRuntimeCo
           <div className="settings-data-list">
             {runtime.providerConfig.issues.map((issue, index) => (
               <article className="settings-data-row" key={`${issue.providerId ?? "global"}-${issue.field}-${index}`}>
-                <div>
-                  <strong>{issue.providerId ?? "全局配置"}</strong>
-                  <p>{issue.field}</p>
-                </div>
+                <div><strong>{issue.providerId ?? "全局配置"}</strong><p>{issue.field}</p></div>
                 <span>{issue.message}</span>
               </article>
             ))}

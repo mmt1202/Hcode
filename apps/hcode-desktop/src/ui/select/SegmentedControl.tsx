@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
 import "./select.css";
+import "./settingsIntegration.css";
 
 export type SegmentedControlOption<T extends string = string> = {
   value: T;

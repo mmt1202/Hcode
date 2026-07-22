@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import type { JsonValue } from "../../../generated/app-server/serde_json/JsonValue";
+import { HCodeSelect, SegmentedControl, type HCodeSelectOption } from "../../../ui/select";
 import { useT } from "../../i18n/i18n";
 import { InlineConfirmButton } from "../components/InlineConfirmButton";
 import { useSettingsMutation } from "../useSettingsMutation";
@@ -19,6 +20,24 @@ type HookDraft = {
 };
 
 const events = ["preToolUse", "permissionRequest", "postToolUse", "preCompact", "postCompact", "sessionStart", "userPromptSubmit", "subagentStart", "subagentStop", "stop"];
+const eventDescriptions: Record<string, string> = {
+  preToolUse: "工具调用开始前执行",
+  permissionRequest: "Runtime 发起权限审批时执行",
+  postToolUse: "工具调用完成后执行",
+  preCompact: "上下文压缩开始前执行",
+  postCompact: "上下文压缩完成后执行",
+  sessionStart: "会话启动时执行",
+  userPromptSubmit: "用户消息提交后执行",
+  subagentStart: "子代理启动时执行",
+  subagentStop: "子代理结束时执行",
+  stop: "任务停止时执行",
+};
+const eventOptions: HCodeSelectOption<string>[] = events.map((event) => ({
+  value: event,
+  label: event,
+  description: eventDescriptions[event],
+  group: event.includes("Tool") || event === "permissionRequest" ? "工具与权限" : event.includes("Compact") ? "上下文" : "会话与代理",
+}));
 const fileEvent: Record<string, string> = { preToolUse: "PreToolUse", permissionRequest: "PermissionRequest", postToolUse: "PostToolUse", preCompact: "PreCompact", postCompact: "PostCompact", sessionStart: "SessionStart", userPromptSubmit: "UserPromptSubmit", subagentStart: "SubagentStart", subagentStop: "SubagentStop", stop: "Stop" };
 const emptyDraft: HookDraft = { id: "", event: "preToolUse", matcher: "*", description: "", scriptPath: "", timeout: 30, enabled: true };
 
@@ -172,10 +191,10 @@ export function HooksManagementSettings({ runtime }: { runtime: AppServerRuntime
 
   return <div className="settings-form-surface">
     <section className="settings-field-group">
-      <header className="settings-card-header"><div><h2>{t("settings.hooks.title")}</h2><p>项目 Hook 使用 Codex HooksToml；全局 Scope 只展示 Runtime 权威状态，避免覆盖未知用户配置。</p></div><div className="settings-segmented-control"><button className={scope === "project" ? "active" : ""} type="button" onClick={() => setScope("project")}>{t("settings.hooks.project")}</button><button className={scope === "global" ? "active" : ""} type="button" onClick={() => setScope("global")}>{t("settings.hooks.global")}</button></div></header>
+      <header className="settings-card-header"><div><h2>{t("settings.hooks.title")}</h2><p>项目 Hook 使用 Codex HooksToml；全局 Scope 只展示 Runtime 权威状态，避免覆盖未知用户配置。</p></div><SegmentedControl size="sm" value={scope} onChange={setScope} options={[{ value: "project", label: t("settings.hooks.project") }, { value: "global", label: t("settings.hooks.global") }]} /></header>
       {scope === "project" ? <>
         <div className="settings-control-grid">
-          <label><span>事件</span><select value={draft.event} onChange={(event) => setDraft((current) => ({ ...current, event: event.target.value }))}>{events.map((event) => <option key={event} value={event}>{event}</option>)}</select></label>
+          <div className="settings-control-field"><span>事件</span><HCodeSelect searchable ariaLabel="Hook 事件" value={draft.event} options={eventOptions} onChange={(event) => setDraft((current) => ({ ...current, event }))} /></div>
           <label><span>Matcher</span><input value={draft.matcher} onChange={(event) => setDraft((current) => ({ ...current, matcher: event.target.value }))} /></label>
           <label><span>Timeout 秒</span><input type="number" min="1" max="3600" value={draft.timeout} onChange={(event) => setDraft((current) => ({ ...current, timeout: Number(event.target.value) || 30 }))} /></label>
           <label className="settings-wide-control"><span>{t("settings.hooks.description")}</span><input value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} /></label>
@@ -193,6 +212,6 @@ export function HooksManagementSettings({ runtime }: { runtime: AppServerRuntime
 
     {scope === "project" ? <section className="settings-field-group"><h2>已配置 Hook</h2><div className="settings-data-list">{hooks.map((hook) => <article className="settings-data-row" key={hook.id}><div><strong>{hook.description || hook.event}</strong><p>{hook.scriptPath}</p><div className="settings-chip-row"><span>{hook.event}</span><span>{hook.matcher}</span><span>{hook.timeout}s</span><span>{hook.enabled ? "enabled" : "disabled"}</span></div></div><div className="settings-row-actions"><button type="button" disabled={mutation.busy} onClick={() => { setEditingId(hook.id); setDraft(hook); mutation.clearFeedback(); }}>{t("common.edit")}</button><button type="button" disabled={mutation.busy} onClick={() => void toggle(hook)}>{hook.enabled ? t("common.disable") : t("common.enable")}</button><InlineConfirmButton className="settings-danger-button" disabled={mutation.busy} confirmLabel="确认删除" onConfirm={() => remove(hook)}>{t("common.delete")}</InlineConfirmButton></div></article>)}{!hooks.length ? <p className="integration-note">当前项目没有 Hook。</p> : null}</div></section> : null}
 
-    <SettingsDataList title={scope === "project" ? "项目 Runtime Hooks" : "全局 Runtime Hooks"} emptyLabel="Runtime 尚未返回 Hook。" items={visibleRuntimeHooks.map(({ entry, hook }) => ({ id: `${entry.cwd}:${hook.key}`, label: hook.key, meta: hook.command ?? hook.sourcePath, status: hook.enabled ? hook.trustStatus : "disabled", details: [`event: ${hook.eventName}`, `source: ${hook.source}`, `path: ${hook.sourcePath}`, `cwd: ${entry.cwd}`], badges: [hook.isManaged ? "managed" : "user", hook.handlerType, hook.trustStatus] }))} />
+    <SettingsDataList title={scope === "project" ? "项目 Runtime Hooks" : "全局 Runtime Hooks"} emptyLabel="Runtime 尚未返回 Hook。" items={visibleRuntimeHooks.map(({ entry, hook }) => ({ id: `${entry.cwd}:${hook.key}`, label: hook.key, meta: hook.command ?? hook.sourcePath, status: hook.enabled ? hook.trustStatus : "disabled", details: [`event: ${hook.eventName}`, `source: ${hook.source}`, `path: ${hook.sourcePath}`], badges: [hook.kind, entry.hasErrors ? "error" : entry.hasWarnings ? "warning" : "ready"] }))} />
   </div>;
 }

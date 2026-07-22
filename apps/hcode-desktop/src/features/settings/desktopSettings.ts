@@ -130,6 +130,8 @@ export function applyDesktopSettings(settings: DesktopUserSettings): void {
   applyZoom(settings.appearance.zoom);
   applyConversationWidth(settings.appearance.conversationWidth);
   document.body.style.fontFamily = "var(--font-sans)";
+  const backgroundColor = getComputedStyle(root).getPropertyValue("--surface-canvas").trim() || (resolved === "dark" ? "#17191c" : "#f6f7f8");
+  void window.hcodeDesktop?.applyNativeAppearance?.({ backgroundColor, themeSource: theme });
 }
 
 export function normalizeDesktopSettingsForRenderer(value: unknown): DesktopUserSettings {

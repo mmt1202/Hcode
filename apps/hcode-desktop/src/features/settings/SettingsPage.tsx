@@ -2,6 +2,7 @@ import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { useT } from "../i18n/i18n";
 import { settingsPageDescription, settingsPageLabel } from "./settingsCatalogI18n";
 import type { SettingsPageDefinition } from "./settingsTypes";
+import { SettingsPageIcon, settingsToneForPage } from "./settingsVisuals";
 import { ModelProviderSettings } from "./pages/ModelProviderSettings";
 import { ProviderModelIntelligence } from "./pages/ProviderModelIntelligence";
 import { PluginsSettings } from "./pages/PluginsSettings";
@@ -84,7 +85,8 @@ export function SettingsPage({
         return <VersionSettingsPanel mode="version" runtime={runtime} />;
       default:
         return (
-          <section className="settings-field-group">
+          <section className="settings-field-group settings-empty-page">
+            <span className="settings-empty-page-icon"><SettingsPageIcon pageId={page.id} size={22} /></span>
             <h2>{settingsPageLabel(page, t)}</h2>
             <p>{settingsPageDescription(page, t)}</p>
           </section>
@@ -93,12 +95,18 @@ export function SettingsPage({
   })();
 
   return (
-    <article className="settings-page">
-      <header>
-        <h1>{settingsPageLabel(page, t)}</h1>
-        <p>{settingsPageDescription(page, t)}</p>
+    <article className="settings-page" data-settings-tone={settingsToneForPage(page.id)}>
+      <header className="settings-page-hero">
+        <span className="settings-page-hero-orb settings-page-hero-orb--one" aria-hidden="true" />
+        <span className="settings-page-hero-orb settings-page-hero-orb--two" aria-hidden="true" />
+        <div className="settings-page-hero-icon"><SettingsPageIcon pageId={page.id} size={25} strokeWidth={1.7} /></div>
+        <div className="settings-page-hero-copy">
+          <span className="settings-page-eyebrow">HCode Control Center</span>
+          <h1>{settingsPageLabel(page, t)}</h1>
+          <p>{settingsPageDescription(page, t)}</p>
+        </div>
       </header>
-      {content}
+      <div className="settings-page-body">{content}</div>
     </article>
   );
 }

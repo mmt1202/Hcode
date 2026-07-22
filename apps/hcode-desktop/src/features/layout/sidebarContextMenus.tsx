@@ -15,7 +15,7 @@ export interface SidebarContextMenuHandlers {
   onMoveThread: (threadId: string, targetProjectCwd: string) => void;
 }
 
-export function useProjectContextMenu(project: ProjectNode, handlers: SidebarContextMenuHandlers): ContextMenuItem[] {
+export function createProjectContextMenuItems(project: ProjectNode, handlers: SidebarContextMenuHandlers): ContextMenuItem[] {
   return [
     {
       id: "open",
@@ -65,7 +65,7 @@ export function useProjectContextMenu(project: ProjectNode, handlers: SidebarCon
   ];
 }
 
-export function useThreadContextMenu(
+export function createThreadContextMenuItems(
   threadId: string,
   threadTitle: string,
   currentProjectCwd: string,

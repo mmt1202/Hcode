@@ -1,4 +1,6 @@
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+import { useT } from "../i18n/i18n";
+import { settingsPageDescription, settingsPageLabel } from "./settingsCatalogI18n";
 import type { SettingsPageDefinition } from "./settingsTypes";
 import { ModelProviderSettings } from "./pages/ModelProviderSettings";
 import { ProviderModelIntelligence } from "./pages/ProviderModelIntelligence";
@@ -37,6 +39,7 @@ export function SettingsPage({
   page: SettingsPageDefinition;
   runtime: AppServerRuntimeController;
 }) {
+  const t = useT();
   const content = (() => {
     switch (page.id) {
       case "general":
@@ -82,8 +85,8 @@ export function SettingsPage({
       default:
         return (
           <section className="settings-field-group">
-            <h2>该设置已迁移</h2>
-            <p>此入口已从设置中心移除，请在 HCode 工作台对应功能中心操作。</p>
+            <h2>{settingsPageLabel(page, t)}</h2>
+            <p>{settingsPageDescription(page, t)}</p>
           </section>
         );
     }
@@ -92,8 +95,8 @@ export function SettingsPage({
   return (
     <article className="settings-page">
       <header>
-        <h1>{page.label}</h1>
-        <p>{page.description}</p>
+        <h1>{settingsPageLabel(page, t)}</h1>
+        <p>{settingsPageDescription(page, t)}</p>
       </header>
       {content}
     </article>

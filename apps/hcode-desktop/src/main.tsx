@@ -16,6 +16,7 @@ import "./features/sidebar/sidebar.css";
 import "./features/timeline/timeline.css";
 import "./features/settings/reasonixSettingsMigration.css";
 import "./features/settings/settingsVisualRefresh.css";
+import "./features/settings/appearanceSettings.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

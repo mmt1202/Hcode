@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import type { StatusBarItemId } from "../appearance/statusBarItems";
 import { runtimeInstallHint } from "../hcode/desktopRuntimeLabels";
@@ -21,7 +21,7 @@ export function StatusBar({ runtime }: { runtime: AppServerRuntimeController }) 
     return () => { cancelled = true; unsubscribe(); };
   }, []);
 
-  const items = useMemo<Record<StatusBarItemId, React.ReactNode>>(() => ({
+  const items = useMemo<Record<StatusBarItemId, ReactNode>>(() => ({
     runtime: <span className={`connection-state connection-${runtime.connection.status}`} title={runtime.connection.errorMessage ?? runtime.connection.url}>{runtime.connection.status === "connected" ? "已连接" : runtime.connection.status === "connecting" ? "连接中" : "连接失败"}</span>,
     provider: <span className="status-provider" title={providerLabel}>{providerLabel}</span>,
     workspace: <span title={runtime.connection.workspaceRoot ?? "未选择工作区"}>{runtime.connection.workspaceRoot?.split(/[\\/]/).filter(Boolean).at(-1) ?? "无工作区"}</span>,

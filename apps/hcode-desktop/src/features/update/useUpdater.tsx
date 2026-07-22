@@ -25,8 +25,8 @@ export type UpdateStatus =
 export type Updater = {
   status: UpdateStatus;
   check: (input?: { channel?: string; manifestUrl?: string }) => Promise<UpdateCheckResult | null>;
-  download: (info?: UpdateCheckResult) => Promise<void>;
-  install: () => Promise<void>;
+  download: (info?: UpdateCheckResult) => Promise<boolean>;
+  install: () => Promise<boolean>;
   reset: () => void;
 };
 
@@ -38,8 +38,10 @@ function errorMessage(error: unknown): string {
 
 function useUpdaterInternal(): Updater {
   const [status, setStatus] = useState<UpdateStatus>({ kind: "idle" });
+  const statusRef = useRef<UpdateStatus>(status);
   const activeInfoRef = useRef<UpdateCheckResult | null>(null);
   const downloadedPathRef = useRef("");
+  statusRef.current = status;
 
   useEffect(() => {
     return window.hcodeDesktop?.onUpdateProgress?.((progress) => {
@@ -79,11 +81,12 @@ function useUpdaterInternal(): Updater {
   }, []);
 
   const download = useCallback(async (provided?: UpdateCheckResult) => {
-    const info = provided ?? ("info" in status ? status.info : activeInfoRef.current);
+    const current = statusRef.current;
+    const info = provided ?? ("info" in current ? current.info : activeInfoRef.current);
     const artifact: UpdateArtifact | null = info?.artifact ?? null;
     if (!info || !artifact) {
       setStatus({ kind: "error", message: "The update manifest does not contain a downloadable artifact" });
-      return;
+      return false;
     }
     activeInfoRef.current = info;
     setStatus({ kind: "downloading", received: 0, total: artifact.size ?? 0, info });
@@ -92,27 +95,32 @@ function useUpdaterInternal(): Updater {
       if (!result?.downloaded || !result.path) throw new Error("Update download did not return a verified file");
       downloadedPathRef.current = result.path;
       setStatus({ kind: "downloaded", info, path: result.path });
+      return true;
     } catch (error) {
       setStatus({ kind: "error", message: errorMessage(error) });
+      return false;
     }
-  }, [status]);
+  }, []);
 
   const install = useCallback(async () => {
-    const path = downloadedPathRef.current || (status.kind === "downloaded" ? status.path : "");
+    const current = statusRef.current;
+    const path = downloadedPathRef.current || (current.kind === "downloaded" ? current.path : "");
     if (!path) {
       setStatus({ kind: "error", message: "Download and verify an update before installing" });
-      return;
+      return false;
     }
-    const info = "info" in status ? status.info : activeInfoRef.current ?? undefined;
+    const info = "info" in current ? current.info : activeInfoRef.current ?? undefined;
     setStatus({ kind: "installing", info, path });
     try {
       const result = await window.hcodeDesktop?.updateInstall?.(path);
       if (!result?.launched) throw new Error("The update installer was not launched");
       setStatus({ kind: "done" });
+      return true;
     } catch (error) {
       setStatus({ kind: "error", message: errorMessage(error) });
+      return false;
     }
-  }, [status]);
+  }, []);
 
   const reset = useCallback(() => {
     activeInfoRef.current = null;

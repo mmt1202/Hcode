@@ -20,22 +20,22 @@ export function normalizeLocalePreference(value: unknown): LocalePreference {
   return value === "en" ? "en-US" : value === "zh" ? "zh-CN" : "system";
 }
 
-export function detectLocale(preference: LocalePreference): Locale {
+export function detectLocale(preference: LocalePreference, browserLanguage?: string): Locale {
   if (preference !== "system") return preference;
-  const language = typeof navigator === "undefined" ? "zh-cn" : navigator.language.toLowerCase();
+  const language = (browserLanguage ?? (typeof navigator === "undefined" ? "zh-cn" : navigator.language)).toLowerCase();
   if (language.startsWith("zh-tw") || language.startsWith("zh-hant") || language.startsWith("zh-hk") || language.startsWith("zh-mo")) return "zh-TW";
   if (language.startsWith("zh")) return "zh-CN";
   return "en-US";
 }
 
-function translate(locale: Locale, key: DictKey, variables?: Record<string, string | number>): string {
+export function translateForLocale(locale: Locale, key: DictKey, variables?: Record<string, string | number>): string {
   const template = DICTIONARIES[locale][key] ?? en[key] ?? key;
   if (!variables) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) => variables[name] === undefined ? match : String(variables[name]));
 }
 
 export function t(key: DictKey, variables?: Record<string, string | number>): string {
-  return translate(currentLocale, key, variables);
+  return translateForLocale(currentLocale, key, variables);
 }
 
 export function getLocale(): Locale {
@@ -53,12 +53,14 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<LocalePreference>("system");
-  const locale = detectLocale(preference);
+  const [systemRevision, setSystemRevision] = useState(0);
+  const locale = useMemo(() => detectLocale(preference), [preference, systemRevision]);
   currentLocale = locale;
 
   useEffect(() => {
     let cancelled = false;
-    void window.hcodeDesktop?.settingsRead?.().then((settings) => {
+    const settingsPromise = window.hcodeDesktop?.settingsRead?.();
+    void settingsPromise?.then((settings) => {
       if (!cancelled) setPreferenceState(normalizeLocalePreference(settings.general.language));
     });
     const unsubscribe = window.hcodeDesktop?.onDesktopSettingsChanged?.((settings) => {
@@ -76,19 +78,14 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   }, [locale]);
 
   useEffect(() => {
-    if (preference !== "system" || !window.matchMedia) return;
-    const query = window.matchMedia("(prefers-color-scheme: light)");
-    const listener = () => setPreferenceState((value) => value);
-    query.addEventListener?.("change", listener);
+    if (preference !== "system") return;
+    const listener = () => setSystemRevision((value) => value + 1);
     window.addEventListener("languagechange", listener);
-    return () => {
-      query.removeEventListener?.("change", listener);
-      window.removeEventListener("languagechange", listener);
-    };
+    return () => window.removeEventListener("languagechange", listener);
   }, [preference]);
 
   const setPreference = useCallback((next: LocalePreference) => setPreferenceState(normalizeLocalePreference(next)), []);
-  const translator = useCallback<Translator>((key, variables) => translate(locale, key, variables), [locale]);
+  const translator = useCallback<Translator>((key, variables) => translateForLocale(locale, key, variables), [locale]);
   const value = useMemo(() => ({ locale, preference, setPreference, t: translator }), [locale, preference, setPreference, translator]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

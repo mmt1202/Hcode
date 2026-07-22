@@ -1,0 +1,117 @@
+.settings-window .window-controls {
+  justify-self: end;
+}
+
+.settings-window .window-controls button {
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  transform: none;
+}
+
+.settings-window .window-controls button:hover:not(:disabled),
+.settings-window .window-controls button:focus-visible:not(:disabled) {
+  box-shadow: none;
+  transform: none;
+}
+
+.settings-titlebar .app-title {
+  color: var(--text-primary);
+}
+
+.settings-card-header > input[type="search"] {
+  width: min(280px, 38vw);
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  outline: 0;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--surface-subtle) 62%, var(--surface-raised));
+}
+
+.settings-card-header > input[type="search"]:focus {
+  border-color: var(--settings-accent-border);
+  background: var(--surface-raised);
+  box-shadow: 0 0 0 3px var(--settings-accent-soft);
+}
+
+.settings-mcp-row {
+  position: relative;
+  padding-left: 18px !important;
+}
+
+.settings-mcp-row::before {
+  content: "";
+  position: absolute;
+  width: 3px;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--settings-accent) 68%, transparent);
+}
+
+.settings-data-row:has(.settings-issue-list) {
+  border-color: color-mix(in srgb, var(--danger) 34%, var(--border-subtle));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--danger) 4%, var(--surface-raised)), var(--surface-raised));
+}
+
+.settings-data-list > .integration-note:only-child,
+.settings-data-list > p.integration-note:last-child:first-child {
+  min-height: 112px;
+  display: grid;
+  place-items: center;
+  margin: 0 !important;
+  border-style: dashed;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--surface-subtle) 65%, transparent);
+  text-align: center;
+}
+
+.provider-config-editor {
+  border-color: color-mix(in srgb, var(--settings-accent) 18%, var(--border-subtle)) !important;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--surface-raised) 96%, var(--settings-accent) 4%), var(--surface-raised)) !important;
+}
+
+.provider-config-editor .settings-toml-editor {
+  margin-top: 2px;
+}
+
+.settings-field-group:has(> .settings-segmented-control) > .settings-segmented-control {
+  margin-bottom: 16px;
+}
+
+.settings-field-group > .settings-button-row + .settings-metric-row {
+  margin-top: 14px;
+}
+
+.settings-page[data-settings-tone="orange"] .settings-metric-row > div:nth-child(1),
+.settings-page[data-settings-tone="violet"] .settings-metric-row > div:nth-child(1) {
+  border-color: var(--settings-accent-border);
+  background: linear-gradient(145deg, var(--settings-accent-soft), var(--surface-raised));
+}
+
+.settings-page[data-settings-tone="orange"] .settings-metric-row > div:nth-child(1) strong,
+.settings-page[data-settings-tone="violet"] .settings-metric-row > div:nth-child(1) strong {
+  color: var(--settings-accent);
+}
+
+@media (max-width: 780px) {
+  .settings-titlebar-brand span {
+    display: none;
+  }
+
+  .settings-card-header > input[type="search"] {
+    width: 100%;
+  }
+
+  .settings-card-header {
+    flex-wrap: wrap;
+  }
+}

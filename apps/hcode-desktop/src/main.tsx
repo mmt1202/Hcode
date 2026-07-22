@@ -1,21 +1,53 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { LocaleProvider } from "./features/i18n/i18n";
+import {
+  applyDesktopSettings,
+  cloneDesktopSettingsDefaults,
+  readDesktopSettings,
+  type DesktopUserSettings,
+} from "./features/settings/desktopSettings";
 import { SettingsBootstrap } from "./features/settings/SettingsBootstrap";
+import { UpdaterProvider } from "./features/update/useUpdater";
 import "./styles.css";
 import "./styles/tokens.css";
 import "./styles/shell.css";
 import "./styles/timeline.css";
 import "./styles/composer.css";
 import "./ui/controls/controls.css";
+import "./features/appearance/conversationWidth.css";
 import "./features/shell/shellFrame.css";
 import "./features/sidebar/sidebar.css";
 import "./features/timeline/timeline.css";
+import "./features/settings/reasonixSettingsMigration.css";
+import "./features/settings/settingsVisualRefresh.css";
+import "./features/settings/appearanceSettings.css";
+import "./features/settings/settingsVisualPatches.css";
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <SettingsBootstrap>
-      <App />
-    </SettingsBootstrap>
-  </React.StrictMode>,
-);
+async function startRenderer() {
+  let initialSettings: DesktopUserSettings;
+  try {
+    initialSettings = await readDesktopSettings();
+  } catch (error) {
+    console.error("[hcode-desktop] failed to preload desktop settings", error);
+    initialSettings = cloneDesktopSettingsDefaults();
+  }
+  applyDesktopSettings(initialSettings);
+
+  const root = document.getElementById("root");
+  if (!root) throw new Error("HCode renderer root is missing");
+  ReactDOM.createRoot(root).render(
+    <React.StrictMode>
+      <LocaleProvider initialPreference={initialSettings.general.language}>
+        <UpdaterProvider>
+          <SettingsBootstrap initialSettings={initialSettings}>
+            <App />
+          </SettingsBootstrap>
+        </UpdaterProvider>
+      </LocaleProvider>
+    </React.StrictMode>,
+  );
+}
+
+void startRenderer();

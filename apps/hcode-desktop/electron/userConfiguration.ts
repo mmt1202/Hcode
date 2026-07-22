@@ -1,14 +1,22 @@
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
 import { createHash, randomUUID } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
+export type ShortcutCombo = {
+  key: string;
+  ctrl?: boolean;
+  meta?: boolean;
+  alt?: boolean;
+  shift?: boolean;
+};
+
 export type DesktopUserSettings = {
-  version: 1;
+  version: 2;
   general: {
-    language: "zh-CN" | "en-US";
+    language: "system" | "zh-CN" | "zh-TW" | "en-US";
     defaultWorkspace: string;
     defaultShell: string;
     launchAtLogin: boolean;
@@ -19,16 +27,18 @@ export type DesktopUserSettings = {
   };
   appearance: {
     theme: "system" | "light" | "dark";
+    themeStyle: "graphite" | "aurora" | "slate" | "carbon" | "amber";
     density: "comfortable" | "compact";
     fontFamily: string;
     monoFontFamily: string;
     fontSize: number;
     zoom: number;
+    conversationWidth: "compact" | "comfortable" | "wide";
     showStatusBar: boolean;
     statusBarItems: string[];
   };
   keyboard: {
-    bindings: Record<string, string>;
+    bindings: Record<string, ShortcutCombo>;
   };
   telemetry: {
     enabled: boolean;
@@ -62,10 +72,18 @@ export type UpdateCheckResult = {
   artifact: UpdateArtifact | null;
 };
 
+export type UpdateProgress = {
+  phase: "downloading" | "verifying" | "downloaded" | "installing" | "done" | "error";
+  received?: number;
+  total?: number;
+  path?: string;
+  error?: string;
+};
+
 const defaultSettings: DesktopUserSettings = {
-  version: 1,
+  version: 2,
   general: {
-    language: "zh-CN",
+    language: "system",
     defaultWorkspace: "",
     defaultShell: process.platform === "win32" ? "powershell" : "bash",
     launchAtLogin: false,
@@ -76,39 +94,51 @@ const defaultSettings: DesktopUserSettings = {
   },
   appearance: {
     theme: "system",
+    themeStyle: "graphite",
     density: "comfortable",
-    fontFamily: "Inter, system-ui, sans-serif",
-    monoFontFamily: "JetBrains Mono, Consolas, monospace",
+    fontFamily: "Aptos, Segoe UI Variable, Microsoft YaHei UI, sans-serif",
+    monoFontFamily: "Cascadia Code, SFMono-Regular, Consolas, monospace",
     fontSize: 14,
     zoom: 1,
+    conversationWidth: "comfortable",
     showStatusBar: true,
     statusBarItems: ["runtime", "provider", "workspace", "usage"],
   },
-  keyboard: {
-    bindings: {
-      commandPalette: "Ctrl+Shift+P",
-      openSettings: "Ctrl+,",
-      newThread: "Ctrl+N",
-      refreshRuntime: "Ctrl+R",
-      viewTranscript: "Ctrl+1",
-      viewFiles: "Ctrl+3",
-      viewDocs: "Ctrl+4",
-      viewInbox: "Ctrl+Shift+I",
-    },
-  },
-  telemetry: {
-    enabled: false,
-    errorReports: false,
-    performance: false,
-    usage: false,
-  },
-  updates: {
-    channel: "stable",
-    manifestUrl: "",
-    autoCheck: true,
-    autoDownload: false,
-  },
+  keyboard: { bindings: {} },
+  telemetry: { enabled: false, errorReports: false, performance: false, usage: false },
+  updates: { channel: "stable", manifestUrl: "", autoCheck: true, autoDownload: false },
 };
+
+const legacyShortcutActions: Record<string, string> = {
+  commandPalette: "commandPalette.open",
+  openSettings: "settings.open",
+  newThread: "app.newThread",
+  refreshRuntime: "runtime.refresh",
+  viewTranscript: "view.transcript",
+  viewFiles: "view.files",
+  viewDocs: "view.docs",
+  viewInbox: "view.inbox",
+};
+
+const allowedStatusBarItems = new Set(["runtime", "provider", "workspace", "usage", "git", "approvals"]);
+const allowedShortcutActions = new Set([
+  "app.newThread",
+  "commandPalette.open",
+  "settings.open",
+  "runtime.refresh",
+  "workspace.open",
+  "sidebar.toggle",
+  "inspector.toggle",
+  "navigation.back",
+  "navigation.forward",
+  "composer.focus",
+  "view.transcript",
+  "view.search",
+  "view.files",
+  "view.docs",
+  "view.inbox",
+]);
+const MAX_UPDATE_BYTES = 2 * 1024 * 1024 * 1024;
 
 let installed = false;
 const downloadedUpdatePaths = new Set<string>();
@@ -139,6 +169,55 @@ function enumValue<T extends string>(value: unknown, values: readonly T[], fallb
   return typeof value === "string" && values.includes(value as T) ? value as T : fallback;
 }
 
+function normalizeShortcutKey(value: unknown) {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (trimmed === " ") return "Space";
+  if (trimmed.toLowerCase() === "space") return "Space";
+  if (trimmed.toLowerCase() === "esc") return "Escape";
+  if (trimmed.toLowerCase() === "comma") return ",";
+  return trimmed.length === 1 ? trimmed.toLowerCase() : trimmed;
+}
+
+function parseShortcutString(value: string): ShortcutCombo | null {
+  const combo: ShortcutCombo = { key: "" };
+  for (const part of value.split("+").map((entry) => entry.trim()).filter(Boolean)) {
+    const lower = part.toLowerCase();
+    if (lower === "ctrl" || lower === "control") combo.ctrl = true;
+    else if (lower === "meta" || lower === "cmd" || lower === "command") combo.meta = true;
+    else if (lower === "alt" || lower === "option") combo.alt = true;
+    else if (lower === "shift") combo.shift = true;
+    else combo.key = normalizeShortcutKey(part);
+  }
+  return combo.key ? combo : null;
+}
+
+function normalizeShortcutCombo(value: unknown): ShortcutCombo | null {
+  if (typeof value === "string") return parseShortcutString(value);
+  if (!isRecord(value)) return null;
+  const key = normalizeShortcutKey(value.key);
+  if (!key) return null;
+  return {
+    key,
+    ctrl: Boolean(value.ctrl),
+    meta: Boolean(value.meta),
+    alt: Boolean(value.alt),
+    shift: Boolean(value.shift),
+  };
+}
+
+function normalizeShortcutBindings(value: unknown): Record<string, ShortcutCombo> {
+  if (!isRecord(value)) return {};
+  const output: Record<string, ShortcutCombo> = {};
+  for (const [rawAction, rawCombo] of Object.entries(value)) {
+    const action = legacyShortcutActions[rawAction] ?? rawAction;
+    if (!allowedShortcutActions.has(action)) continue;
+    const combo = normalizeShortcutCombo(rawCombo);
+    if (combo) output[action] = combo;
+  }
+  return output;
+}
+
 export function normalizeDesktopSettings(value: unknown): DesktopUserSettings {
   const root = isRecord(value) ? value : {};
   const general = isRecord(root.general) ? root.general : {};
@@ -146,37 +225,35 @@ export function normalizeDesktopSettings(value: unknown): DesktopUserSettings {
   const keyboard = isRecord(root.keyboard) ? root.keyboard : {};
   const telemetry = isRecord(root.telemetry) ? root.telemetry : {};
   const updates = isRecord(root.updates) ? root.updates : {};
-  const bindings = isRecord(keyboard.bindings)
-    ? Object.fromEntries(Object.entries(keyboard.bindings)
-        .filter(([, binding]) => typeof binding === "string")
-        .map(([command, binding]) => [command.slice(0, 80), String(binding).trim().slice(0, 80)]))
-    : defaultSettings.keyboard.bindings;
+  const statusBarItems = Array.isArray(appearance.statusBarItems)
+    ? [...new Set(appearance.statusBarItems.filter((item): item is string => typeof item === "string" && allowedStatusBarItems.has(item)))].slice(0, 12)
+    : defaultSettings.appearance.statusBarItems;
 
   return {
-    version: 1,
+    version: 2,
     general: {
-      language: enumValue(general.language, ["zh-CN", "en-US"] as const, defaultSettings.general.language),
+      language: enumValue(general.language, ["system", "zh-CN", "zh-TW", "en-US"] as const, general.language === "zh-CN" || general.language === "en-US" ? general.language : "system"),
       defaultWorkspace: stringValue(general.defaultWorkspace, "", 4096),
       defaultShell: stringValue(general.defaultShell, defaultSettings.general.defaultShell, 256),
       launchAtLogin: booleanValue(general.launchAtLogin, false),
       openLastWorkspace: booleanValue(general.openLastWorkspace, true),
-      approvalPolicy: enumValue(general.approvalPolicy, ["untrusted", "on-request", "never"] as const, defaultSettings.general.approvalPolicy),
-      sandboxMode: enumValue(general.sandboxMode, ["read-only", "workspace-write", "danger-full-access"] as const, defaultSettings.general.sandboxMode),
-      webSearch: enumValue(general.webSearch, ["disabled", "cached", "indexed", "live"] as const, defaultSettings.general.webSearch),
+      approvalPolicy: enumValue(general.approvalPolicy, ["untrusted", "on-request", "never"] as const, "on-request"),
+      sandboxMode: enumValue(general.sandboxMode, ["read-only", "workspace-write", "danger-full-access"] as const, "workspace-write"),
+      webSearch: enumValue(general.webSearch, ["disabled", "cached", "indexed", "live"] as const, "live"),
     },
     appearance: {
-      theme: enumValue(appearance.theme, ["system", "light", "dark"] as const, defaultSettings.appearance.theme),
-      density: enumValue(appearance.density, ["comfortable", "compact"] as const, defaultSettings.appearance.density),
+      theme: enumValue(appearance.theme, ["system", "light", "dark"] as const, "system"),
+      themeStyle: enumValue(appearance.themeStyle, ["graphite", "aurora", "slate", "carbon", "amber"] as const, "graphite"),
+      density: enumValue(appearance.density, ["comfortable", "compact"] as const, "comfortable"),
       fontFamily: stringValue(appearance.fontFamily, defaultSettings.appearance.fontFamily, 256),
       monoFontFamily: stringValue(appearance.monoFontFamily, defaultSettings.appearance.monoFontFamily, 256),
-      fontSize: numberValue(appearance.fontSize, 14, 11, 22),
-      zoom: numberValue(appearance.zoom, 1, 0.75, 1.5),
+      fontSize: Math.round(numberValue(appearance.fontSize, 14, 11, 22)),
+      zoom: Math.round(numberValue(appearance.zoom, 1, 0.75, 1.5) / 0.05) * 0.05,
+      conversationWidth: enumValue(appearance.conversationWidth, ["compact", "comfortable", "wide"] as const, "comfortable"),
       showStatusBar: booleanValue(appearance.showStatusBar, true),
-      statusBarItems: Array.isArray(appearance.statusBarItems)
-        ? appearance.statusBarItems.filter((item): item is string => typeof item === "string").map((item) => item.slice(0, 40)).slice(0, 12)
-        : defaultSettings.appearance.statusBarItems,
+      statusBarItems: statusBarItems.length ? statusBarItems : [...defaultSettings.appearance.statusBarItems],
     },
-    keyboard: { bindings: { ...defaultSettings.keyboard.bindings, ...bindings } },
+    keyboard: { bindings: normalizeShortcutBindings(keyboard.bindings) },
     telemetry: {
       enabled: booleanValue(telemetry.enabled, false),
       errorReports: booleanValue(telemetry.errorReports, false),
@@ -255,7 +332,6 @@ function parseUpdateManifest(raw: string, manifestUrl: URL): Omit<UpdateCheckRes
   } catch {
     value = null;
   }
-
   const version = value ? stringValue(value.version, "") : yamlValue(raw, "version") ?? "";
   if (!version) throw new Error("更新清单缺少 version");
   const releaseDate = value ? stringValue(value.releaseDate, "") || null : yamlValue(raw, "releaseDate");
@@ -266,13 +342,9 @@ function parseUpdateManifest(raw: string, manifestUrl: URL): Omit<UpdateCheckRes
   const sha512 = firstFile ? stringValue(firstFile.sha512, "", 256) : yamlValue(raw, "sha512") ?? "";
   const sizeRaw = firstFile?.size ?? (yamlValue(raw, "size") ? Number(yamlValue(raw, "size")) : null);
   const size = typeof sizeRaw === "number" && Number.isFinite(sizeRaw) && sizeRaw > 0 ? sizeRaw : null;
-  const artifact = pathValue && sha512
-    ? {
-        name: basename(new URL(pathValue, manifestUrl).pathname) || `HCode-${version}${process.platform === "win32" ? ".exe" : ""}`,
-        url: new URL(pathValue, manifestUrl).toString(),
-        sha512,
-        size,
-      }
+  const artifactUrl = pathValue ? requireHttpsUrl(new URL(pathValue, manifestUrl).toString(), "更新包 URL") : null;
+  const artifact = artifactUrl && sha512
+    ? { name: basename(artifactUrl.pathname) || `HCode-${version}${process.platform === "win32" ? ".exe" : ""}`, url: artifactUrl.toString(), sha512, size }
     : null;
   return { latestVersion: version, releaseDate, releaseNotes, artifact };
 }
@@ -281,34 +353,24 @@ async function checkForUpdates(input: { channel?: string; manifestUrl?: string }
   const settings = readDesktopSettings();
   const channel = enumValue(input.channel, ["stable", "beta", "canary"] as const, settings.updates.channel);
   const configured = stringValue(input.manifestUrl, settings.updates.manifestUrl, 4096);
-  if (!configured) {
-    return {
-      status: "not-configured",
-      currentVersion: app.getVersion(),
-      latestVersion: null,
-      channel,
-      releaseDate: null,
-      releaseNotes: null,
-      manifestUrl: null,
-      artifact: null,
-    };
-  }
+  if (!configured) return { status: "not-configured", currentVersion: app.getVersion(), latestVersion: null, channel, releaseDate: null, releaseNotes: null, manifestUrl: null, artifact: null };
   const manifestUrl = requireHttpsUrl(configured, "更新清单 URL");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20_000);
   try {
     const response = await fetch(manifestUrl, { cache: "no-store", signal: controller.signal });
+    requireHttpsUrl(response.url || manifestUrl.toString(), "更新清单最终 URL");
     if (!response.ok) throw new Error(`更新清单返回 HTTP ${response.status}`);
     const parsed = parseUpdateManifest(await response.text(), manifestUrl);
-    return {
-      ...parsed,
-      status: compareVersions(parsed.latestVersion ?? "0.0.0", app.getVersion()) > 0 ? "available" : "current",
-      currentVersion: app.getVersion(),
-      channel,
-      manifestUrl: manifestUrl.toString(),
-    };
+    return { ...parsed, status: compareVersions(parsed.latestVersion ?? "0.0.0", app.getVersion()) > 0 ? "available" : "current", currentVersion: app.getVersion(), channel, manifestUrl: manifestUrl.toString() };
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+function broadcastUpdateProgress(progress: UpdateProgress) {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.webContents.isDestroyed()) window.webContents.send("hcode:update:progress", progress);
   }
 }
 
@@ -327,6 +389,7 @@ async function downloadUpdate(artifact: UpdateArtifact) {
   const url = requireHttpsUrl(artifact.url, "更新包 URL");
   const safeName = (artifact.name || basename(url.pathname)).replace(/[^a-zA-Z0-9._-]/g, "_");
   if (!safeName || !extname(safeName)) throw new Error("更新包文件名无效");
+  if (artifact.size && artifact.size > MAX_UPDATE_BYTES) throw new Error("更新包超过允许的最大体积");
   const directory = join(app.getPath("downloads"), "HCode Updates");
   mkdirSync(directory, { recursive: true });
   const destination = join(directory, safeName);
@@ -335,14 +398,35 @@ async function downloadUpdate(artifact: UpdateArtifact) {
   const timeout = setTimeout(() => controller.abort(), 10 * 60_000);
   try {
     const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+    requireHttpsUrl(response.url || url.toString(), "更新包最终 URL");
     if (!response.ok || !response.body) throw new Error(`更新包下载失败：HTTP ${response.status}`);
-    await pipeline(Readable.fromWeb(response.body as never), createWriteStream(temporary, { flags: "wx" }));
+    const headerSize = Number(response.headers.get("content-length") || 0);
+    const total = artifact.size ?? (Number.isFinite(headerSize) && headerSize > 0 ? headerSize : 0);
+    if (total > MAX_UPDATE_BYTES) throw new Error("更新包超过允许的最大体积");
+    let received = 0;
+    const tracker = new Transform({
+      transform(chunk, _encoding, callback) {
+        received += Buffer.byteLength(chunk);
+        if (received > MAX_UPDATE_BYTES) return callback(new Error("更新包超过允许的最大体积"));
+        broadcastUpdateProgress({ phase: "downloading", received, total });
+        callback(null, chunk);
+      },
+    });
+    broadcastUpdateProgress({ phase: "downloading", received: 0, total });
+    await pipeline(Readable.fromWeb(response.body as never), tracker, createWriteStream(temporary, { flags: "wx" }));
+    const actualSize = statSync(temporary).size;
+    if (artifact.size && actualSize !== artifact.size) throw new Error(`更新包大小不匹配：期望 ${artifact.size}，实际 ${actualSize}`);
+    broadcastUpdateProgress({ phase: "verifying", received: actualSize, total: total || actualSize });
     const actualSha512 = await sha512File(temporary);
     if (actualSha512 !== artifact.sha512) throw new Error("更新包 SHA-512 校验失败");
     rmSync(destination, { force: true });
     renameSync(temporary, destination);
     downloadedUpdatePaths.add(destination);
+    broadcastUpdateProgress({ phase: "downloaded", path: destination, received: actualSize, total: total || actualSize });
     return { downloaded: true, path: destination, sha512: actualSha512 };
+  } catch (error) {
+    broadcastUpdateProgress({ phase: "error", error: error instanceof Error ? error.message : String(error) });
+    throw error;
   } finally {
     clearTimeout(timeout);
     rmSync(temporary, { force: true });
@@ -351,9 +435,16 @@ async function downloadUpdate(artifact: UpdateArtifact) {
 
 async function installUpdate(path: string) {
   if (!downloadedUpdatePaths.has(path) || !existsSync(path)) throw new Error("更新包不是本次会话下载并验证的文件");
-  const error = await shell.openPath(path);
-  if (error) throw new Error(error);
-  return { launched: true, path };
+  broadcastUpdateProgress({ phase: "installing", path });
+  try {
+    const error = await shell.openPath(path);
+    if (error) throw new Error(error);
+    broadcastUpdateProgress({ phase: "done", path });
+    return { launched: true, path };
+  } catch (cause) {
+    broadcastUpdateProgress({ phase: "error", path, error: cause instanceof Error ? cause.message : String(cause) });
+    throw cause;
+  }
 }
 
 function redactText(value: string) {
@@ -373,23 +464,11 @@ function redactExport(value: unknown, key = ""): unknown {
 
 async function exportDataBundle(input: { filename?: string; payload: unknown }) {
   const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null;
-  const defaultName = (input.filename || `hcode-export-${new Date().toISOString().slice(0, 10)}.json`)
-    .replace(/[^a-zA-Z0-9._-]/g, "_");
-  const options = {
-    defaultPath: join(app.getPath("documents"), defaultName),
-    filters: [{ name: "HCode JSON", extensions: ["json"] }],
-    title: "导出 HCode 数据",
-  };
-  const result = parent
-    ? await dialog.showSaveDialog(parent, options)
-    : await dialog.showSaveDialog(options);
+  const defaultName = (input.filename || `hcode-export-${new Date().toISOString().slice(0, 10)}.json`).replace(/[^a-zA-Z0-9._-]/g, "_");
+  const options = { defaultPath: join(app.getPath("documents"), defaultName), filters: [{ name: "HCode JSON", extensions: ["json"] }], title: "导出 HCode 数据" };
+  const result = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options);
   if (result.canceled || !result.filePath) return { exported: false, reason: "cancelled" };
-  const document = {
-    formatVersion: 1,
-    generatedAt: new Date().toISOString(),
-    appVersion: app.getVersion(),
-    data: redactExport(input.payload),
-  };
+  const document = { formatVersion: 1, generatedAt: new Date().toISOString(), appVersion: app.getVersion(), data: redactExport(input.payload) };
   writeFileSync(result.filePath, `${JSON.stringify(document, null, 2)}\n`, "utf8");
   return { exported: true, path: result.filePath };
 }
@@ -397,9 +476,9 @@ async function exportDataBundle(input: { filename?: string; payload: unknown }) 
 async function clearDesktopCache(input: { cache?: boolean; serviceWorkers?: boolean; storage?: boolean }) {
   const cache = input.cache !== false;
   if (cache) await session.defaultSession.clearCache();
-  const storages: Array<"appcache" | "cookies" | "filesystem" | "indexdb" | "localstorage" | "serviceworkers" | "shadercache" | "websql"> = [];
-  if (input.serviceWorkers) storages.push("serviceworkers");
-  if (input.storage) storages.push("appcache", "filesystem", "indexdb", "localstorage", "websql");
+  const storages: Array<"cookies" | "filesystem" | "indexdb" | "localstorage" | "serviceworkers" | "shadercache" | "cachestorage"> = [];
+  if (input.serviceWorkers) storages.push("serviceworkers", "cachestorage");
+  if (input.storage) storages.push("filesystem", "indexdb", "localstorage");
   if (storages.length) await session.defaultSession.clearStorageData({ storages });
   return { cleared: true, cache, storages };
 }
@@ -414,9 +493,5 @@ export function installUserConfigurationIpc() {
   ipcMain.handle("hcode:update:install", (_event, path: string) => installUpdate(path));
   ipcMain.handle("hcode:data:export", (_event, input: { filename?: string; payload: unknown }) => exportDataBundle(input));
   ipcMain.handle("hcode:data:clearCache", (_event, input: { cache?: boolean; serviceWorkers?: boolean; storage?: boolean }) => clearDesktopCache(input ?? {}));
-
-  void app.whenReady().then(() => {
-    const settings = readDesktopSettings();
-    app.setLoginItemSettings({ openAtLogin: settings.general.launchAtLogin });
-  });
+  void app.whenReady().then(() => app.setLoginItemSettings({ openAtLogin: readDesktopSettings().general.launchAtLogin }));
 }

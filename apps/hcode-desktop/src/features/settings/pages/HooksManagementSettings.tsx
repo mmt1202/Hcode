@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import type { JsonValue } from "../../../generated/app-server/serde_json/JsonValue";
+import { useT } from "../../i18n/i18n";
+import { InlineConfirmButton } from "../components/InlineConfirmButton";
+import { useSettingsMutation } from "../useSettingsMutation";
 import { SettingsDataList } from "./SettingsDataList";
+
+type HookScope = "project" | "global";
 
 type HookDraft = {
   id: string;
   event: string;
   matcher: string;
+  description: string;
   scriptPath: string;
   timeout: number;
   enabled: boolean;
@@ -14,23 +20,35 @@ type HookDraft = {
 
 const events = ["preToolUse", "permissionRequest", "postToolUse", "preCompact", "postCompact", "sessionStart", "userPromptSubmit", "subagentStart", "subagentStop", "stop"];
 const fileEvent: Record<string, string> = { preToolUse: "PreToolUse", permissionRequest: "PermissionRequest", postToolUse: "PostToolUse", preCompact: "PreCompact", postCompact: "PostCompact", sessionStart: "SessionStart", userPromptSubmit: "UserPromptSubmit", subagentStart: "SubagentStart", subagentStop: "SubagentStop", stop: "Stop" };
-const emptyDraft: HookDraft = { id: "", event: "preToolUse", matcher: "*", scriptPath: "", timeout: 30, enabled: true };
+const emptyDraft: HookDraft = { id: "", event: "preToolUse", matcher: "*", description: "", scriptPath: "", timeout: 30, enabled: true };
 
 function joinPath(root: string, ...parts: string[]) {
   const separator = root.includes("\\") ? "\\" : "/";
   return [root.replace(/[\\/]$/, ""), ...parts].join(separator);
 }
 
-function normalizePath(value: string) {
-  return value.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+function normalizedAbsolutePath(value: string) {
+  const slash = value.replace(/\\/g, "/");
+  const prefix = /^[A-Za-z]:\//.test(slash) ? slash.slice(0, 3).toLowerCase() : slash.startsWith("//") ? "//" : slash.startsWith("/") ? "/" : "";
+  if (!prefix) return null;
+  const rest = prefix === "//" ? slash.slice(2) : prefix === "/" ? slash.slice(1) : slash.slice(3);
+  const segments: string[] = [];
+  for (const segment of rest.split("/").filter(Boolean)) {
+    if (segment === ".") continue;
+    if (segment === "..") return null;
+    segments.push(segment);
+  }
+  return `${prefix}${segments.join("/")}`.replace(/\/+$/, "").toLowerCase();
 }
 
 function isSafeWorkspaceScript(workspace: string, scriptPath: string) {
-  const root = `${normalizePath(workspace)}/`;
-  const candidate = normalizePath(scriptPath);
-  return candidate.startsWith(root)
-    && /\.(?:js|mjs|cjs|ps1|sh)$/i.test(candidate)
-    && !/[\r\n;&|><`]/.test(scriptPath);
+  if (!workspace.trim() || !scriptPath.trim()) return false;
+  if (/[\u0000\r\n;&|><`"'$%]/.test(scriptPath)) return false;
+  const root = normalizedAbsolutePath(workspace);
+  const candidate = normalizedAbsolutePath(scriptPath);
+  if (!root || !candidate) return false;
+  return candidate.startsWith(`${root}/`)
+    && /\.(?:js|mjs|cjs|ps1|sh)$/i.test(candidate);
 }
 
 function encodeText(value: string) {
@@ -45,14 +63,28 @@ function decodeText(value: string) {
 }
 
 function parseDraftStore(raw: string): HookDraft[] {
-  const value = JSON.parse(raw) as { formatVersion?: number; hooks?: HookDraft[] };
-  return value.formatVersion === 1 && Array.isArray(value.hooks) ? value.hooks : [];
+  const value = JSON.parse(raw) as { formatVersion?: number; hooks?: unknown[] };
+  if (![1, 2].includes(value.formatVersion ?? 0) || !Array.isArray(value.hooks)) return [];
+  return value.hooks.flatMap((candidate) => {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return [];
+    const hook = candidate as Partial<HookDraft>;
+    if (typeof hook.id !== "string" || typeof hook.event !== "string" || typeof hook.scriptPath !== "string") return [];
+    return [{
+      id: hook.id,
+      event: events.includes(hook.event) ? hook.event : "preToolUse",
+      matcher: typeof hook.matcher === "string" ? hook.matcher : "*",
+      description: typeof hook.description === "string" ? hook.description : "",
+      scriptPath: hook.scriptPath,
+      timeout: typeof hook.timeout === "number" && Number.isFinite(hook.timeout) ? Math.min(3600, Math.max(1, Math.round(hook.timeout))) : 30,
+      enabled: hook.enabled !== false,
+    }];
+  });
 }
 
 function hookCommand(path: string) {
   const quoted = `\"${path}\"`;
   if (/\.m?[jc]s$/i.test(path)) return `node ${quoted}`;
-  if (/\.ps1$/i.test(path)) return `powershell -NoProfile -File ${quoted}`;
+  if (/\.ps1$/i.test(path)) return `powershell -NoProfile -NonInteractive -File ${quoted}`;
   return quoted;
 }
 
@@ -71,84 +103,96 @@ function buildRuntimeHooks(hooks: HookDraft[]): JsonValue {
 }
 
 export function HooksManagementSettings({ runtime }: { runtime: AppServerRuntimeController }) {
+  const t = useT();
   const workspace = runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? "";
   const directory = workspace ? joinPath(workspace, ".hcode") : "";
   const configPath = directory ? joinPath(directory, "config.toml") : "";
   const draftStorePath = directory ? joinPath(directory, "desktop-hooks.json") : "";
+  const [scope, setScope] = useState<HookScope>("project");
   const [hooks, setHooks] = useState<HookDraft[]>([]);
   const [draft, setDraft] = useState<HookDraft>(emptyDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
+  const mutation = useSettingsMutation({ reload: runtime.refreshCapabilityState });
   const runtimeHooks = useMemo(() => (runtime.hooks?.data ?? []).flatMap((entry) => entry.hooks.map((hook) => ({ entry, hook }))), [runtime.hooks]);
+  const projectRuntimeHooks = useMemo(() => runtimeHooks.filter(({ entry }) => Boolean(workspace) && normalizedAbsolutePath(entry.cwd) === normalizedAbsolutePath(workspace)), [runtimeHooks, workspace]);
+  const globalRuntimeHooks = useMemo(() => runtimeHooks.filter(({ entry }) => !workspace || normalizedAbsolutePath(entry.cwd) !== normalizedAbsolutePath(workspace)), [runtimeHooks, workspace]);
 
   async function load() {
-    if (!draftStorePath) return setStatus("请先选择工作区");
+    mutation.clearFeedback();
+    if (!draftStorePath) return mutation.setError("请先选择工作区");
     try {
       const response = await runtime.readFsFile({ path: draftStorePath });
       const next = parseDraftStore(decodeText(response.dataBase64));
       setHooks(next);
-      setStatus(`已读取 ${next.length} 个项目 Hook`);
+      mutation.setSuccess(`已读取 ${next.length} 个项目 Hook`);
     } catch {
       setHooks([]);
-      setStatus("当前项目尚未创建 HCode Hook 配置");
+      mutation.setSuccess("当前项目尚未创建 HCode Hook 配置");
     }
   }
+
   useEffect(() => { void load(); }, [draftStorePath]);
 
-  async function persist(next: HookDraft[]) {
-    if (!workspace || !directory || !configPath || !draftStorePath) throw new Error("请先选择工作区");
-    if (next.some((hook) => !isSafeWorkspaceScript(workspace, hook.scriptPath))) throw new Error("Hook 只能引用当前工作区内的 js/mjs/cjs/ps1/sh 脚本，且路径不能包含 Shell 元字符");
-    await runtime.createDirectory({ path: directory });
-    await runtime.writeFsFile({
-      path: draftStorePath,
-      dataBase64: encodeText(`${JSON.stringify({ formatVersion: 1, hooks: next }, null, 2)}\n`),
-    });
-    await runtime.writeConfigValue({
-      expectedVersion: null,
-      filePath: configPath,
-      keyPath: "hooks",
-      mergeStrategy: "replace",
-      value: buildRuntimeHooks(next),
-    });
-    await runtime.refreshCapabilityState();
-    setHooks(next);
-    setStatus(`活动 Hook 已写入 ${configPath}；禁用草稿保存在 ${draftStorePath}`);
+  async function persist(next: HookDraft[], success: string) {
+    const result = await mutation.mutate(async () => {
+      if (!workspace || !directory || !configPath || !draftStorePath) throw new Error("请先选择工作区");
+      const invalid = next.find((hook) => !isSafeWorkspaceScript(workspace, hook.scriptPath));
+      if (invalid) throw new Error(`Hook ${invalid.description || invalid.event} 只能引用当前工作区内的 js/mjs/cjs/ps1/sh 脚本，且路径不能含穿越段、变量展开、引号或 Shell 控制字符`);
+      for (const hook of next) {
+        const metadata = await runtime.readFsMetadata({ path: hook.scriptPath });
+        if (!metadata.isFile || metadata.isSymlink) throw new Error(`Hook 脚本必须是普通文件，不能是目录或符号链接：${hook.scriptPath}`);
+      }
+      await runtime.createDirectory({ path: directory });
+      await runtime.writeFsFile({ path: draftStorePath, dataBase64: encodeText(`${JSON.stringify({ formatVersion: 2, hooks: next }, null, 2)}\n`) });
+      await runtime.writeConfigValue({ expectedVersion: null, filePath: configPath, keyPath: "hooks", mergeStrategy: "replace", value: buildRuntimeHooks(next) });
+      setHooks(next);
+    }, { success });
+    return result !== null;
   }
 
   async function saveDraft() {
-    if (!isSafeWorkspaceScript(workspace, draft.scriptPath)) return setStatus("请选择当前工作区内的脚本文件");
+    mutation.clearFeedback();
+    if (!isSafeWorkspaceScript(workspace, draft.scriptPath)) return mutation.setError("请选择当前工作区内的安全脚本文件");
     const id = editingId ?? `${draft.event}-${Date.now()}`;
-    try {
-      await persist([{ ...draft, id }, ...hooks.filter((item) => item.id !== editingId)]);
+    if (await persist([{ ...draft, id }, ...hooks.filter((item) => item.id !== editingId)], editingId ? "Hook 修改已保存" : "Hook 已添加")) {
       setDraft(emptyDraft);
       setEditingId(null);
-    } catch (error) { setStatus(error instanceof Error ? error.message : "Hook 保存失败"); }
+    }
   }
 
   async function toggle(hook: HookDraft) {
-    try { await persist(hooks.map((item) => item.id === hook.id ? { ...item, enabled: !item.enabled } : item)); } catch (error) { setStatus(error instanceof Error ? error.message : "Hook 状态保存失败"); }
+    await persist(hooks.map((item) => item.id === hook.id ? { ...item, enabled: !item.enabled } : item), `${hook.description || hook.event} 已${hook.enabled ? "停用" : "启用"}`);
   }
 
   async function remove(hook: HookDraft) {
-    try { await persist(hooks.filter((item) => item.id !== hook.id)); } catch (error) { setStatus(error instanceof Error ? error.message : "Hook 删除失败"); }
+    await persist(hooks.filter((item) => item.id !== hook.id), `${hook.description || hook.event} 已删除`);
   }
+
+  const visibleRuntimeHooks = scope === "project" ? projectRuntimeHooks : globalRuntimeHooks;
 
   return <div className="settings-form-surface">
     <section className="settings-field-group">
-      <header className="settings-card-header"><div><h2>项目 Hooks</h2><p>活动 Hook 写入项目 .hcode/config.toml 的正式 HooksToml；禁用草稿单独保存，便于再次启用。</p></div><button type="button" onClick={() => { setDraft(emptyDraft); setEditingId(null); }}>新建 Hook</button></header>
-      <div className="settings-control-grid">
-        <label><span>事件</span><select value={draft.event} onChange={(event) => setDraft((current) => ({ ...current, event: event.target.value }))}>{events.map((event) => <option key={event} value={event}>{event}</option>)}</select></label>
-        <label><span>Matcher</span><input value={draft.matcher} onChange={(event) => setDraft((current) => ({ ...current, matcher: event.target.value }))} /></label>
-        <label><span>Timeout 秒</span><input type="number" min="1" max="3600" value={draft.timeout} onChange={(event) => setDraft((current) => ({ ...current, timeout: Number(event.target.value) || 30 }))} /></label>
-        <label className="settings-wide-control"><span>工作区脚本绝对路径</span><input value={draft.scriptPath} onChange={(event) => setDraft((current) => ({ ...current, scriptPath: event.target.value }))} placeholder={workspace ? joinPath(workspace, "scripts", "hook.mjs") : "请先选择工作区"} /></label>
-      </div>
-      <div className="settings-toggle-list"><label><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft((current) => ({ ...current, enabled: event.target.checked }))} /><span>启用 Hook</span></label></div>
-      <div className="settings-button-row"><button type="button" disabled={!workspace} onClick={() => void saveDraft()}>{editingId ? "保存修改" : "添加 Hook"}</button><button type="button" onClick={() => void load()}>重新读取</button></div>
-      <p className="integration-note">Runtime 配置：{configPath || "未选择工作区"}</p>
-      {runtime.configRequirements?.requirements?.allowManagedHooksOnly ? <p className="settings-error-note">企业策略只允许 Managed Hooks，项目 Hook 会被忽略。</p> : null}
-      {status ? <p className="integration-note">{status}</p> : null}
+      <header className="settings-card-header"><div><h2>{t("settings.hooks.title")}</h2><p>项目 Hook 使用 Codex HooksToml；全局 Scope 只展示 Runtime 权威状态，避免覆盖未知用户配置。</p></div><div className="settings-segmented-control"><button className={scope === "project" ? "active" : ""} type="button" onClick={() => setScope("project")}>{t("settings.hooks.project")}</button><button className={scope === "global" ? "active" : ""} type="button" onClick={() => setScope("global")}>{t("settings.hooks.global")}</button></div></header>
+      {scope === "project" ? <>
+        <div className="settings-control-grid">
+          <label><span>事件</span><select value={draft.event} onChange={(event) => setDraft((current) => ({ ...current, event: event.target.value }))}>{events.map((event) => <option key={event} value={event}>{event}</option>)}</select></label>
+          <label><span>Matcher</span><input value={draft.matcher} onChange={(event) => setDraft((current) => ({ ...current, matcher: event.target.value }))} /></label>
+          <label><span>Timeout 秒</span><input type="number" min="1" max="3600" value={draft.timeout} onChange={(event) => setDraft((current) => ({ ...current, timeout: Number(event.target.value) || 30 }))} /></label>
+          <label className="settings-wide-control"><span>{t("settings.hooks.description")}</span><input value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} /></label>
+          <label className="settings-wide-control"><span>{t("settings.hooks.command")}</span><input value={draft.scriptPath} onChange={(event) => setDraft((current) => ({ ...current, scriptPath: event.target.value }))} placeholder={workspace ? joinPath(workspace, "scripts", "hook.mjs") : "请先选择工作区"} /></label>
+        </div>
+        <div className="settings-toggle-list"><label><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft((current) => ({ ...current, enabled: event.target.checked }))} /><span>启用 Hook</span></label></div>
+        <div className="settings-button-row"><button type="button" disabled={!workspace || mutation.busy} onClick={() => void saveDraft()}>{editingId ? "保存修改" : "添加 Hook"}</button><button type="button" disabled={mutation.busy} onClick={() => void load()}>{t("common.refresh")}</button><button type="button" onClick={() => { setDraft(emptyDraft); setEditingId(null); mutation.clearFeedback(); }}>{t("common.cancel")}</button></div>
+        <p className="integration-note">Runtime 配置：{configPath || "未选择工作区"}</p>
+        {runtime.configRequirements?.requirements?.allowManagedHooksOnly ? <p className="settings-error-note">企业策略只允许 Managed Hooks，项目 Hook 会被忽略。</p> : null}
+      </> : <p className="integration-note">全局 Hook 当前为只读。专用全局 Hooks RPC 尚未提供，不能通过通用配置覆盖来冒险修改。</p>}
+      {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}
+      {mutation.warning ? <p className="settings-warning-note">{mutation.warning}</p> : null}
+      {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}
     </section>
-    <section className="settings-field-group"><h2>已配置 Hook</h2><div className="settings-data-list">{hooks.map((hook) => <article className="settings-data-row" key={hook.id}><div><strong>{hook.event}</strong><p>{hook.scriptPath}</p><div className="settings-chip-row"><span>{hook.matcher}</span><span>{hook.timeout}s</span><span>{hook.enabled ? "enabled" : "disabled"}</span></div></div><div className="settings-row-actions"><button type="button" onClick={() => { setEditingId(hook.id); setDraft(hook); }}>编辑</button><button type="button" onClick={() => void toggle(hook)}>{hook.enabled ? "停用" : "启用"}</button><button type="button" onClick={() => void remove(hook)}>删除</button></div></article>)}{!hooks.length ? <p className="integration-note">当前项目没有 Hook。</p> : null}</div></section>
-    <SettingsDataList title="Runtime Hooks" emptyLabel="Runtime 尚未返回 Hook。" items={runtimeHooks.map(({ entry, hook }) => ({ id: `${entry.cwd}:${hook.key}`, label: hook.key, meta: hook.command ?? hook.sourcePath, status: hook.enabled ? hook.trustStatus : "disabled", details: [`event: ${hook.eventName}`, `source: ${hook.source}`, `path: ${hook.sourcePath}`], badges: [hook.isManaged ? "managed" : "user", hook.handlerType] }))} />
+
+    {scope === "project" ? <section className="settings-field-group"><h2>已配置 Hook</h2><div className="settings-data-list">{hooks.map((hook) => <article className="settings-data-row" key={hook.id}><div><strong>{hook.description || hook.event}</strong><p>{hook.scriptPath}</p><div className="settings-chip-row"><span>{hook.event}</span><span>{hook.matcher}</span><span>{hook.timeout}s</span><span>{hook.enabled ? "enabled" : "disabled"}</span></div></div><div className="settings-row-actions"><button type="button" disabled={mutation.busy} onClick={() => { setEditingId(hook.id); setDraft(hook); mutation.clearFeedback(); }}>{t("common.edit")}</button><button type="button" disabled={mutation.busy} onClick={() => void toggle(hook)}>{hook.enabled ? t("common.disable") : t("common.enable")}</button><InlineConfirmButton className="settings-danger-button" disabled={mutation.busy} confirmLabel="确认删除" onConfirm={() => remove(hook)}>{t("common.delete")}</InlineConfirmButton></div></article>)}{!hooks.length ? <p className="integration-note">当前项目没有 Hook。</p> : null}</div></section> : null}
+
+    <SettingsDataList title={scope === "project" ? "项目 Runtime Hooks" : "全局 Runtime Hooks"} emptyLabel="Runtime 尚未返回 Hook。" items={visibleRuntimeHooks.map(({ entry, hook }) => ({ id: `${entry.cwd}:${hook.key}`, label: hook.key, meta: hook.command ?? hook.sourcePath, status: hook.enabled ? hook.trustStatus : "disabled", details: [`event: ${hook.eventName}`, `source: ${hook.source}`, `path: ${hook.sourcePath}`, `cwd: ${entry.cwd}`], badges: [hook.isManaged ? "managed" : "user", hook.handlerType, hook.trustStatus] }))} />
   </div>;
 }

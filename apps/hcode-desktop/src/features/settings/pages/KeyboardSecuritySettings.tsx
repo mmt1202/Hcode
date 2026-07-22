@@ -1,52 +1,125 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
+import { useT } from "../../i18n/i18n";
+import { ShortcutComboDisplay } from "../../shortcuts/ShortcutComboDisplay";
 import {
-  desktopSettingsDefaults,
-  keyboardCommands,
-  readDesktopSettings,
+  comboFromKeyboardEvent,
+  detectShortcutPlatform,
+  formatShortcutCombo,
+  resolvedShortcutCombo,
+  shortcutAcceptsCombo,
   shortcutConflicts,
-  shortcutFromKeyboardEvent,
+  shortcutDefinitions,
+  type ShortcutAction,
+  type ShortcutSection,
+} from "../../shortcuts/keyboardShortcuts";
+import {
+  cloneDesktopSettingsDefaults,
+  readDesktopSettings,
   type DesktopUserSettings,
   writeDesktopSettings,
 } from "../desktopSettings";
+import { useSettingsMutation } from "../useSettingsMutation";
 import { SettingsDataList } from "./SettingsDataList";
 
-function cloneDefaults() {
-  return JSON.parse(JSON.stringify(desktopSettingsDefaults)) as DesktopUserSettings;
-}
+const sectionOrder: ShortcutSection[] = ["global", "task", "navigation", "view"];
 
 export function KeyboardPreferencesSettings() {
-  const [settings, setSettings] = useState<DesktopUserSettings>(cloneDefaults);
+  const t = useT();
+  const [settings, setSettings] = useState<DesktopUserSettings>(cloneDesktopSettingsDefaults);
   const [loaded, setLoaded] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
-  useEffect(() => { void readDesktopSettings().then((value) => { setSettings(value); setLoaded(true); }); }, []);
-  const conflicts = useMemo(() => shortcutConflicts(settings.keyboard.bindings), [settings.keyboard.bindings]);
+  const [recorderError, setRecorderError] = useState<string | null>(null);
+  const mutation = useSettingsMutation({ defaultError: t("settings.mutation.failed") });
+  const platform = detectShortcutPlatform();
+
+  useEffect(() => {
+    let cancelled = false;
+    void readDesktopSettings().then((value) => {
+      if (!cancelled) {
+        setSettings(value);
+        setLoaded(true);
+      }
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const definitions = shortcutDefinitions();
+  const conflicts = useMemo(() => shortcutConflicts(settings.keyboard.bindings, platform), [platform, settings.keyboard.bindings]);
+  const actionLabels = useMemo(() => Object.fromEntries(definitions.map((definition) => [definition.action, t(definition.labelKey as never)])), [definitions, t]);
+
+  function setBinding(action: ShortcutAction, combo: ReturnType<typeof comboFromKeyboardEvent> | null) {
+    setSettings((current) => {
+      const bindings = { ...current.keyboard.bindings };
+      if (combo) bindings[action] = combo;
+      else delete bindings[action];
+      return { ...current, keyboard: { bindings } };
+    });
+  }
 
   async function save() {
-    if (conflicts.length) return setStatus("存在快捷键冲突，请先解决");
-    try {
-      await writeDesktopSettings(settings);
-      setStatus("快捷键已保存并立即生效");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "快捷键保存失败");
+    if (conflicts.length) {
+      mutation.setError(t("settings.shortcuts.conflictBlocked"));
+      return;
     }
+    await mutation.mutate(() => writeDesktopSettings(settings), { success: t("settings.shortcuts.saved"), reload: false });
   }
 
   return <div className="settings-form-surface"><section className="settings-field-group">
-    <header className="settings-card-header"><div><h2>键盘快捷键</h2><p>点击输入框后直接按组合键；Backspace 清空。</p></div><div className="settings-button-row"><button type="button" onClick={() => setSettings((current) => ({ ...current, keyboard: cloneDefaults().keyboard }))}>恢复默认</button><button type="button" disabled={!loaded || conflicts.length > 0} onClick={() => void save()}>保存</button></div></header>
-    <div className="settings-shortcut-list">{keyboardCommands.map((command) => <label key={command.id}><span>{command.label}</span><input readOnly value={settings.keyboard.bindings[command.id] ?? ""} onKeyDown={(event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (["Backspace", "Delete"].includes(event.key)) {
-        setSettings((current) => ({ ...current, keyboard: { bindings: { ...current.keyboard.bindings, [command.id]: "" } } }));
-        return;
-      }
-      const shortcut = shortcutFromKeyboardEvent(event.nativeEvent);
-      if (!shortcut || ["ctrl", "meta", "alt", "shift"].includes(shortcut)) return;
-      setSettings((current) => ({ ...current, keyboard: { bindings: { ...current.keyboard.bindings, [command.id]: shortcut } } }));
-    }} /></label>)}</div>
-    {conflicts.map(([shortcut, commands]) => <p className="settings-error-note" key={shortcut}>{shortcut} 同时分配给：{commands.join("、")}</p>)}
-    {status ? <p className="integration-note">{status}</p> : null}
+    <header className="settings-card-header">
+      <div><h2>{t("settings.shortcuts.title")}</h2><p>{t("settings.shortcuts.description")}</p></div>
+      <div className="settings-button-row">
+        <button type="button" disabled={mutation.busy} onClick={() => setSettings((current) => ({ ...current, keyboard: { bindings: {} } }))}>{t("settings.shortcuts.restore")}</button>
+        <button type="button" disabled={!loaded || conflicts.length > 0 || mutation.busy} onClick={() => void save()}>{t("common.save")}</button>
+      </div>
+    </header>
+
+    {sectionOrder.map((section) => {
+      const items = definitions.filter((definition) => definition.section === section);
+      return <div className="settings-shortcut-section" key={section}>
+        <h3>{t(`shortcuts.section.${section}` as never)}</h3>
+        <div className="settings-shortcut-list">
+          {items.map((definition) => {
+            const combo = resolvedShortcutCombo(definition.action, settings.keyboard.bindings, platform);
+            return <label key={definition.action} className="settings-shortcut-row">
+              <span className="settings-shortcut-copy"><strong>{t(definition.labelKey as never)}</strong><small>{t(definition.descriptionKey as never)}</small></span>
+              <span className="settings-shortcut-recorder-wrap">
+                <ShortcutComboDisplay combo={combo} platform={platform} />
+                <input
+                  aria-label={t(definition.labelKey as never)}
+                  data-shortcut-recorder="true"
+                  readOnly
+                  value={formatShortcutCombo(combo, platform)}
+                  disabled={definition.configurable === false || mutation.busy}
+                  onFocus={() => setRecorderError(null)}
+                  onKeyDown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (["Backspace", "Delete"].includes(event.key)) {
+                      setBinding(definition.action, null);
+                      return;
+                    }
+                    const next = comboFromKeyboardEvent(event.nativeEvent);
+                    if (!next) return;
+                    if (!shortcutAcceptsCombo(definition.action, next)) {
+                      setRecorderError(`${t(definition.labelKey as never)} 不支持 ${formatShortcutCombo(next, platform)}`);
+                      return;
+                    }
+                    setRecorderError(null);
+                    setBinding(definition.action, next);
+                  }}
+                />
+              </span>
+            </label>;
+          })}
+        </div>
+      </div>;
+    })}
+
+    {recorderError ? <p className="settings-error-note">{recorderError}</p> : null}
+    {conflicts.map(({ combo, actions }) => <p className="settings-error-note" key={formatShortcutCombo(combo, platform)}>{t("settings.shortcuts.conflict", { shortcut: formatShortcutCombo(combo, platform), actions: actions.map((action) => actionLabels[action]).join("、") })}</p>)}
+    {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}
+    {mutation.warning ? <p className="settings-warning-note">{mutation.warning}</p> : null}
+    {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}
   </section></div>;
 }
 
@@ -56,7 +129,7 @@ export function PermissionsPreferencesSettings({ runtime }: { runtime: AppServer
   const [sandbox, setSandbox] = useState(String(config?.sandbox_mode ?? "workspace-write"));
   const [networkAccess, setNetworkAccess] = useState(Boolean(config?.sandbox_workspace_write?.network_access));
   const [writableRoots, setWritableRoots] = useState((config?.sandbox_workspace_write?.writable_roots ?? []).join("\n"));
-  const [status, setStatus] = useState<string | null>(null);
+  const mutation = useSettingsMutation({ reload: runtime.refreshCapabilityState });
 
   useEffect(() => {
     setApproval(String(config?.approval_policy ?? "on-request"));
@@ -66,22 +139,17 @@ export function PermissionsPreferencesSettings({ runtime }: { runtime: AppServer
   }, [config]);
 
   async function save() {
-    setStatus("正在保存权限边界...");
-    try {
+    await mutation.mutate(async () => {
       await Promise.all([
         runtime.writeConfigValue({ expectedVersion: null, filePath: null, keyPath: "approval_policy", mergeStrategy: "replace", value: approval }),
         runtime.writeConfigValue({ expectedVersion: null, filePath: null, keyPath: "sandbox_mode", mergeStrategy: "replace", value: sandbox }),
         runtime.writeConfigValue({ expectedVersion: null, filePath: null, keyPath: "sandbox_workspace_write", mergeStrategy: "replace", value: { network_access: networkAccess, writable_roots: writableRoots.split(/\r?\n/).map((root) => root.trim()).filter(Boolean) } }),
       ]);
-      await runtime.refreshCapabilityState();
-      setStatus("权限与 Sandbox 已保存");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "权限配置保存失败");
-    }
+    }, { success: "权限与 Sandbox 已保存" });
   }
 
   return <div className="settings-form-surface"><section className="settings-field-group">
-    <header className="settings-card-header"><div><h2>权限与审批</h2><p>编辑真实审批策略、Sandbox 和 workspace-write 网络/目录边界。</p></div><button type="button" onClick={() => void save()}>保存权限</button></header>
+    <header className="settings-card-header"><div><h2>权限与审批</h2><p>编辑真实审批策略、Sandbox 和 workspace-write 网络/目录边界。</p></div><button type="button" disabled={mutation.busy} onClick={() => void save()}>保存权限</button></header>
     <div className="settings-control-grid">
       <label><span>审批模式</span><select value={approval} onChange={(event) => setApproval(event.target.value)}><option value="untrusted">untrusted</option><option value="on-request">on-request</option><option value="never">never</option></select></label>
       <label><span>Sandbox</span><select value={sandbox} onChange={(event) => setSandbox(event.target.value)}><option value="read-only">read-only</option><option value="workspace-write">workspace-write</option><option value="danger-full-access">full-access</option></select></label>
@@ -89,7 +157,8 @@ export function PermissionsPreferencesSettings({ runtime }: { runtime: AppServer
     </div>
     <div className="settings-toggle-list"><label><input type="checkbox" checked={networkAccess} onChange={(event) => setNetworkAccess(event.target.checked)} /><span>允许 workspace-write 任务访问网络</span></label></div>
     {runtime.configRequirements?.requirements?.allowManagedHooksOnly ? <p className="settings-error-note">企业策略只允许 Managed Hooks。</p> : null}
-    {status ? <p className="integration-note">{status}</p> : null}
+    {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}
+    {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}
   </section></div>;
 }
 
@@ -99,7 +168,7 @@ export function ProviderSecretsSummary({ runtime }: { runtime: AppServerRuntimeC
   const [namespace, setNamespace] = useState("hcode");
   const [key, setKey] = useState(providers[0]?.id ?? "deepseek");
   const [envVar, setEnvVar] = useState(providers[0]?.envKey ?? "DEEPSEEK_API_KEY");
-  const [status, setStatus] = useState<string | null>(null);
+  const mutation = useSettingsMutation();
   const providerSignature = providers.map((provider) => provider.id).join("|");
 
   async function refresh() {
@@ -111,28 +180,28 @@ export function ProviderSecretsSummary({ runtime }: { runtime: AppServerRuntimeC
 
   async function saveReference() {
     const entry = { envVar: envVar.trim(), key: key.trim(), namespace: namespace.trim() };
-    if (!entry.envVar || !entry.key || !entry.namespace) return setStatus("Namespace、Key 和 Env Var 均不能为空");
-    try {
+    if (!entry.envVar || !entry.key || !entry.namespace) return mutation.setError("Namespace、Key 和 Env Var 均不能为空");
+    await mutation.mutate(async () => {
       const existing = runtime.secrets?.secrets ?? [];
-      const response = await runtime.saveSecrets({ secrets: [...existing.filter((item) => item.namespace !== entry.namespace || item.key !== entry.key), entry] });
-      setStatus(`已保存 ${response.writtenCount} 个 Secret 引用`);
-    } catch (error) { setStatus(error instanceof Error ? error.message : "Secret 引用保存失败"); }
+      return runtime.saveSecrets({ secrets: [...existing.filter((item) => item.namespace !== entry.namespace || item.key !== entry.key), entry] });
+    }, { success: (response) => `已保存 ${response.writtenCount} 个 Secret 引用`, reload: false });
   }
 
   async function removeValue(item: { key: string; namespace: string; secretRef: string }) {
-    try {
-      const response = await runtime.deleteSecretValue({ key: item.key, namespace: item.namespace });
-      setStatus(response.deleted ? `已删除 ${response.secretRef}` : `${response.secretRef} 不存在`);
-      await refresh();
-    } catch (error) { setStatus(error instanceof Error ? error.message : "Key 删除失败"); }
+    await mutation.mutate(() => runtime.deleteSecretValue({ key: item.key, namespace: item.namespace }), {
+      success: (response) => response.deleted ? `已删除 ${response.secretRef}` : `${response.secretRef} 不存在`,
+      reload: false,
+    });
+    await refresh();
   }
 
   return <section className="settings-field-group">
-    <header className="settings-card-header"><div><h2>Provider 密钥与兼容引用</h2><p>上方负责写入 API Key；这里统一查看、清除并管理环境变量兼容映射。</p></div><button type="button" onClick={() => void refresh()}>刷新</button></header>
+    <header className="settings-card-header"><div><h2>Provider 密钥与兼容引用</h2><p>上方负责写入 API Key；这里统一查看、清除并管理环境变量兼容映射。</p></div><button type="button" disabled={mutation.busy} onClick={() => void refresh()}>刷新</button></header>
     <SettingsDataList title="Provider Key 状态" emptyLabel="没有 Provider Secret 状态。" items={statuses.map((item) => ({ id: `${item.namespace}:${item.key}`, label: item.secretRef, meta: item.source, status: item.configured ? "configured" : "missing", badges: [item.namespace] }))} />
-    {statuses.filter((item) => item.configured).map((item) => <div className="settings-inline-action" key={`${item.namespace}:${item.key}:delete`}><span>{item.secretRef}</span><button type="button" onClick={() => void removeValue(item)}>清除 Key</button></div>)}
+    {statuses.filter((item) => item.configured).map((item) => <div className="settings-inline-action" key={`${item.namespace}:${item.key}:delete`}><span>{item.secretRef}</span><button type="button" disabled={mutation.busy} onClick={() => void removeValue(item)}>清除 Key</button></div>)}
     <div className="settings-control-grid"><label><span>Namespace</span><input value={namespace} onChange={(event) => setNamespace(event.target.value)} /></label><label><span>Key</span><input value={key} onChange={(event) => setKey(event.target.value)} /></label><label><span>Env Var</span><input value={envVar} onChange={(event) => setEnvVar(event.target.value)} /></label></div>
-    <button type="button" onClick={() => void saveReference()}>保存环境变量兼容引用</button>
-    {status ? <p className="integration-note">{status}</p> : null}
+    <button type="button" disabled={mutation.busy} onClick={() => void saveReference()}>保存环境变量兼容引用</button>
+    {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}
+    {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}
   </section>;
 }

@@ -1,6 +1,7 @@
 import { app } from "electron";
 import { installDesktopDiagnosticsAndRecovery } from "./diagnosticsRecovery.js";
 import { installDesktopShortcuts } from "./desktopShortcuts.js";
+import { installNativeAppearanceIpc } from "./nativeAppearance.js";
 import { prepareStrictRuntimeSupervisor } from "./strictRuntimeSupervisor.js";
 import { installUserConfigurationIpc } from "./userConfiguration.js";
 
@@ -15,6 +16,7 @@ if (!lockAcquired) {
   if (!allowMultipleInstances) process.env.HCODE_DESKTOP_ALLOW_MULTIPLE_INSTANCES = "1";
   installUserConfigurationIpc();
   installDesktopShortcuts();
+  installNativeAppearanceIpc();
   installDesktopDiagnosticsAndRecovery();
   try {
     await prepareStrictRuntimeSupervisor();

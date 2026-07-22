@@ -122,8 +122,9 @@ export function UpdateSettings({ runtime }: { runtime: AppServerRuntimeControlle
     const status = updater.status;
     const info = "info" in status ? status.info : null;
     await mutation.mutate(async () => {
-      await window.hcodeDesktop?.createUpgradeCheckpoint?.({ currentVersion: info?.currentVersion, targetVersion: info?.latestVersion, channel: settings.updates.channel });
-      await updater.install();
+      const checkpoint = await window.hcodeDesktop?.createUpgradeCheckpoint?.({ currentVersion: info?.currentVersion, targetVersion: info?.latestVersion, channel: settings.updates.channel });
+      if (!checkpoint?.path) throw new Error("无法创建升级检查点");
+      if (!(await updater.install())) throw new Error("更新安装程序启动失败");
     }, { reload: false });
   }
 

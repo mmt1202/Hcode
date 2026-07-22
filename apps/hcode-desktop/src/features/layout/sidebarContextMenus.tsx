@@ -72,16 +72,7 @@ export function createThreadContextMenuItems(
   projects: ProjectNode[],
   handlers: SidebarContextMenuHandlers,
 ): ContextMenuItem[] {
-  const moveSubmenu: ContextMenuItem[] = projects
-    .filter((project) => project.cwd !== currentProjectCwd)
-    .map((project) => ({
-      id: `move-to-${project.cwd}`,
-      label: project.name,
-      description: project.cwd,
-      icon: <FolderOpen size={14} />,
-      onClick: () => handlers.onMoveThread(threadId, project.cwd),
-    }));
-
+  const targetProjectCount = projects.filter((project) => project.cwd !== currentProjectCwd).length;
   return [
     {
       id: "rename",
@@ -92,10 +83,9 @@ export function createThreadContextMenuItems(
     {
       id: "move",
       label: "移动到项目",
-      description: moveSubmenu.length ? `${moveSubmenu.length} 个可用项目` : "没有其他项目",
+      description: targetProjectCount ? "Runtime 暂不支持修改会话工作区" : "没有其他项目",
       icon: <FolderPlus size={15} />,
-      submenu: moveSubmenu.length ? moveSubmenu : undefined,
-      disabled: moveSubmenu.length === 0,
+      disabled: true,
     },
     { id: "divider-1", divider: true, label: "" },
     {

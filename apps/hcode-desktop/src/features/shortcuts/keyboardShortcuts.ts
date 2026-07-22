@@ -60,7 +60,6 @@ function modCombo(key: string, extra: Omit<ShortcutCombo, "key" | "ctrl" | "meta
 }
 
 const configurable = (definition: Omit<ShortcutDefinition, "configurable">): ShortcutDefinition => ({ ...definition, configurable: true });
-const fixed = (definition: Omit<ShortcutDefinition, "configurable">): ShortcutDefinition => ({ ...definition, configurable: false });
 
 export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   configurable({ action: "app.newThread", section: "task", labelKey: "shortcuts.action.newThread", descriptionKey: "shortcuts.description.newThread", defaults: modCombo("n"), preventDefault: true }),
@@ -76,14 +75,14 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   }),
   configurable({ action: "settings.open", section: "global", labelKey: "shortcuts.action.settings", descriptionKey: "shortcuts.description.settings", defaults: modCombo(","), preventDefault: true }),
   configurable({ action: "runtime.refresh", section: "global", labelKey: "shortcuts.action.refreshRuntime", descriptionKey: "shortcuts.description.refreshRuntime", defaults: modCombo("r"), preventDefault: true }),
-  fixed({ action: "workspace.open", section: "global", labelKey: "shortcuts.action.openWorkspace", descriptionKey: "shortcuts.description.openWorkspace", defaults: modCombo("o"), preventDefault: true }),
-  fixed({ action: "sidebar.toggle", section: "view", labelKey: "shortcuts.action.toggleSidebar", descriptionKey: "shortcuts.description.toggleSidebar", defaults: modCombo("b"), preventDefault: true }),
-  fixed({ action: "inspector.toggle", section: "view", labelKey: "shortcuts.action.toggleInspector", descriptionKey: "shortcuts.description.toggleInspector", defaults: modCombo("i", { shift: true }), preventDefault: true }),
-  fixed({ action: "navigation.back", section: "navigation", labelKey: "shortcuts.action.back", descriptionKey: "shortcuts.description.back", defaults: allPlatforms({ key: "ArrowLeft", alt: true }), preventDefault: true }),
-  fixed({ action: "navigation.forward", section: "navigation", labelKey: "shortcuts.action.forward", descriptionKey: "shortcuts.description.forward", defaults: allPlatforms({ key: "ArrowRight", alt: true }), preventDefault: true }),
-  fixed({ action: "composer.focus", section: "task", labelKey: "shortcuts.action.focusComposer", descriptionKey: "shortcuts.description.focusComposer", defaults: allPlatforms({ key: "/" }), preventDefault: true }),
+  configurable({ action: "workspace.open", section: "global", labelKey: "shortcuts.action.openWorkspace", descriptionKey: "shortcuts.description.openWorkspace", defaults: modCombo("o"), preventDefault: true }),
+  configurable({ action: "sidebar.toggle", section: "view", labelKey: "shortcuts.action.toggleSidebar", descriptionKey: "shortcuts.description.toggleSidebar", defaults: modCombo("b"), preventDefault: true }),
+  configurable({ action: "inspector.toggle", section: "view", labelKey: "shortcuts.action.toggleInspector", descriptionKey: "shortcuts.description.toggleInspector", defaults: modCombo("i", { shift: true }), preventDefault: true }),
+  configurable({ action: "navigation.back", section: "navigation", labelKey: "shortcuts.action.back", descriptionKey: "shortcuts.description.back", defaults: allPlatforms({ key: "ArrowLeft", alt: true }), preventDefault: true, allowedKeys: ["ArrowLeft"] }),
+  configurable({ action: "navigation.forward", section: "navigation", labelKey: "shortcuts.action.forward", descriptionKey: "shortcuts.description.forward", defaults: allPlatforms({ key: "ArrowRight", alt: true }), preventDefault: true, allowedKeys: ["ArrowRight"] }),
+  configurable({ action: "composer.focus", section: "task", labelKey: "shortcuts.action.focusComposer", descriptionKey: "shortcuts.description.focusComposer", defaults: allPlatforms({ key: "/" }), preventDefault: true, allowedKeys: ["/", "Enter"] }),
   configurable({ action: "view.transcript", section: "view", labelKey: "shortcuts.action.viewTranscript", descriptionKey: "shortcuts.description.viewTranscript", defaults: modCombo("1"), preventDefault: true }),
-  fixed({ action: "view.search", section: "view", labelKey: "shortcuts.action.viewSearch", descriptionKey: "shortcuts.description.viewSearch", defaults: modCombo("2"), preventDefault: true }),
+  configurable({ action: "view.search", section: "view", labelKey: "shortcuts.action.viewSearch", descriptionKey: "shortcuts.description.viewSearch", defaults: modCombo("2"), preventDefault: true }),
   configurable({ action: "view.files", section: "view", labelKey: "shortcuts.action.viewFiles", descriptionKey: "shortcuts.description.viewFiles", defaults: modCombo("3"), preventDefault: true }),
   configurable({ action: "view.docs", section: "view", labelKey: "shortcuts.action.viewDocs", descriptionKey: "shortcuts.description.viewDocs", defaults: modCombo("4"), preventDefault: true }),
   configurable({ action: "view.inbox", section: "view", labelKey: "shortcuts.action.viewInbox", descriptionKey: "shortcuts.description.viewInbox", defaults: modCombo("u", { shift: true }), preventDefault: true }),
@@ -260,20 +259,25 @@ function legacyBinding(value: Record<string, unknown>, action: ShortcutAction): 
     "view.docs": "viewDocs",
     "view.inbox": "viewInbox",
   };
-  const key = aliases[action];
-  return key ? value[key] : undefined;
+  const alias = aliases[action];
+  return alias ? value[alias] : undefined;
 }
 
 function normalizeCombo(combo: ShortcutCombo): ShortcutCombo {
-  return { key: normalizeKey(combo.key ?? ""), ctrl: Boolean(combo.ctrl), meta: Boolean(combo.meta), alt: Boolean(combo.alt), shift: Boolean(combo.shift) };
+  return {
+    key: normalizeKey(combo.key),
+    ctrl: Boolean(combo.ctrl),
+    meta: Boolean(combo.meta),
+    alt: Boolean(combo.alt),
+    shift: Boolean(combo.shift),
+  };
 }
 
-function normalizeKey(key: string): string {
-  if (key === " " || key.toLowerCase() === "space") return "Space";
-  if (key.toLowerCase() === "esc") return "Escape";
-  if (key.toLowerCase() === "comma") return ",";
+function normalizeKey(value: string): string {
+  const key = value.trim();
+  if (key === " ") return "space";
   if (key.length === 1) return key.toLowerCase();
-  return key;
+  return key.toLowerCase() === "spacebar" ? "space" : key;
 }
 
 function sameCombo(left: ShortcutCombo, right: ShortcutCombo): boolean {
@@ -282,24 +286,28 @@ function sameCombo(left: ShortcutCombo, right: ShortcutCombo): boolean {
   return a.key === b.key && a.ctrl === b.ctrl && a.meta === b.meta && a.alt === b.alt && a.shift === b.shift;
 }
 
+function displayKey(key: string): string {
+  const lower = key.toLowerCase();
+  if (lower === "arrowleft") return "←";
+  if (lower === "arrowright") return "→";
+  if (lower === "arrowup") return "↑";
+  if (lower === "arrowdown") return "↓";
+  if (lower === "escape") return "Esc";
+  if (lower === "enter") return "Enter";
+  if (lower === "space") return "Space";
+  return key.length === 1 ? key.toUpperCase() : key;
+}
+
 function isModifierKey(key: string): boolean {
-  return ["Alt", "AltGraph", "Control", "Meta", "Shift"].includes(key);
+  return ["Control", "Meta", "Alt", "Shift"].includes(key);
 }
 
 function isEditableTarget(target: EventTarget | null | undefined): boolean {
-  return target instanceof HTMLElement && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+  const element = target instanceof Element ? target : null;
+  return Boolean(element?.closest("input, textarea, select, [contenteditable='true']"));
 }
 
 function isShortcutRecorderTarget(target: EventTarget | null | undefined): boolean {
-  return target instanceof HTMLElement && Boolean(target.closest("[data-shortcut-recorder='true']"));
-}
-
-function displayKey(key: string): string {
-  if (key === "Space") return "Space";
-  if (key === "ArrowUp") return "↑";
-  if (key === "ArrowDown") return "↓";
-  if (key === "ArrowLeft") return "←";
-  if (key === "ArrowRight") return "→";
-  if (key === "Escape") return "Esc";
-  return key.length === 1 ? key.toUpperCase() : key;
+  const element = target instanceof Element ? target : null;
+  return Boolean(element?.closest("[data-shortcut-recorder='true']"));
 }

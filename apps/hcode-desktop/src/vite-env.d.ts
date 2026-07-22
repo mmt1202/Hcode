@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 interface HCodeDesktopBridge {
+  applyNativeAppearance: (request: { backgroundColor: string; themeSource: "system" | "light" | "dark" }) => Promise<{ backgroundColor: string; shouldUseDarkColors: boolean; themeSource: "system" | "light" | "dark" }>;
   automationList: () => Promise<import("./features/scheduled/automationTypes").DesktopAutomation[]>;
   automationRemove: (id: string) => Promise<{ removed: boolean }>;
   automationUpdateRun: (update: import("./features/scheduled/automationTypes").DesktopAutomationRunUpdate) => Promise<import("./features/scheduled/automationTypes").DesktopAutomation>;

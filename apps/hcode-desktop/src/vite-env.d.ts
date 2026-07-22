@@ -15,6 +15,7 @@ interface HCodeDesktopBridge {
   updateCheck: (input: { channel?: string; manifestUrl?: string }) => Promise<import("./features/settings/desktopSettings").UpdateCheckResult>;
   updateDownload: (artifact: import("./features/settings/desktopSettings").UpdateArtifact) => Promise<{ downloaded: boolean; path: string; sha512: string }>;
   updateInstall: (path: string) => Promise<{ launched: boolean; path: string }>;
+  onUpdateProgress: (listener: (progress: import("./features/update/useUpdater").UpdateProgress) => void) => () => void;
   exportDataBundle: (input: { filename?: string; payload: unknown }) => Promise<{ exported: boolean; path?: string; reason?: string }>;
   clearDesktopCache: (input: { cache?: boolean; serviceWorkers?: boolean; storage?: boolean }) => Promise<{ cleared: boolean; cache: boolean; storages: string[] }>;
   getAppServerWsUrl: () => Promise<string>;

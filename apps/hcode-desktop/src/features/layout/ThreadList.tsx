@@ -42,6 +42,25 @@ function normalizedWorkspace(value: string | null | undefined) {
   return /^[a-z]:\//i.test(normalized) ? normalized.toLowerCase() : normalized;
 }
 
+function wait(milliseconds: number) {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+async function nameNewlyCreatedThread(runtime: AppServerRuntimeController, name: string) {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    try {
+      await runtime.setSelectedThreadName(name);
+      return;
+    } catch (error) {
+      lastError = error;
+      if (!(error instanceof Error) || !error.message.includes("没有可重命名的真实任务")) throw error;
+      await wait(25);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("新会话已创建，但名称同步超时");
+}
+
 export function ThreadList({
   activeView,
   onOpenSettings,
@@ -174,7 +193,7 @@ export function ThreadList({
     setOperationState("正在创建会话…");
     try {
       await runtime.startThread(projectCwd);
-      await runtime.setSelectedThreadName(name);
+      await nameNewlyCreatedThread(runtime, name);
       await runtime.refreshThreadList();
       setOperationState("会话已创建");
       onSelectView("transcript");

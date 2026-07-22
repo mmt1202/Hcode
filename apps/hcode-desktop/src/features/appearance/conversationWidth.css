@@ -1,0 +1,9 @@
+[data-hcode-conversation-width] .workspace-main > .transcript,
+[data-hcode-conversation-width] .composer-workspace-stack {
+  width: min(100%, var(--hcode-conversation-width));
+  margin-inline: auto;
+}
+
+[data-hcode-conversation-width] .workspace-main {
+  min-width: 0;
+}

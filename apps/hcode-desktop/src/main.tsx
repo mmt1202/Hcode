@@ -1,7 +1,9 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { LocaleProvider } from "./features/i18n/i18n";
 import { SettingsBootstrap } from "./features/settings/SettingsBootstrap";
+import { UpdaterProvider } from "./features/update/useUpdater";
 import "./styles.css";
 import "./styles/tokens.css";
 import "./styles/shell.css";
@@ -14,8 +16,12 @@ import "./features/timeline/timeline.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <SettingsBootstrap>
-      <App />
-    </SettingsBootstrap>
+    <LocaleProvider>
+      <UpdaterProvider>
+        <SettingsBootstrap>
+          <App />
+        </SettingsBootstrap>
+      </UpdaterProvider>
+    </LocaleProvider>
   </React.StrictMode>,
 );

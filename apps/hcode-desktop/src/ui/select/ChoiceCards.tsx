@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import "./select.css";
+import "./settingsIntegration.css";
 
 export type ChoiceCardOption<T extends string = string> = {
   value: T;

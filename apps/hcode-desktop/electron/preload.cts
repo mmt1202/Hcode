@@ -7,7 +7,7 @@ import type {
   BotGatewayReplyRequest,
   BotGatewaySession,
 } from "../src/features/bots/botGatewayTypes.js";
-import type { DesktopUserSettings, UpdateArtifact, UpdateCheckResult } from "./userConfiguration.js";
+import type { DesktopUserSettings, UpdateArtifact, UpdateCheckResult, UpdateProgress } from "./userConfiguration.js";
 
 type HCodeDesktopPlatform = "aix" | "android" | "darwin" | "freebsd" | "haiku" | "linux" | "openbsd" | "sunos" | "win32" | "cygwin" | "netbsd";
 type RuntimeInfo = {
@@ -91,6 +91,7 @@ export type HCodeDesktopBridge = {
   updateCheck: (input: { channel?: string; manifestUrl?: string }) => Promise<UpdateCheckResult>;
   updateDownload: (artifact: UpdateArtifact) => Promise<{ downloaded: boolean; path: string; sha512: string }>;
   updateInstall: (path: string) => Promise<{ launched: boolean; path: string }>;
+  onUpdateProgress: (listener: (progress: UpdateProgress) => void) => () => void;
   exportDataBundle: (input: { filename?: string; payload: unknown }) => Promise<{ exported: boolean; path?: string; reason?: string }>;
   clearDesktopCache: (input: { cache?: boolean; serviceWorkers?: boolean; storage?: boolean }) => Promise<{ cleared: boolean; cache: boolean; storages: string[] }>;
   getAppServerWsUrl: () => Promise<string>;
@@ -133,6 +134,11 @@ const bridge: HCodeDesktopBridge = {
   updateCheck: (input) => ipcRenderer.invoke("hcode:update:check", input) as Promise<UpdateCheckResult>,
   updateDownload: (artifact) => ipcRenderer.invoke("hcode:update:download", artifact) as Promise<{ downloaded: boolean; path: string; sha512: string }>,
   updateInstall: (path) => ipcRenderer.invoke("hcode:update:install", path) as Promise<{ launched: boolean; path: string }>,
+  onUpdateProgress: (listener) => {
+    const handler = (_event: IpcRendererEvent, progress: UpdateProgress) => listener(progress);
+    ipcRenderer.on("hcode:update:progress", handler);
+    return () => ipcRenderer.off("hcode:update:progress", handler);
+  },
   exportDataBundle: (input) => ipcRenderer.invoke("hcode:data:export", input) as Promise<{ exported: boolean; path?: string; reason?: string }>,
   clearDesktopCache: (input) => ipcRenderer.invoke("hcode:data:clearCache", input) as Promise<{ cleared: boolean; cache: boolean; storages: string[] }>,
   getAppServerWsUrl: () => ipcRenderer.invoke("hcode:getAppServerWsUrl") as Promise<string>,

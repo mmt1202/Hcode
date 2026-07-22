@@ -1,0 +1,60 @@
+.settings-control-field {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.settings-control-field > span {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 690;
+  letter-spacing: .012em;
+}
+
+.settings-control-grid > .settings-control-field.settings-wide-control,
+.settings-control-grid > .settings-wide-control.settings-control-field {
+  grid-column: 1 / -1;
+}
+
+.settings-inline-form > .settings-control-field {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.settings-inline-form.single > .settings-control-field {
+  width: 100%;
+  flex-basis: 100%;
+}
+
+.settings-card-header > .hcode-segmented {
+  width: auto;
+  min-width: 180px;
+  flex: 0 0 auto;
+}
+
+.settings-permission-boundaries {
+  margin-top: 18px !important;
+}
+
+.settings-permission-boundaries textarea {
+  min-height: 92px;
+}
+
+.settings-control-grid .hcode-segmented {
+  min-height: 42px;
+}
+
+.settings-control-grid .hcode-segmented-option {
+  min-height: 34px;
+}
+
+@media (max-width: 780px) {
+  .settings-card-header > .hcode-segmented {
+    width: 100%;
+  }
+
+  .settings-inline-form > .settings-control-field {
+    flex-basis: 100%;
+  }
+}

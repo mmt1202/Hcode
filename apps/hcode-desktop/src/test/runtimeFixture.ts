@@ -97,6 +97,9 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     async archiveSelectedThread() {
       return {};
     },
+    async archiveThread() {
+      return {};
+    },
     async buildHcodeToolCommand() {
       return {
         actionDescription: "",
@@ -130,6 +133,9 @@ export function createRuntimeFixture(): AppServerRuntimeController {
       return {};
     },
     async deleteSelectedThread() {
+      return {};
+    },
+    async deleteThread() {
       return {};
     },
     async deleteSecretValue() {
@@ -311,6 +317,9 @@ export function createRuntimeFixture(): AppServerRuntimeController {
     refresh() {
       return undefined;
     },
+    async refreshThreadList() {
+      return { backwardsCursor: null, data: [], nextCursor: null };
+    },
     async refreshAccountState() {
       return undefined;
     },
@@ -371,6 +380,9 @@ export function createRuntimeFixture(): AppServerRuntimeController {
       };
     },
     async setSelectedThreadName() {
+      return {};
+    },
+    async updateThread() {
       return {};
     },
     async unwatchPath() {

@@ -31,6 +31,7 @@ describe("createThreadRuntime", () => {
     const runtime = createThreadRuntime({
       client,
       clientRef: { current: client },
+      commandOutputHandlersRef: { current: new Map() },
       getState: () => currentState,
       reportError: () => undefined,
       stateRef: { current: currentState },

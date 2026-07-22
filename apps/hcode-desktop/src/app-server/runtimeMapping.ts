@@ -13,6 +13,7 @@ import type { ThreadItem } from "../generated/app-server/v2/ThreadItem";
 import type { Turn } from "../generated/app-server/v2/Turn";
 import type { TurnCompletedNotification } from "../generated/app-server/v2/TurnCompletedNotification";
 import type { TurnStartedNotification } from "../generated/app-server/v2/TurnStartedNotification";
+import type { TurnStatus } from "../generated/app-server/v2/TurnStatus";
 import type {
   ThreadState,
   TimelineAttachment,
@@ -464,11 +465,11 @@ export function applyTurnStartedNotification(
     activeTurnId: notification.turn.id,
     activePlan: null,
     planHistory: thread.planHistory ?? [],
-    lastTurnStatus: "inProgress",
+    lastTurnStatus: "inProgress" as const,
     lastTurnError: null,
     turnDiff: null,
     items,
-    status: "active",
+    status: "active" as const,
   };
 }
 
@@ -490,7 +491,7 @@ export function applyTurnCompletedNotification(
       turnId: notification.turn.id,
     }),
     status: notification.turn.status === "inProgress" ? "active" : "idle",
-    lastTurnStatus: notification.turn.status,
+    lastTurnStatus: notification.turn.status as TurnStatus,
     lastTurnError: notification.turn.error ? normalizeTurnError(notification.turn.error) : null,
   };
 }

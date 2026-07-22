@@ -3227,6 +3227,9 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "clap",
+ "codex-app-server",
+ "codex-arg0",
+ "codex-config",
  "codex-hcode-docs",
  "codex-hcode-harmony",
  "codex-hcode-migration",
@@ -3234,12 +3237,15 @@ dependencies = [
  "codex-hcode-skills",
  "codex-hcode-tools",
  "codex-keyring-store",
+ "codex-protocol",
+ "codex-utils-cli",
  "crossterm",
  "pretty_assertions",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
  "tempfile",
+ "tokio",
  "toml 0.9.11+spec-1.1.0",
 ]
 

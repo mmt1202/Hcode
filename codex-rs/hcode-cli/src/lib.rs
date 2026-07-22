@@ -16,6 +16,11 @@ use clap::Args;
 use clap::Parser;
 use clap::Subcommand;
 use clap::ValueEnum;
+use codex_app_server::AppServerRuntimeOptions;
+use codex_app_server::AppServerTransport;
+use codex_app_server::AppServerWebsocketAuthArgs;
+use codex_arg0::Arg0DispatchPaths;
+use codex_config::LoaderOverrides;
 use codex_hcode_docs::DEFAULT_OPENHARMONY_DOCS_BRANCH;
 use codex_hcode_docs::DEFAULT_OPENHARMONY_DOCS_REPOSITORY;
 use codex_hcode_docs::OpenHarmonyDocsIndexRequest;
@@ -48,6 +53,8 @@ use codex_hcode_tools::ToolCommandResult;
 use codex_hcode_tools::ToolCommandStatus;
 use codex_keyring_store::DefaultKeyringStore;
 use codex_keyring_store::KeyringStore;
+use codex_protocol::protocol::SessionSource;
+use codex_utils_cli::CliConfigOverrides;
 use crossterm::event::Event;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEventKind;
@@ -56,6 +63,7 @@ use crossterm::terminal::disable_raw_mode;
 use crossterm::terminal::enable_raw_mode;
 use serde::Deserialize;
 use serde::Serialize;
+use tokio::runtime::Runtime;
 
 const HARMONY_TOOL_COMMANDS: &[&str] = &[
     "hvigorw.bat",
@@ -77,6 +85,7 @@ const HCODE_UTILITY_SUBCOMMANDS: &[&str] = &[
     "providers",
     "docs",
     "skills",
+    "app-server",
 ];
 
 const HCODE_ROOT_OPTIONS: &[&str] = &["-h", "--help", "-V", "--version"];
@@ -173,6 +182,27 @@ enum HcodeCommand {
     Docs(DocsCommand),
     /// Recommend HCode Skills and Knowledge for diagnostics or project risks.
     Skills(SkillsCommand),
+    /// Run the Codex app-server backend (used by hcode-desktop).
+    AppServer(AppServerCommand),
+}
+
+#[derive(Debug, Args)]
+struct AppServerCommand {
+    /// Transport endpoint URL. Supported values: `stdio://` (default),
+    /// `unix://`, `unix://PATH`, `ws://IP:PORT`, `off`.
+    #[arg(
+        long = "listen",
+        value_name = "URL",
+        default_value = AppServerTransport::DEFAULT_LISTEN_URL
+    )]
+    listen: AppServerTransport,
+
+    /// Error out when config.toml contains unknown configuration fields.
+    #[arg(long = "strict-config", default_value_t = false)]
+    strict_config: bool,
+
+    #[command(flatten)]
+    auth: AppServerWebsocketAuthArgs,
 }
 
 #[derive(Debug, Args)]
@@ -558,7 +588,49 @@ pub fn run(cli: HcodeCli) -> anyhow::Result<String> {
         HcodeCommand::Providers(command) => run_providers(command),
         HcodeCommand::Docs(command) => run_docs(command),
         HcodeCommand::Skills(command) => run_skills(command),
+        HcodeCommand::AppServer(command) => run_app_server(command),
     }
+}
+
+fn run_app_server(command: AppServerCommand) -> anyhow::Result<String> {
+    let hcode_home = resolve_hcode_home()?;
+    // The desktop starts `hcode app-server` directly, bypassing
+    // `run_hcode_client`. Normalize the provider registry here as well so a
+    // configured provider in `hcode/providers.toml` is rendered into the
+    // Codex runtime's `model_providers` table before app-server loads it.
+    prepare_hcode_home(&hcode_home)?;
+    // Align the app-server runtime with HCode home/config conventions.
+    // SAFETY: this runs before the Tokio runtime is created, so no other
+    // thread is concurrently reading environment variables.
+    unsafe {
+        std::env::set_var("CODEX_HOME", &hcode_home);
+        std::env::set_var("HCODE_HOME", &hcode_home);
+        std::env::set_var("CODEX_PROJECT_CONFIG_DIR", ".hcode");
+        std::env::set_var(HCODE_BRANDED_ENV, "1");
+    }
+
+    let runtime = Runtime::new().context("failed to create Tokio runtime")?;
+    runtime.block_on(async {
+        let arg0_paths = Arg0DispatchPaths {
+            codex_self_exe: std::env::current_exe().ok(),
+            ..Default::default()
+        };
+        let auth = command.auth.try_into_settings()?;
+        codex_app_server::run_main_with_transport_options(
+            arg0_paths,
+            CliConfigOverrides::default(),
+            LoaderOverrides::default(),
+            command.strict_config,
+            false,
+            command.listen,
+            SessionSource::VSCode,
+            auth,
+            AppServerRuntimeOptions::default(),
+        )
+        .await
+        .map_err(|err| anyhow::anyhow!("app-server failed: {err}"))?;
+        Ok(String::new())
+    })
 }
 
 pub fn is_hcode_utility_invocation(args: &[OsString]) -> bool {

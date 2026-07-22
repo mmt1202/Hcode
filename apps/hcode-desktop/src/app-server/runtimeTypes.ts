@@ -128,6 +128,7 @@ import type { ThreadResumeResponse } from "../generated/app-server/v2/ThreadResu
 import type { ThreadSetNameResponse } from "../generated/app-server/v2/ThreadSetNameResponse";
 import type { ThreadShellCommandResponse } from "../generated/app-server/v2/ThreadShellCommandResponse";
 import type { TurnInterruptResponse } from "../generated/app-server/v2/TurnInterruptResponse";
+import type { TurnStartResponse } from "../generated/app-server/v2/TurnStartResponse";
 import type { TurnSteerResponse } from "../generated/app-server/v2/TurnSteerResponse";
 import type { WindowsSandboxReadinessResponse } from "../generated/app-server/v2/WindowsSandboxReadinessResponse";
 import type { WindowsSandboxSetupStartParams } from "../generated/app-server/v2/WindowsSandboxSetupStartParams";
@@ -277,6 +278,7 @@ export interface AppServerRuntimeController extends AppServerRuntimeState {
   answerMcpElicitation(id: string | number, action: "accept" | "decline" | "cancel", content?: unknown): void;
   answerDynamicToolInput(id: string | number, output: string, success: boolean): void;
   archiveSelectedThread(): Promise<ThreadArchiveResponse>;
+  archiveThread(threadId: string): Promise<ThreadArchiveResponse>;
   analyzeProject(params: HcodeProjectAnalyzeParams): Promise<HcodeProjectAnalyzeResponse>;
   buildHcodeToolCommand(params: HcodeToolsBuildCommandParams): Promise<HcodeToolsBuildCommandResponse>;
   clearSelectedThreadGoal(): Promise<ThreadGoalClearResponse>;
@@ -284,6 +286,7 @@ export interface AppServerRuntimeController extends AppServerRuntimeState {
   executeCommand(params: CommandExecParams, onOutput?: (chunk: RuntimeCommandOutputChunk) => void): Promise<CommandExecResponse>;
   writeConfigValue(params: ConfigValueWriteParams): Promise<ConfigWriteResponse>;
   deleteSelectedThread(): Promise<ThreadDeleteResponse>;
+  deleteThread(threadId: string): Promise<ThreadDeleteResponse>;
   deleteSecretValue(params: HcodeSecretValueDeleteParams): Promise<HcodeSecretValueDeleteResponse>;
   detectHcodeTools(params: HcodeToolsDetectParams): Promise<HcodeToolsDetectResponse>;
   forkSelectedThread(): Promise<ThreadForkResponse>;
@@ -305,6 +308,7 @@ export interface AppServerRuntimeController extends AppServerRuntimeState {
   refresh(): void;
   refreshCapabilityState(): Promise<void>;
   refreshAccountState(): Promise<void>;
+  refreshThreadList(): Promise<ThreadListResponse>;
   detectExternalAgentConfig(params: ExternalAgentConfigDetectParams): Promise<ExternalAgentConfigDetectResponse>;
   importExternalAgentConfig(params: ExternalAgentConfigImportParams): Promise<ExternalAgentConfigImportResponse>;
   readExternalAgentImportHistories(): Promise<ExternalAgentConfigImportHistoriesReadResponse>;
@@ -331,14 +335,15 @@ export interface AppServerRuntimeController extends AppServerRuntimeState {
   saveSecretValue(params: HcodeSecretValueWriteParams): Promise<HcodeSecretValueWriteResponse>;
   searchDocs(params: HcodeDocsSearchParams): Promise<HcodeDocsSearchResponse>;
   sendMessage(text: string, attachments?: RuntimeMessageAttachment[]): Promise<void>;
-  steerSelectedTurn(text: string, attachments?: RuntimeMessageAttachment[]): Promise<TurnSteerResponse>;
+  steerSelectedTurn(text: string, attachments?: RuntimeMessageAttachment[]): Promise<TurnSteerResponse | TurnStartResponse>;
   selectThread(threadId: string): Promise<void>;
   setExperimentalFeatureEnablement(params: ExperimentalFeatureEnablementSetParams): Promise<ExperimentalFeatureEnablementSetResponse>;
   setSkillEnabled(params: SkillsConfigWriteParams): Promise<SkillsConfigWriteResponse>;
   setSkillsExtraRoots(params: SkillsExtraRootsSetParams): Promise<SkillsExtraRootsSetResponse>;
   setSelectedThreadGoal(params: Omit<ThreadGoalSetParams, "threadId">): Promise<ThreadGoalSetResponse>;
   setSelectedThreadName(name: string): Promise<ThreadSetNameResponse>;
-  startThread(): Promise<void>;
+  startThread(cwd?: string): Promise<void>;
+  updateThread(threadId: string, updates: { cwd?: string; name?: string }): Promise<ThreadSetNameResponse | void>;
   startWindowsSandboxSetup(params: WindowsSandboxSetupStartParams): Promise<WindowsSandboxSetupStartResponse>;
   summarizeDiagnostics(params: HcodeDiagnosticsSummarizeParams): Promise<HcodeDiagnosticsSummarizeResponse>;
   interruptSelectedTurn(): Promise<TurnInterruptResponse>;

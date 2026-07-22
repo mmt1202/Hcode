@@ -31,7 +31,7 @@ export function CreateProjectDialog({ onClose, onConfirm }: CreateProjectDialogP
   const handleBrowse = async () => {
     // 调用 Electron 文件选择对话框
     try {
-      const result = await window.electron?.selectDirectory();
+      const result = await window.hcodeDesktop?.selectWorkspaceDirectory();
       if (result) {
         setPath(result);
         // 如果名称为空，使用文件夹名称

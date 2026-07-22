@@ -1,10 +1,16 @@
 {
+  "schemaVersion": 2,
   "arch": "x64",
   "binaries": [
     "hcode.exe",
     "codex.exe"
   ],
   "cargoTarget": null,
+  "hashes": {
+    "hcode.exe": "a9d63468d13c67e9466f7b5605deada7afeb7eeb5e30ff99cfa7b0d05caa6405",
+    "codex.exe": "180d2edfa3303d379540bf73b5ac2f70f821a7ff98121135ea23d05d243668f0"
+  },
   "platform": "win32",
-  "profile": "release"
+  "profile": "release",
+  "generatedAt": "2026-07-21T12:46:08.115Z"
 }

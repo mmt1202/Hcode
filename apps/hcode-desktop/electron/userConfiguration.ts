@@ -358,7 +358,7 @@ async function checkForUpdates(input: { channel?: string; manifestUrl?: string }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20_000);
   try {
-    const response = await fetch(manifestUrl, { cache: "no-store", signal: controller.signal });
+    const response = await fetch(manifestUrl, { headers: { "cache-control": "no-store" }, signal: controller.signal });
     requireHttpsUrl(response.url || manifestUrl.toString(), "更新清单最终 URL");
     if (!response.ok) throw new Error(`更新清单返回 HTTP ${response.status}`);
     const parsed = parseUpdateManifest(await response.text(), manifestUrl);
@@ -397,7 +397,7 @@ async function downloadUpdate(artifact: UpdateArtifact) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10 * 60_000);
   try {
-    const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+    const response = await fetch(url, { headers: { "cache-control": "no-store" }, signal: controller.signal });
     requireHttpsUrl(response.url || url.toString(), "更新包最终 URL");
     if (!response.ok || !response.body) throw new Error(`更新包下载失败：HTTP ${response.status}`);
     const headerSize = Number(response.headers.get("content-length") || 0);

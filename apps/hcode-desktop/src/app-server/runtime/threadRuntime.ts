@@ -34,7 +34,11 @@ type ThreadRuntimeController = Pick<
   | "forkSelectedThread"
   | "submitMessageFeedback"
   | "archiveSelectedThread"
+  | "archiveThread"
   | "deleteSelectedThread"
+  | "deleteThread"
+  | "refreshThreadList"
+  | "updateThread"
   | "setSelectedThreadName"
   | "setSelectedThreadGoal"
   | "clearSelectedThreadGoal"
@@ -351,6 +355,15 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
       throw new Error("没有可归档的真实任务");
     }
 
+    return archiveThread(threadId);
+  };
+
+  const archiveThread = async (threadId: string) => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法归档任务");
+    }
+
     const response = await client.threadArchive({ threadId });
     await reloadThreads(null);
     return response;
@@ -363,9 +376,66 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
       throw new Error("没有可删除的真实任务");
     }
 
+    return deleteThread(threadId);
+  };
+
+  const deleteThread = async (threadId: string) => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法删除任务");
+    }
+
     const response = await client.threadDelete({ threadId });
     await reloadThreads(null);
     return response;
+  };
+
+  const refreshThreadList = async () => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法刷新任务列表");
+    }
+
+    await reloadThreads(null);
+    return stateRef.current?.threadList ?? { backwardsCursor: null, data: [], nextCursor: null };
+  };
+
+  const updateThread = async (threadId: string, updates: { cwd?: string; name?: string }) => {
+    const client = clientRef.current;
+    if (!client) {
+      throw new Error("app-server 未连接，无法更新任务");
+    }
+
+    if (updates.name !== undefined) {
+      const response = await client.threadSetName({ name: updates.name.trim(), threadId });
+      setState((previous) => ({
+        ...previous,
+        lastActionError: null,
+        selectedThread: previous.selectedThread && previous.selectedThread.threadId === threadId
+          ? { ...previous.selectedThread, title: updates.name!.trim() }
+          : previous.selectedThread,
+        threadList: previous.threadList
+          ? {
+              ...previous.threadList,
+              data: previous.threadList.data.map((thread) =>
+                thread.id === threadId ? { ...thread, name: updates.name!.trim() } : thread
+              ),
+            }
+          : previous.threadList,
+        threadRead: previous.threadRead && previous.threadRead.thread.id === threadId
+          ? { thread: { ...previous.threadRead.thread, name: updates.name!.trim() } }
+          : previous.threadRead,
+      }));
+      return response;
+    }
+
+    if (updates.cwd !== undefined) {
+      // app-server 当前没有单独修改对话 cwd 的接口；如需移动项目，
+      // 需要复制/重建对话或扩展后端能力。这里先不执行实际操作。
+      return;
+    }
+
+    return;
   };
 
   const setSelectedThreadName = async (name: string) => {
@@ -520,7 +590,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     return response;
   };
 
-  const startThread = async () => {
+  const startThread = async (cwd?: string) => {
     const client = clientRef.current;
     if (!client) {
       return;
@@ -528,10 +598,11 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
 
     try {
       const currentState = stateRef.current;
-      const workspaceRoot = requireWorkspaceRootForAction(
-        workspaceRootRef.current,
-        "新建任务",
-      );
+      const workspaceRoot = cwd?.trim()
+        ?? requireWorkspaceRootForAction(
+          workspaceRootRef.current,
+          "新建任务",
+        );
       const response = await client.threadStart(
         createThreadStartParams(workspaceRoot, currentState?.config?.config.model_provider),
       );
@@ -559,9 +630,10 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     }
   };
 
-  const sendMessage = async (text: string, attachments: RuntimeMessageAttachment[] = []) => {
+  const sendMessage = async (text: string, attachments?: RuntimeMessageAttachment[]) => {
     const client = clientRef.current;
-    if (!client || (!text.trim() && attachments.length === 0)) {
+    const resolvedAttachments = attachments ?? [];
+    if (!client || (!text.trim() && resolvedAttachments.length === 0)) {
       return;
     }
 
@@ -598,11 +670,11 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
         clientUserMessageId,
         trimmed,
         activeTurnId ? "steer" : "start",
-        timelineAttachments(attachments),
+        timelineAttachments(resolvedAttachments),
       ),
     }));
 
-    const input = messageInputs(trimmed, attachments);
+    const input = messageInputs(trimmed, resolvedAttachments);
     try {
       if (activeTurnId) {
         await client.turnSteer({
@@ -627,7 +699,7 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
             clientUserMessageId,
             trimmed,
             "start",
-            timelineAttachments(attachments),
+            timelineAttachments(resolvedAttachments),
           );
           setState((previous) => ({
             ...previous,
@@ -999,7 +1071,11 @@ export function createThreadRuntime(context: RuntimeContext): ThreadRuntimeContr
     forkSelectedThread,
     submitMessageFeedback,
     archiveSelectedThread,
+    archiveThread,
     deleteSelectedThread,
+    deleteThread,
+    refreshThreadList,
+    updateThread,
     setSelectedThreadName,
     setSelectedThreadGoal,
     clearSelectedThreadGoal,

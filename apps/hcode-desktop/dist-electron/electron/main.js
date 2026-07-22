@@ -279,6 +279,7 @@ function appServerCommand() {
     return { command: "hcode", source: "path" };
 }
 async function startAppServer() {
+    process.stdout.write(`[hcode-desktop] startAppServer called, manage=${appServerPolicy.manage}, wsUrl=${appServerWsUrl}\n`);
     if (appServerPolicy.reuseConfiguredServer && await probeTcpConnection(appServerWsUrl)) {
         appServerOwnership = "external";
         console.log(`[hcode-desktop] using existing app-server at ${appServerWsUrl}`);
@@ -286,6 +287,7 @@ async function startAppServer() {
     }
     if (!shouldManageAppServer) {
         appServerOwnership = "unavailable";
+        process.stdout.write(`[hcode-desktop] not managing app-server\n`);
         return;
     }
     if (appServerProcess) {
@@ -300,14 +302,17 @@ async function startAppServer() {
         return;
     }
     const runtimeCommand = appServerCommand();
+    process.stdout.write(`[hcode-desktop] spawning app-server: ${runtimeCommand.command} app-server --listen ${appServerWsUrl} (source=${runtimeCommand.source})\n`);
     const child = spawn(runtimeCommand.command, ["app-server", "--listen", appServerWsUrl], {
         env: process.env,
         shell: process.platform === "win32" && !existsSync(runtimeCommand.command),
-        stdio: "ignore",
+        stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
     });
     appServerProcess = child;
     appServerOwnership = "owned";
+    child.stdout?.on("data", (data) => process.stdout.write(`[app-server stdout] ${data}`));
+    child.stderr?.on("data", (data) => process.stderr.write(`[app-server stderr] ${data}`));
     const stableTimer = setTimeout(() => {
         if (appServerProcess === child)
             appServerRestartAttempts = 0;

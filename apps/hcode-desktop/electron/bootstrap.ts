@@ -25,7 +25,13 @@ if (!lockAcquired) {
     // still open so the user can inspect recovery state, export diagnostics, repair
     // Provider configuration, or explicitly reconnect an external app-server.
     console.error(`[hcode-desktop] strict Runtime startup failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
-    process.env.HCODE_DESKTOP_MANAGE_APP_SERVER = "0";
+    // The strict supervisor may have already published a dynamically allocated
+    // endpoint before its child process failed. Never pass that stale endpoint
+    // to main.ts: it would make the renderer retry a port with no server behind
+    // it. Let the established main-process lifecycle create a fresh bundled
+    // Runtime instead.
+    delete process.env.HCODE_APP_SERVER_WS_URL;
+    process.env.HCODE_DESKTOP_MANAGE_APP_SERVER = "1";
   }
   await import("./main.js");
 }

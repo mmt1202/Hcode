@@ -1,0 +1,240 @@
+:root {
+  --hcode-ui-font: Aptos, "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+  --hcode-mono-font: "Cascadia Code", SFMono-Regular, Consolas, monospace;
+  --hcode-base-font-size: 14px;
+  --hcode-conversation-width: 960px;
+}
+
+body {
+  font-family: var(--hcode-ui-font);
+  font-size: var(--hcode-base-font-size);
+}
+
+code,
+pre,
+kbd,
+textarea.settings-toml-editor {
+  font-family: var(--hcode-mono-font);
+}
+
+[data-hcode-density="compact"] .settings-field-group,
+[data-hcode-density="compact"] .settings-data-row,
+[data-hcode-density="compact"] .settings-shortcut-row {
+  gap: 8px;
+  padding-block: 8px;
+}
+
+[data-hcode-conversation-width="compact"] .composer-workspace-stack,
+[data-hcode-conversation-width="compact"] .workspace-main > .timeline,
+[data-hcode-conversation-width="comfortable"] .composer-workspace-stack,
+[data-hcode-conversation-width="comfortable"] .workspace-main > .timeline,
+[data-hcode-conversation-width="wide"] .composer-workspace-stack,
+[data-hcode-conversation-width="wide"] .workspace-main > .timeline {
+  width: min(100%, var(--hcode-conversation-width));
+  margin-inline: auto;
+}
+
+.shortcut-combo-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.shortcut-combo-display kbd {
+  display: inline-grid;
+  min-width: 24px;
+  min-height: 24px;
+  place-items: center;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--text-secondary, #888) 35%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface-raised, #222) 88%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--text-secondary, #888) 22%, transparent);
+  font-size: 12px;
+}
+
+.settings-shortcut-section {
+  display: grid;
+  gap: 10px;
+}
+
+.settings-shortcut-section > h3 {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.settings-shortcut-list {
+  display: grid;
+  border: 1px solid color-mix(in srgb, var(--text-secondary, #888) 20%, transparent);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.settings-shortcut-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 320px);
+  align-items: center;
+  gap: 20px;
+  padding: 12px 14px;
+  background: var(--surface-panel);
+}
+
+.settings-shortcut-row + .settings-shortcut-row {
+  border-top: 1px solid color-mix(in srgb, var(--text-secondary, #888) 16%, transparent);
+}
+
+.settings-shortcut-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.settings-shortcut-copy small {
+  color: var(--text-secondary);
+}
+
+.settings-shortcut-recorder-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.settings-shortcut-recorder-wrap input {
+  width: 150px;
+  cursor: default;
+  color: transparent;
+  caret-color: transparent;
+}
+
+.settings-status-items,
+.settings-segmented-control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.settings-status-items label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--text-secondary, #888) 22%, transparent);
+  border-radius: 999px;
+}
+
+.settings-segmented-control {
+  padding: 3px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface-raised, #222) 90%, transparent);
+}
+
+.settings-segmented-control button.active {
+  background: var(--accent-primary);
+  color: white;
+}
+
+.settings-warning-note {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #f0a500 14%, transparent);
+  color: color-mix(in srgb, #f0a500 70%, var(--text-primary));
+}
+
+.settings-mcp-row {
+  align-items: flex-start;
+}
+
+.settings-mcp-details {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-raised, #222) 72%, transparent);
+}
+
+.settings-mcp-details h4,
+.settings-mcp-details p,
+.settings-mcp-details ul {
+  margin: 0;
+}
+
+.settings-mcp-details ul,
+.settings-issue-list {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+}
+
+.settings-mcp-details li {
+  display: grid;
+  gap: 2px;
+}
+
+.settings-provider-model-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.status-bar-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.hcode-update-banner {
+  position: fixed;
+  z-index: 10000;
+  top: 10px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(760px, calc(100vw - 32px));
+  min-height: 42px;
+  padding: 8px 10px 8px 14px;
+  transform: translateX(-50%);
+  border: 1px solid color-mix(in srgb, var(--accent-primary, #568af2) 40%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-panel, #11151a) 94%, transparent);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 24%);
+  backdrop-filter: blur(16px);
+}
+
+.hcode-update-banner--error {
+  border-color: color-mix(in srgb, #df5353 55%, transparent);
+}
+
+.hcode-update-banner > span {
+  min-width: 0;
+  flex: 1;
+}
+
+.hcode-update-banner progress {
+  width: min(220px, 28vw);
+}
+
+.hcode-update-banner__actions {
+  display: flex;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .settings-shortcut-row,
+  .settings-provider-model-groups {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-shortcut-recorder-wrap {
+    justify-content: flex-start;
+  }
+
+  .hcode-update-banner {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

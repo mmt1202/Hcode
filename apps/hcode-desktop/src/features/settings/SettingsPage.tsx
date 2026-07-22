@@ -1,6 +1,7 @@
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import type { SettingsPageDefinition } from "./settingsTypes";
 import { ModelProviderSettings } from "./pages/ModelProviderSettings";
+import { ProviderModelIntelligence } from "./pages/ProviderModelIntelligence";
 import { PluginsSettings } from "./pages/PluginsSettings";
 import { SkillsSettings } from "./pages/SkillsSettings";
 import {
@@ -48,6 +49,7 @@ export function SettingsPage({
         return (
           <div className="settings-form-surface">
             <ModelProviderSettings runtime={runtime} />
+            <ProviderModelIntelligence runtime={runtime} />
             <ProviderSecretsSummary runtime={runtime} />
           </div>
         );

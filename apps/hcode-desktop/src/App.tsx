@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { parseHCodeDeepLink } from "./app-server/deepLinks";
 import { useAppServerRuntime } from "./app-server/useAppServerRuntime";
+import { useBotGatewayRuntime } from "./features/bots/useBotGatewayRuntime";
 import { AppShell } from "./features/layout/AppShell";
 import {
   readRecentWorkspace,
@@ -10,13 +11,14 @@ import {
 import { ProviderOnboarding } from "./features/settings/ProviderOnboarding";
 import { SettingsCenter } from "./features/settings/SettingsCenter";
 import { readDesktopSettings } from "./features/settings/desktopSettings";
-import { useBotGatewayRuntime } from "./features/bots/useBotGatewayRuntime";
+import { UpdateBanner } from "./features/update/UpdateBanner";
 
 export default function App() {
   const [view, setView] = useState<"settings" | "workspace">("workspace");
   const [workspaceCwdOverride, setWorkspaceCwdOverride] = useState<string | null>(readRecentWorkspace);
   const [recentWorkspaces, setRecentWorkspaces] = useState<string[]>(readRecentWorkspaces);
   const [workspaceViewOverride, setWorkspaceViewOverride] = useState<string | null>(null);
+  const [settingsPageOverride, setSettingsPageOverride] = useState<string | null>(null);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const runtime = useAppServerRuntime(workspaceCwdOverride ?? undefined);
   const runtimeRef = useRef(runtime);
@@ -37,26 +39,22 @@ export default function App() {
       if (cancelled) return;
       const recentWorkspace = readRecentWorkspace();
       const configuredDefault = settings.general.defaultWorkspace.trim() || null;
-      const startupWorkspace = settings.general.openLastWorkspace && recentWorkspace
-        ? recentWorkspace
-        : configuredDefault;
+      const startupWorkspace = settings.general.openLastWorkspace && recentWorkspace ? recentWorkspace : configuredDefault;
       setWorkspaceCwdOverride(startupWorkspace);
       if (startupWorkspace) {
         storeRecentWorkspace(startupWorkspace);
         setRecentWorkspaces(readRecentWorkspaces());
       }
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
     if (deepLinkTarget?.type === "settings") {
+      setSettingsPageOverride(deepLinkTarget.pageId);
       setView("settings");
       return;
     }
-
     if (deepLinkTarget?.type === "workspace" || deepLinkTarget?.type === "thread") {
       setView("workspace");
       if (deepLinkTarget.type === "workspace") {
@@ -133,20 +131,26 @@ export default function App() {
     );
   }
 
-  return view === "workspace" ? (
-    <AppShell
-      initialView={workspaceViewOverride ?? workspaceViewFromDeepLink}
-      onOpenWorkspace={openWorkspace}
-      recentWorkspaces={recentWorkspaces}
-      runtime={runtime}
-      onOpenSettings={() => setView("settings")}
-    />
-  ) : (
-    <SettingsCenter
-      initialPage={settingsPageFromDeepLink}
-      onOpenWorkspace={openWorkspace}
-      runtime={runtime}
-      onBackToWorkspace={() => setView("workspace")}
-    />
-  );
+  return <>
+    <UpdateBanner onOpenUpdates={() => {
+      setSettingsPageOverride("updates");
+      setView("settings");
+    }} />
+    {view === "workspace" ? (
+      <AppShell
+        initialView={workspaceViewOverride ?? workspaceViewFromDeepLink}
+        onOpenWorkspace={openWorkspace}
+        recentWorkspaces={recentWorkspaces}
+        runtime={runtime}
+        onOpenSettings={() => setView("settings")}
+      />
+    ) : (
+      <SettingsCenter
+        initialPage={settingsPageOverride ?? settingsPageFromDeepLink}
+        onOpenWorkspace={openWorkspace}
+        runtime={runtime}
+        onBackToWorkspace={() => setView("workspace")}
+      />
+    )}
+  </>;
 }

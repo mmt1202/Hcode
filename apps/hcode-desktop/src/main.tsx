@@ -23,6 +23,7 @@ import "./features/timeline/timeline.css";
 import "./features/settings/reasonixSettingsMigration.css";
 import "./features/settings/settingsVisualRefresh.css";
 import "./features/settings/appearanceSettings.css";
+import "./features/settings/settingsVisualPatches.css";
 
 async function startRenderer() {
   let initialSettings: DesktopUserSettings;

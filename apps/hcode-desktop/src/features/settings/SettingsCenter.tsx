@@ -10,7 +10,9 @@ import { SettingsPage } from "./SettingsPage";
 import type { SettingsPageDefinition, SettingsPageId } from "./settingsTypes";
 
 function findPage(pageId: SettingsPageId): SettingsPageDefinition {
-  return settingsSections.flatMap((section) => section.pages).find((page) => page.id === pageId)!;
+  const page = settingsSections.flatMap((section) => section.pages).find((item) => item.id === pageId);
+  if (!page) throw new Error(`Unknown settings page: ${pageId}`);
+  return page;
 }
 
 const allSettingsPages = settingsSections.flatMap((section) => section.pages);
@@ -65,7 +67,7 @@ export function SettingsCenter({
             <HCodeBrandMark className="settings-brand-mark" decorative />
             <div>
               <strong>HCode · {t("settings.title")}</strong>
-              <span>{settingsSectionLabel(settingsSections[0], t)}</span>
+              <span>{t("settings.section.personal")}</span>
             </div>
           </div>
           <button className="settings-back" type="button" onClick={onBackToWorkspace}>← HCode</button>

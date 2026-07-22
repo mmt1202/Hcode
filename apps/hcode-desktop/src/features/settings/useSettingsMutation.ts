@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 export type SettingsMutationOptions<TSnapshot> = {
   reload?: () => Promise<TSnapshot | void>;
@@ -11,6 +11,7 @@ export function useSettingsMutation<TSnapshot = void>({
   onChanged,
   defaultError = "设置修改失败",
 }: SettingsMutationOptions<TSnapshot> = {}) {
+  const inFlightRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -30,7 +31,8 @@ export function useSettingsMutation<TSnapshot = void>({
       reload?: boolean;
     } = {},
   ): Promise<TResult | null> => {
-    if (busy) return null;
+    if (inFlightRef.current) return null;
+    inFlightRef.current = true;
     setBusy(true);
     clearFeedback();
     try {
@@ -48,9 +50,10 @@ export function useSettingsMutation<TSnapshot = void>({
       setError(cause instanceof Error ? cause.message : String(cause || defaultError));
       return null;
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
-  }, [busy, clearFeedback, defaultError, onChanged, reload]);
+  }, [clearFeedback, defaultError, onChanged, reload]);
 
   return { busy, clearFeedback, error, mutate, setError, setSuccess, setWarning, success, warning };
 }

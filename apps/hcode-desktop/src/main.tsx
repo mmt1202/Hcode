@@ -2,6 +2,12 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { LocaleProvider } from "./features/i18n/i18n";
+import {
+  applyDesktopSettings,
+  cloneDesktopSettingsDefaults,
+  readDesktopSettings,
+  type DesktopUserSettings,
+} from "./features/settings/desktopSettings";
 import { SettingsBootstrap } from "./features/settings/SettingsBootstrap";
 import { UpdaterProvider } from "./features/update/useUpdater";
 import "./styles.css";
@@ -18,14 +24,29 @@ import "./features/settings/reasonixSettingsMigration.css";
 import "./features/settings/settingsVisualRefresh.css";
 import "./features/settings/appearanceSettings.css";
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <LocaleProvider>
-      <UpdaterProvider>
-        <SettingsBootstrap>
-          <App />
-        </SettingsBootstrap>
-      </UpdaterProvider>
-    </LocaleProvider>
-  </React.StrictMode>,
-);
+async function startRenderer() {
+  let initialSettings: DesktopUserSettings;
+  try {
+    initialSettings = await readDesktopSettings();
+  } catch (error) {
+    console.error("[hcode-desktop] failed to preload desktop settings", error);
+    initialSettings = cloneDesktopSettingsDefaults();
+  }
+  applyDesktopSettings(initialSettings);
+
+  const root = document.getElementById("root");
+  if (!root) throw new Error("HCode renderer root is missing");
+  ReactDOM.createRoot(root).render(
+    <React.StrictMode>
+      <LocaleProvider initialPreference={initialSettings.general.language}>
+        <UpdaterProvider>
+          <SettingsBootstrap initialSettings={initialSettings}>
+            <App />
+          </SettingsBootstrap>
+        </UpdaterProvider>
+      </LocaleProvider>
+    </React.StrictMode>,
+  );
+}
+
+void startRenderer();

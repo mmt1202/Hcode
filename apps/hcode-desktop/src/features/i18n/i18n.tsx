@@ -51,25 +51,20 @@ type I18nContextValue = {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [preference, setPreferenceState] = useState<LocalePreference>("system");
+export function LocaleProvider({ children, initialPreference = "system" }: {
+  children: ReactNode;
+  initialPreference?: LocalePreference;
+}) {
+  const [preference, setPreferenceState] = useState<LocalePreference>(() => normalizeLocalePreference(initialPreference));
   const [systemRevision, setSystemRevision] = useState(0);
   const locale = useMemo(() => detectLocale(preference), [preference, systemRevision]);
   currentLocale = locale;
 
   useEffect(() => {
-    let cancelled = false;
-    const settingsPromise = window.hcodeDesktop?.settingsRead?.();
-    void settingsPromise?.then((settings) => {
-      if (!cancelled) setPreferenceState(normalizeLocalePreference(settings.general.language));
-    });
     const unsubscribe = window.hcodeDesktop?.onDesktopSettingsChanged?.((settings) => {
       setPreferenceState(normalizeLocalePreference(settings.general.language));
     }) ?? (() => undefined);
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
+    return unsubscribe;
   }, []);
 
   useEffect(() => {

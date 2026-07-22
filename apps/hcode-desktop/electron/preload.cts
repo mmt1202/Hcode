@@ -9,6 +9,11 @@ import type {
 } from "../src/features/bots/botGatewayTypes.js";
 import type { DesktopUserSettings, UpdateArtifact, UpdateCheckResult, UpdateProgress } from "./userConfiguration.js";
 
+ type NativeAppearanceRequest = {
+  backgroundColor: string;
+  themeSource: "system" | "light" | "dark";
+};
+
 type HCodeDesktopPlatform = "aix" | "android" | "darwin" | "freebsd" | "haiku" | "linux" | "openbsd" | "sunos" | "win32" | "cygwin" | "netbsd";
 type RuntimeInfo = {
   appId: string;
@@ -77,6 +82,7 @@ async function getMergedRuntimeInfo(): Promise<RuntimeInfo> {
 }
 
 export type HCodeDesktopBridge = {
+  applyNativeAppearance: (request: NativeAppearanceRequest) => Promise<{ backgroundColor: string; shouldUseDarkColors: boolean; themeSource: NativeAppearanceRequest["themeSource"] }>;
   automationList: () => Promise<DesktopAutomation[]>;
   automationRemove: (id: string) => Promise<{ removed: boolean }>;
   automationUpdateRun: (update: DesktopAutomationRunUpdate) => Promise<DesktopAutomation>;
@@ -120,6 +126,7 @@ export type HCodeDesktopBridge = {
 };
 
 const bridge: HCodeDesktopBridge = {
+  applyNativeAppearance: (request) => ipcRenderer.invoke("hcode:appearance:apply", request) as Promise<{ backgroundColor: string; shouldUseDarkColors: boolean; themeSource: NativeAppearanceRequest["themeSource"] }>,
   automationList: () => ipcRenderer.invoke("hcode:automationList") as Promise<DesktopAutomation[]>,
   automationRemove: (id) => ipcRenderer.invoke("hcode:automationRemove", id) as Promise<{ removed: boolean }>,
   automationUpdateRun: (update) => ipcRenderer.invoke("hcode:automationUpdateRun", update) as Promise<DesktopAutomation>,

@@ -1,13 +1,13 @@
-// 侧边栏增强 - 右键菜单处理逻辑
-import { useState } from "react";
-import { Edit2, Trash2, FolderPlus, MessageSquarePlus, FolderCog, Archive } from "lucide-react";
+import { Archive, Edit2, FolderCog, FolderOpen, FolderPlus, HardDrive, MessageSquarePlus, Trash2 } from "lucide-react";
 import type { ContextMenuItem } from "../layout/ContextMenu";
 import type { ProjectNode } from "../threads/projectTree";
 
 export interface SidebarContextMenuHandlers {
-  onCreateProject: () => void;
+  onOpenProject: (cwd: string) => void;
+  onRevealProject: (cwd: string) => void;
   onRenameProject: (cwd: string, currentName: string) => void;
-  onDeleteProject: (cwd: string) => void;
+  onProjectSettings: (project: ProjectNode) => void;
+  onRemoveProject: (cwd: string) => void;
   onCreateThread: (projectCwd: string) => void;
   onRenameThread: (threadId: string, currentName: string) => void;
   onDeleteThread: (threadId: string) => void;
@@ -15,97 +15,95 @@ export interface SidebarContextMenuHandlers {
   onMoveThread: (threadId: string, targetProjectCwd: string) => void;
 }
 
-export function useProjectContextMenu(
-  project: ProjectNode,
-  handlers: SidebarContextMenuHandlers
-): ContextMenuItem[] {
+export function createProjectContextMenuItems(project: ProjectNode, handlers: SidebarContextMenuHandlers): ContextMenuItem[] {
   return [
     {
+      id: "open",
+      label: "打开项目",
+      description: "切换到该项目工作区",
+      icon: <FolderOpen size={15} />,
+      onClick: () => handlers.onOpenProject(project.cwd),
+    },
+    {
+      id: "reveal",
+      label: "在资源管理器中显示",
+      description: project.cwd,
+      icon: <HardDrive size={15} />,
+      onClick: () => handlers.onRevealProject(project.cwd),
+    },
+    {
       id: "new-thread",
-      label: "新建对话",
-      icon: <MessageSquarePlus size={16} />,
+      label: "新建会话",
+      description: "在当前项目中开始新任务",
+      icon: <MessageSquarePlus size={15} />,
       onClick: () => handlers.onCreateThread(project.cwd),
     },
-    {
-      id: "divider-1",
-      divider: true,
-      label: "",
-    },
+    { id: "divider-1", divider: true, label: "" },
     {
       id: "rename",
-      label: "重命名项目",
-      icon: <Edit2 size={16} />,
+      label: "重命名显示名称",
+      description: "不会修改磁盘文件夹名称",
+      icon: <Edit2 size={15} />,
       onClick: () => handlers.onRenameProject(project.cwd, project.name),
     },
     {
       id: "settings",
       label: "项目设置",
-      icon: <FolderCog size={16} />,
-      onClick: () => {
-        // TODO: 打开项目设置
-      },
+      description: "查看路径并管理本地显示设置",
+      icon: <FolderCog size={15} />,
+      onClick: () => handlers.onProjectSettings(project),
     },
+    { id: "divider-2", divider: true, label: "" },
     {
-      id: "divider-2",
-      divider: true,
-      label: "",
-    },
-    {
-      id: "delete",
-      label: "删除项目",
-      icon: <Trash2 size={16} />,
+      id: "remove",
+      label: "从列表移除",
+      description: "不会删除项目文件或历史会话",
+      icon: <Trash2 size={15} />,
       danger: true,
-      onClick: () => handlers.onDeleteProject(project.cwd),
+      onClick: () => handlers.onRemoveProject(project.cwd),
     },
   ];
 }
 
-export function useThreadContextMenu(
+export function createThreadContextMenuItems(
   threadId: string,
   threadTitle: string,
   currentProjectCwd: string,
   projects: ProjectNode[],
-  handlers: SidebarContextMenuHandlers
+  handlers: SidebarContextMenuHandlers,
 ): ContextMenuItem[] {
-  const moveSubmenu: ContextMenuItem[] = projects
-    .filter((p) => p.cwd !== currentProjectCwd)
-    .map((p) => ({
-      id: `move-to-${p.cwd}`,
-      label: p.name,
-      onClick: () => handlers.onMoveThread(threadId, p.cwd),
-    }));
-
+  const targetProjectCount = projects.filter((project) => project.cwd !== currentProjectCwd).length;
   return [
     {
       id: "rename",
-      label: "重命名",
-      icon: <Edit2 size={16} />,
+      label: "重命名会话",
+      icon: <Edit2 size={15} />,
       onClick: () => handlers.onRenameThread(threadId, threadTitle),
     },
     {
       id: "move",
       label: "移动到项目",
-      icon: <FolderPlus size={16} />,
-      submenu: moveSubmenu.length > 0 ? moveSubmenu : undefined,
-      disabled: moveSubmenu.length === 0,
+      description: targetProjectCount ? "Runtime 暂不支持修改会话工作区" : "没有其他项目",
+      icon: <FolderPlus size={15} />,
+      disabled: true,
     },
-    {
-      id: "divider-1",
-      divider: true,
-      label: "",
-    },
+    { id: "divider-1", divider: true, label: "" },
     {
       id: "archive",
-      label: "归档",
-      icon: <Archive size={16} />,
+      label: "归档会话",
+      icon: <Archive size={15} />,
       onClick: () => handlers.onArchiveThread(threadId),
     },
     {
       id: "delete",
-      label: "删除",
-      icon: <Trash2 size={16} />,
+      label: "删除会话",
+      icon: <Trash2 size={15} />,
       danger: true,
       onClick: () => handlers.onDeleteThread(threadId),
     },
   ];
 }
+
+// Transitional aliases keep existing imports stable while the callers move to the clearer builder names.
+export const useProjectContextMenu = createProjectContextMenuItems;
+export const useThreadContextMenu = createThreadContextMenuItems;

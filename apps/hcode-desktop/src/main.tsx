@@ -19,6 +19,7 @@ import "./ui/controls/controls.css";
 import "./features/appearance/conversationWidth.css";
 import "./features/shell/shellFrame.css";
 import "./features/sidebar/sidebar.css";
+import "./features/sidebar/projectSidebarActions.css";
 import "./features/timeline/timeline.css";
 import "./features/settings/reasonixSettingsMigration.css";
 import "./features/settings/settingsVisualRefresh.css";

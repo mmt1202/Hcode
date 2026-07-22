@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
+import { ChoiceCards } from "../../../ui/select";
 import { useT } from "../../i18n/i18n";
 import { ShortcutComboDisplay } from "../../shortcuts/ShortcutComboDisplay";
 import {
@@ -148,18 +149,42 @@ export function PermissionsPreferencesSettings({ runtime }: { runtime: AppServer
     }, { success: "权限与 Sandbox 已保存" });
   }
 
-  return <div className="settings-form-surface"><section className="settings-field-group">
-    <header className="settings-card-header"><div><h2>权限与审批</h2><p>编辑真实审批策略、Sandbox 和 workspace-write 网络/目录边界。</p></div><button type="button" disabled={mutation.busy} onClick={() => void save()}>保存权限</button></header>
-    <div className="settings-control-grid">
-      <label><span>审批模式</span><select value={approval} onChange={(event) => setApproval(event.target.value)}><option value="untrusted">untrusted</option><option value="on-request">on-request</option><option value="never">never</option></select></label>
-      <label><span>Sandbox</span><select value={sandbox} onChange={(event) => setSandbox(event.target.value)}><option value="read-only">read-only</option><option value="workspace-write">workspace-write</option><option value="danger-full-access">full-access</option></select></label>
-      <label className="settings-wide-control"><span>可写目录，每行一个</span><textarea value={writableRoots} onChange={(event) => setWritableRoots(event.target.value)} /></label>
-    </div>
-    <div className="settings-toggle-list"><label><input type="checkbox" checked={networkAccess} onChange={(event) => setNetworkAccess(event.target.checked)} /><span>允许 workspace-write 任务访问网络</span></label></div>
-    {runtime.configRequirements?.requirements?.allowManagedHooksOnly ? <p className="settings-error-note">企业策略只允许 Managed Hooks。</p> : null}
-    {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}
-    {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}
-  </section></div>;
+  return <div className="settings-form-surface">
+    <section className="settings-field-group">
+      <header className="settings-card-header"><div><h2>审批模式</h2><p>决定任务在执行命令、写入文件和访问外部资源时何时请求你的确认。</p></div><button type="button" disabled={mutation.busy} onClick={() => void save()}>保存权限</button></header>
+      <ChoiceCards
+        ariaLabel="审批模式"
+        value={approval}
+        onChange={setApproval}
+        options={[
+          { value: "untrusted", label: "始终请求批准", description: "所有不受信任的命令和写入操作都需要确认。", badge: "最严格", tone: "safe" },
+          { value: "on-request", label: "风险操作时批准", description: "由 Runtime 识别高风险操作并按需发起审批。", badge: "推荐", tone: "default" },
+          { value: "never", label: "不请求批准", description: "任务可直接执行高风险操作，请仅在可信环境使用。", badge: "高风险", tone: "danger" },
+        ]}
+      />
+    </section>
+
+    <section className="settings-field-group">
+      <header className="settings-card-header"><div><h2>Sandbox 边界</h2><p>控制任务能够读取和写入的文件范围；完全访问会绕过工作区隔离。</p></div></header>
+      <ChoiceCards
+        ariaLabel="Sandbox 模式"
+        value={sandbox}
+        onChange={setSandbox}
+        options={[
+          { value: "read-only", label: "只读", description: "可以检查项目，但不能修改任何文件。", badge: "安全", tone: "safe" },
+          { value: "workspace-write", label: "工作区写入", description: "允许修改当前项目和显式授权的额外目录。", badge: "推荐", tone: "default" },
+          { value: "danger-full-access", label: "完全访问", description: "可以访问项目外目录和更多系统资源。", badge: "高风险", tone: "danger" },
+        ]}
+      />
+      <div className="settings-control-grid settings-permission-boundaries">
+        <label className="settings-wide-control"><span>额外可写目录，每行一个</span><textarea value={writableRoots} onChange={(event) => setWritableRoots(event.target.value)} placeholder="D:\\Projects\\shared\n/home/user/shared" /></label>
+      </div>
+      <div className="settings-toggle-list"><label><input type="checkbox" checked={networkAccess} onChange={(event) => setNetworkAccess(event.target.checked)} /><span>允许 workspace-write 任务访问网络</span></label></div>
+      {runtime.configRequirements?.requirements?.allowManagedHooksOnly ? <p className="settings-error-note">企业策略只允许 Managed Hooks。</p> : null}
+      {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}
+      {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}
+    </section>
+  </div>;
 }
 
 export function ProviderSecretsSummary({ runtime }: { runtime: AppServerRuntimeController }) {

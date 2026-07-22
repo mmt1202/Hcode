@@ -10,6 +10,7 @@ import "./styles/shell.css";
 import "./styles/timeline.css";
 import "./styles/composer.css";
 import "./ui/controls/controls.css";
+import "./features/appearance/conversationWidth.css";
 import "./features/shell/shellFrame.css";
 import "./features/sidebar/sidebar.css";
 import "./features/timeline/timeline.css";

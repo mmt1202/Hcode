@@ -22,7 +22,7 @@ const defaults: Record<string, ShortcutCombo> = {
   "view.search": process.platform === "darwin" ? { key: "2", meta: true } : { key: "2", ctrl: true },
   "view.files": process.platform === "darwin" ? { key: "3", meta: true } : { key: "3", ctrl: true },
   "view.docs": process.platform === "darwin" ? { key: "4", meta: true } : { key: "4", ctrl: true },
-  "view.inbox": process.platform === "darwin" ? { key: "i", meta: true, shift: true } : { key: "i", ctrl: true, shift: true },
+  "view.inbox": process.platform === "darwin" ? { key: "u", meta: true, shift: true } : { key: "u", ctrl: true, shift: true },
 };
 
 function normalizeKey(value: string) {
@@ -33,13 +33,7 @@ function normalizeKey(value: string) {
 }
 
 function comboFromInput(input: Input): ShortcutCombo {
-  return {
-    key: normalizeKey(input.key),
-    ctrl: input.control,
-    meta: input.meta,
-    alt: input.alt,
-    shift: input.shift,
-  };
+  return { key: normalizeKey(input.key), ctrl: input.control, meta: input.meta, alt: input.alt, shift: input.shift };
 }
 
 function sameCombo(left: ShortcutCombo, right: ShortcutCombo) {

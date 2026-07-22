@@ -64,7 +64,7 @@ function decodeText(value: string) {
 
 function parseDraftStore(raw: string): HookDraft[] {
   const value = JSON.parse(raw) as { formatVersion?: number; hooks?: unknown[] };
-  if (value.formatVersion !== 2 || !Array.isArray(value.hooks)) return [];
+  if (![1, 2].includes(value.formatVersion ?? 0) || !Array.isArray(value.hooks)) return [];
   return value.hooks.flatMap((candidate) => {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return [];
     const hook = candidate as Partial<HookDraft>;
@@ -139,7 +139,8 @@ export function HooksManagementSettings({ runtime }: { runtime: AppServerRuntime
       const invalid = next.find((hook) => !isSafeWorkspaceScript(workspace, hook.scriptPath));
       if (invalid) throw new Error(`Hook ${invalid.description || invalid.event} 只能引用当前工作区内的 js/mjs/cjs/ps1/sh 脚本，且路径不能含穿越段、变量展开、引号或 Shell 控制字符`);
       for (const hook of next) {
-        await runtime.readFsMetadata({ path: hook.scriptPath });
+        const metadata = await runtime.readFsMetadata({ path: hook.scriptPath });
+        if (!metadata.isFile || metadata.isSymlink) throw new Error(`Hook 脚本必须是普通文件，不能是目录或符号链接：${hook.scriptPath}`);
       }
       await runtime.createDirectory({ path: directory });
       await runtime.writeFsFile({ path: draftStorePath, dataBase64: encodeText(`${JSON.stringify({ formatVersion: 2, hooks: next }, null, 2)}\n`) });

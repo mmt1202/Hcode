@@ -15,6 +15,41 @@ import { useDesktopAutomations } from "../scheduled/useDesktopAutomations";
 import { CommandPalette, type CommandPaletteAction } from "./CommandPalette";
 import { createShellViewModel } from "../shell/shellViewModel";
 import { ShellFrame } from "../shell/ShellFrame";
+import {
+  desktopSettingsDefaults,
+  matchesShortcut,
+  readDesktopSettings,
+  type DesktopUserSettings,
+} from "../settings/desktopSettings";
+
+function isPathSeparator(code: number) {
+  return code === 47 || code === 92;
+}
+
+function stripLeadingSeparators(value: string) {
+  let index = 0;
+  while (index < value.length && isPathSeparator(value.charCodeAt(index))) index += 1;
+  return value.slice(index);
+}
+
+function stripTrailingSeparators(value: string) {
+  let index = value.length;
+  while (index > 0 && isPathSeparator(value.charCodeAt(index - 1))) index -= 1;
+  return value.slice(0, index);
+}
+
+function normalizePathSeparators(value: string, separator: string) {
+  return [...value].map((character) => isPathSeparator(character.charCodeAt(0)) ? separator : character).join("");
+}
+
+function isAbsolutePath(value: string) {
+  if (!value) return false;
+  if (isPathSeparator(value.charCodeAt(0))) return true;
+  return value.length >= 3
+    && /[A-Za-z]/.test(value[0] ?? "")
+    && value[1] === ":"
+    && isPathSeparator(value.charCodeAt(2));
+}
 
 export function AppShell({
   initialView,
@@ -46,6 +81,7 @@ export function AppShell({
   });
   const [isThreadListVisible, setIsThreadListVisible] = useState(() => localStorage.getItem("hcode:shell:sidebar") !== "false");
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [desktopSettings, setDesktopSettings] = useState<DesktopUserSettings>(desktopSettingsDefaults);
   const lastActiveTurnIdRef = useRef<string | null>(null);
   const lastApprovalNotificationIdRef = useRef<string | number | null>(null);
   const desktopRuntime = runtime.connection.desktopRuntime;
@@ -66,6 +102,17 @@ export function AppShell({
   useEffect(() => { localStorage.setItem("hcode:shell:inspector", String(isInspectorVisible)); }, [isInspectorVisible]);
   useEffect(() => { localStorage.setItem("hcode:shell:inspector-target", JSON.stringify(inspectorTarget)); }, [inspectorTarget]);
   useEffect(() => { localStorage.setItem("hcode:shell:sidebar", String(isThreadListVisible)); }, [isThreadListVisible]);
+  useEffect(() => {
+    let disposed = false;
+    void readDesktopSettings().then((settings) => {
+      if (!disposed) setDesktopSettings(settings);
+    });
+    const unsubscribe = window.hcodeDesktop?.onDesktopSettingsChanged?.((settings) => setDesktopSettings(settings)) ?? (() => undefined);
+    return () => {
+      disposed = true;
+      unsubscribe();
+    };
+  }, []);
 
   const navigateBack = useCallback(() => {
     setNavigation((current) => current.index > 0 ? { ...current, index: current.index - 1 } : current);
@@ -88,10 +135,9 @@ export function AppShell({
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      const modifier = event.ctrlKey || event.metaKey;
-      if (!modifier) {
-        const target = event.target as HTMLElement | null;
-        const isEditing = target?.matches("input, textarea, select, [contenteditable='true']") ?? false;
+      const target = event.target as HTMLElement | null;
+      const isEditing = target?.matches("input, textarea, select, [contenteditable='true']") ?? false;
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
         if (event.key === "/" && !isEditing) {
           event.preventDefault();
           window.dispatchEvent(new Event("hcode:focus-composer"));
@@ -101,35 +147,32 @@ export function AppShell({
         return;
       }
 
+      const bindings = desktopSettings.keyboard.bindings;
+      const configuredCommand = Object.entries(bindings).find(([, shortcut]) => matchesShortcut(event, shortcut))?.[0];
+      if (configuredCommand) {
+        event.preventDefault();
+        if (configuredCommand === "commandPalette") setCommandPaletteOpen(true);
+        else if (configuredCommand === "newThread") startNewTask();
+        else if (configuredCommand === "openSettings") onOpenSettings();
+        else if (configuredCommand === "refreshRuntime") runtime.refresh();
+        else if (configuredCommand === "viewTranscript") selectView("transcript");
+        else if (configuredCommand === "viewFiles") selectView("files");
+        else if (configuredCommand === "viewDocs") selectView("docs");
+        else if (configuredCommand === "viewInbox") selectView("inbox");
+        return;
+      }
+
       const key = event.key.toLowerCase();
-      if (key === "p" && event.shiftKey) {
-        event.preventDefault();
-        setCommandPaletteOpen(true);
-      } else if (key === "n") {
-        event.preventDefault();
-        startNewTask();
-      } else if (key === "o") {
+      if ((event.ctrlKey || event.metaKey) && key === "o") {
         event.preventDefault();
         void openWorkspaceDirectory();
-      } else if (key === ",") {
-        event.preventDefault();
-        onOpenSettings();
-      } else if (key === "1") {
-        event.preventDefault();
-        selectView("transcript");
-      } else if (key === "2") {
+      } else if ((event.ctrlKey || event.metaKey) && key === "2") {
         event.preventDefault();
         selectView("search");
-      } else if (key === "3") {
-        event.preventDefault();
-        selectView("files");
-      } else if (key === "4") {
-        event.preventDefault();
-        selectView("docs");
-      } else if (key === "b") {
+      } else if ((event.ctrlKey || event.metaKey) && key === "b") {
         event.preventDefault();
         setIsThreadListVisible((value) => !value);
-      } else if (key === "i" && event.shiftKey) {
+      } else if ((event.ctrlKey || event.metaKey) && key === "i" && event.shiftKey) {
         event.preventDefault();
         setIsInspectorVisible((value) => !value);
       } else if (key === "arrowleft" && event.altKey) {
@@ -143,7 +186,7 @@ export function AppShell({
 
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, [isInspectorVisible, navigateBack, navigateForward, onOpenSettings, runtime, selectView]);
+  }, [desktopSettings.keyboard.bindings, isInspectorVisible, navigateBack, navigateForward, onOpenSettings, runtime, selectView]);
 
   useEffect(() => {
     const open = () => setCommandPaletteOpen(true);
@@ -156,9 +199,10 @@ export function AppShell({
       const detail = (event as CustomEvent<{ path: string; line?: number }>).detail;
       if (!detail?.path) return;
       const root = runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot;
-      const isAbsolute = /^(?:[A-Za-z]:[\\/]|[/\\]{2}|\/)/.test(detail.path);
       const separator = root?.includes("\\") ? "\\" : "/";
-      const path = !isAbsolute && root ? `${root.replace(/[\\/]$/, "")}${separator}${detail.path.replace(/^[\\/]/, "").replace(/[\\/]/g, separator)}` : detail.path;
+      const path = !isAbsolutePath(detail.path) && root
+        ? `${stripTrailingSeparators(root)}${separator}${normalizePathSeparators(stripLeadingSeparators(detail.path), separator)}`
+        : detail.path;
       setInspectorTarget({ kind: "file", path, line: detail.line });
       setIsInspectorVisible(true);
     };
@@ -194,17 +238,17 @@ export function AppShell({
   }
 
   const commandActions = useMemo<CommandPaletteAction[]>(() => [
-    { id: "task.new", label: "新建任务", description: "在当前工作区创建 Codex 任务", shortcut: "Ctrl+N", run: startNewTask },
+    { id: "task.new", label: "新建任务", description: "在当前工作区创建 Codex 任务", shortcut: desktopSettings.keyboard.bindings.newThread, run: startNewTask },
     { id: "workspace.open", label: "打开工作区", description: "选择本地项目目录", shortcut: "Ctrl+O", run: () => void openWorkspaceDirectory() },
-    { id: "settings.open", label: "打开设置", description: "模型、权限、集成与 HCode 设置", shortcut: "Ctrl+,", run: onOpenSettings },
-    { id: "view.tasks", label: "显示任务", description: "返回当前任务对话", shortcut: "Ctrl+1", run: () => selectView("transcript") },
+    { id: "settings.open", label: "打开设置", description: "模型、权限、集成与 HCode 设置", shortcut: desktopSettings.keyboard.bindings.openSettings, run: onOpenSettings },
+    { id: "view.tasks", label: "显示任务", description: "返回当前任务对话", shortcut: desktopSettings.keyboard.bindings.viewTranscript, run: () => selectView("transcript") },
     { id: "view.search", label: "全局搜索", description: "搜索任务、文件、Skills、MCP 和文档", shortcut: "Ctrl+2", run: () => selectView("search") },
-    { id: "view.files", label: "文件浏览器", description: "浏览当前工作区文件", shortcut: "Ctrl+3", run: () => selectView("files") },
-    { id: "view.docs", label: "OpenHarmony 文档", description: "搜索本地文档索引", shortcut: "Ctrl+4", run: () => selectView("docs") },
+    { id: "view.files", label: "文件浏览器", description: "浏览当前工作区文件", shortcut: desktopSettings.keyboard.bindings.viewFiles, run: () => selectView("files") },
+    { id: "view.docs", label: "OpenHarmony 文档", description: "搜索本地文档索引", shortcut: desktopSettings.keyboard.bindings.viewDocs, run: () => selectView("docs") },
     { id: "view.scheduled", label: "已安排任务与可靠性", description: "管理自动化并查看恢复、事件和通知积压", run: () => selectView("scheduled") },
     { id: "view.plugins", label: "插件", description: "管理 Plugins、MCP 与 Skills", run: () => selectView("extensions") },
     { id: "view.approvals", label: "审批与变更", description: "查看待审批命令、文件变更和任务 diff", run: () => selectView("approvals") },
-    { id: "view.inbox", label: "通知收件箱", description: "查看审批、Runtime 错误和自动化事件", keywords: ["notification", "inbox", "审批"], run: () => selectView("inbox") },
+    { id: "view.inbox", label: "通知收件箱", description: "查看审批、Runtime 错误和自动化事件", shortcut: desktopSettings.keyboard.bindings.viewInbox, keywords: ["notification", "inbox", "审批"], run: () => selectView("inbox") },
     { id: "view.memory", label: "Memory 管理中心", description: "显式保存、搜索、归档、安全导入导出 Memory", keywords: ["memory", "记忆", "知识"], run: () => selectView("memory") },
     { id: "view.agents", label: "Agent 编排中心", description: "查看任务、子 Agent、角色、状态和历史审计", keywords: ["agent", "智能体", "subagent"], run: () => selectView("agents") },
     { id: "view.collaboration", label: "协作中心", description: "管理 Team、RBAC、远程任务、共享审批和审计", keywords: ["team", "rbac", "协作"], run: () => selectView("collaboration") },
@@ -223,7 +267,7 @@ export function AppShell({
     { id: "harmony.build", label: "HarmonyOS：安装依赖并构建", description: "运行 ohpm install 和 hvigor assembleHap", keywords: ["hcode", "鸿蒙", "hvigor"], run: () => void runLifecycle({ mode: "build" }).catch(() => undefined) },
     { id: "harmony.diagnose", label: "HarmonyOS：构建并诊断", description: "构建后结构化分析 ArkTS、ArkUI 与 Hvigor 错误", keywords: ["hcode", "鸿蒙"], run: () => void runLifecycle({ mode: "diagnose" }).catch(() => undefined) },
     { id: "harmony.device", label: "HarmonyOS：设备与日志", description: "检测 hdc 设备并读取 hilog", keywords: ["hcode", "鸿蒙", "hdc", "hilog"], run: () => void runLifecycle({ mode: "device" }).catch(() => undefined) },
-  ], [onOpenSettings, runLifecycle, selectView]);
+  ], [desktopSettings.keyboard.bindings, onOpenSettings, runLifecycle, selectView]);
 
   useEffect(() => {
     const activeTurnId = thread?.activeTurnId;

@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { SettingsBootstrap } from "./features/settings/SettingsBootstrap";
 import "./styles.css";
 import "./styles/tokens.css";
 import "./styles/shell.css";
@@ -13,6 +14,8 @@ import "./features/timeline/timeline.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <SettingsBootstrap>
+      <App />
+    </SettingsBootstrap>
   </React.StrictMode>,
 );

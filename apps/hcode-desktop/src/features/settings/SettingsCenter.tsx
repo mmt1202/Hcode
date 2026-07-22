@@ -62,7 +62,7 @@ export function SettingsCenter({
             <HCodeBrandMark className="settings-brand-mark" decorative />
             <div>
               <strong>HCode 设置</strong>
-              <span>模型与工作区</span>
+              <span>用户配置中心</span>
             </div>
           </div>
           <button className="settings-back" type="button" onClick={onBackToWorkspace}>

@@ -1,6 +1,8 @@
 import { app } from "electron";
 import { installDesktopDiagnosticsAndRecovery } from "./diagnosticsRecovery.js";
+import { installDesktopShortcuts } from "./desktopShortcuts.js";
 import { prepareStrictRuntimeSupervisor } from "./strictRuntimeSupervisor.js";
+import { installUserConfigurationIpc } from "./userConfiguration.js";
 
 const allowMultipleInstances = process.env.HCODE_DESKTOP_ALLOW_MULTIPLE_INSTANCES === "1";
 const lockAcquired = allowMultipleInstances || app.requestSingleInstanceLock();
@@ -11,6 +13,8 @@ if (!lockAcquired) {
   // main.ts already understands this flag; after bootstrap owns the lock, use it only
   // to prevent a second request in the same process. New OS processes do not inherit it.
   if (!allowMultipleInstances) process.env.HCODE_DESKTOP_ALLOW_MULTIPLE_INSTANCES = "1";
+  installUserConfigurationIpc();
+  installDesktopShortcuts();
   installDesktopDiagnosticsAndRecovery();
   try {
     await prepareStrictRuntimeSupervisor();

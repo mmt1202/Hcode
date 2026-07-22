@@ -9,6 +9,7 @@ import {
 } from "./features/layout/recentWorkspaces";
 import { ProviderOnboarding } from "./features/settings/ProviderOnboarding";
 import { SettingsCenter } from "./features/settings/SettingsCenter";
+import { readDesktopSettings } from "./features/settings/desktopSettings";
 import { useBotGatewayRuntime } from "./features/bots/useBotGatewayRuntime";
 
 export default function App() {
@@ -29,6 +30,26 @@ export default function App() {
     && runtime.providerConfig
     && !runtime.providerConfig.exists
     && !onboardingDismissed;
+
+  useEffect(() => {
+    let cancelled = false;
+    void readDesktopSettings().then((settings) => {
+      if (cancelled) return;
+      const recentWorkspace = readRecentWorkspace();
+      const configuredDefault = settings.general.defaultWorkspace.trim() || null;
+      const startupWorkspace = settings.general.openLastWorkspace && recentWorkspace
+        ? recentWorkspace
+        : configuredDefault;
+      setWorkspaceCwdOverride(startupWorkspace);
+      if (startupWorkspace) {
+        storeRecentWorkspace(startupWorkspace);
+        setRecentWorkspaces(readRecentWorkspaces());
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (deepLinkTarget?.type === "settings") {

@@ -1,19 +1,69 @@
 import { describe, expect, it } from "vitest";
+import { detectLocale, normalizeLocalePreference, translateForLocale } from "../i18n/i18n";
+import {
+  apiKeyEnvFromProviderName,
+  inferredVisionModels,
+  isLikelyChatModel,
+  providerModelCandidates,
+} from "../providers/providerModels";
+import {
+  formatShortcutCombo,
+  normalizeShortcutBindings,
+  parseShortcutString,
+  resolvedShortcutCombo,
+  shortcutAcceptsCombo,
+  shortcutConflicts,
+  shortcutDefinition,
+} from "../shortcuts/keyboardShortcuts";
 import { settingsSections } from "./settingsCatalog";
-import { normalizeShortcut, shortcutConflicts } from "./desktopSettings";
 
-describe("desktop settings", () => {
-  it("normalizes keyboard modifier aliases", () => {
-    expect(normalizeShortcut("Shift + Control + P")).toBe("ctrl+shift+p");
-    expect(normalizeShortcut("Command + Comma")).toBe("meta+,");
+ describe("Reasonix settings foundation migration", () => {
+  it("migrates legacy string shortcuts into typed combos", () => {
+    const bindings = normalizeShortcutBindings({
+      commandPalette: "Shift + Control + P",
+      openSettings: "Command + Comma",
+      newThread: { key: "N", ctrl: true },
+    });
+    expect(bindings["commandPalette.open"]).toEqual({ key: "p", ctrl: true, meta: false, alt: false, shift: true });
+    expect(bindings["settings.open"]).toEqual({ key: ",", ctrl: false, meta: true, alt: false, shift: false });
+    expect(bindings["app.newThread"]).toEqual({ key: "n", ctrl: true, meta: false, alt: false, shift: false });
   });
 
-  it("detects duplicate shortcuts", () => {
-    expect(shortcutConflicts({ openSettings: "Ctrl+,", duplicate: "Control + Comma", newThread: "Ctrl+N" }))
-      .toEqual([["ctrl+,", ["openSettings", "duplicate"]]]);
+  it("formats shortcuts by platform and keeps defaults conflict-free", () => {
+    expect(formatShortcutCombo(parseShortcutString("Meta+Shift+P"), "darwin")).toBe("⌘⇧P");
+    expect(formatShortcutCombo(parseShortcutString("Ctrl+Shift+P"), "windows")).toBe("Ctrl+Shift+P");
+    expect(shortcutConflicts({}, "windows")).toEqual([]);
+    expect(formatShortcutCombo(resolvedShortcutCombo("view.inbox", {}, "windows"), "windows")).toBe("Ctrl+Shift+U");
   });
 
-  it("keeps workbench operations out of the settings navigation", () => {
+  it("rejects editing actions whose AppShell consumer is not configurable yet", () => {
+    expect(shortcutDefinition("inspector.toggle").configurable).toBe(false);
+    expect(shortcutAcceptsCombo("inspector.toggle", { key: "i", ctrl: true })).toBe(false);
+    expect(shortcutDefinition("settings.open").configurable).toBe(true);
+  });
+
+  it("detects desktop locale preferences and interpolates translations", () => {
+    expect(normalizeLocalePreference("zh")).toBe("zh-CN");
+    expect(detectLocale("system", "zh-Hant-HK")).toBe("zh-TW");
+    expect(detectLocale("system", "en-GB")).toBe("en-US");
+    expect(translateForLocale("en-US", "settings.update.available", { version: "1.2.3" })).toContain("1.2.3");
+  });
+
+  it("builds stable API key environment names", () => {
+    expect(apiKeyEnvFromProviderName("OpenRouter")).toBe("OPENROUTER_API_KEY");
+    expect(apiKeyEnvFromProviderName("9Router")).toBe("CUSTOM_9ROUTER_API_KEY");
+    expect(apiKeyEnvFromProviderName("中文供应商")).toMatch(/^CUSTOM_[0-9a-f]{8}_API_KEY$/);
+  });
+
+  it("filters non-chat models and infers vision candidates", () => {
+    expect(isLikelyChatModel("text-embedding-3-large")).toBe(false);
+    expect(providerModelCandidates([], ["deepseek-chat", "text-embedding-3-large", "gpt-4o-mini"]))
+      .toEqual(["deepseek-chat", "gpt-4o-mini"]);
+    expect(inferredVisionModels(["deepseek-chat", "gpt-4o-mini", "qwen-vl-max"]))
+      .toEqual(["gpt-4o-mini", "qwen-vl-max"]);
+  });
+
+  it("keeps duplicate workbenches out of settings navigation", () => {
     const ids = settingsSections.flatMap((section) => section.pages.map((page) => page.id));
     expect(ids).not.toContain("memory");
     expect(ids).not.toContain("migration");

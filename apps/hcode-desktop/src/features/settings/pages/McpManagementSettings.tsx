@@ -1,7 +1,9 @@
+import { Globe2, Terminal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import type { JsonValue } from "../../../generated/app-server/serde_json/JsonValue";
 import type { McpServerStatus } from "../../../generated/app-server/v2/McpServerStatus";
+import { SegmentedControl } from "../../../ui/select";
 import { useT } from "../../i18n/i18n";
 import { InlineConfirmButton } from "../components/InlineConfirmButton";
 import {
@@ -206,7 +208,10 @@ export function McpManagementSettings({ runtime }: { runtime: AppServerRuntimeCo
       <header className="settings-card-header"><div><h2>{t("settings.mcp.title")}</h2><p>活动 Server 写入 mcp_servers；停用 Server 移出活动配置。Runtime 状态与配置状态分开展示。</p></div><button type="button" disabled={mutation.busy} onClick={() => { setDraft(emptyDraft); setEditingName(null); mutation.clearFeedback(); }}>{t("common.add")}</button></header>
       <div className="settings-control-grid">
         <label><span>名称</span><input value={draft.name} onChange={(event) => setDraft((value) => ({ ...value, name: event.target.value }))} /></label>
-        <label><span>Transport</span><select value={draft.transport} onChange={(event) => setDraft((value) => ({ ...value, transport: event.target.value as McpDraft["transport"] }))}><option value="stdio">stdio</option><option value="http">HTTP / SSE</option></select></label>
+        <div className="settings-control-field"><span>Transport</span><SegmentedControl ariaLabel="MCP Transport" value={draft.transport} onChange={(transport) => setDraft((value) => ({ ...value, transport }))} options={[
+          { value: "stdio", label: "stdio", description: "启动本地命令", icon: <Terminal size={14} /> },
+          { value: "http", label: "HTTP / SSE", description: "连接远程服务", icon: <Globe2 size={14} /> },
+        ]} /></div>
         {draft.transport === "stdio" ? <><label><span>Command</span><input value={draft.command} onChange={(event) => setDraft((value) => ({ ...value, command: event.target.value }))} /></label><label className="settings-wide-control"><span>Args，每行一个</span><textarea value={draft.args} onChange={(event) => setDraft((value) => ({ ...value, args: event.target.value }))} /></label></> : <><label className="settings-wide-control"><span>URL</span><input value={draft.url} onChange={(event) => setDraft((value) => ({ ...value, url: event.target.value }))} placeholder="https://example.com/mcp" /></label><label><span>Bearer Token Env Var</span><input value={draft.bearerTokenEnvVar} onChange={(event) => setDraft((value) => ({ ...value, bearerTokenEnvVar: event.target.value }))} /></label></>}
       </div>
       <div className="settings-toggle-list"><label><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft((value) => ({ ...value, enabled: event.target.checked }))} /><span>保存后启用</span></label></div>

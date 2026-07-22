@@ -17,7 +17,7 @@ import {
 } from "../shortcuts/keyboardShortcuts";
 import { settingsSections } from "./settingsCatalog";
 
- describe("Reasonix settings foundation migration", () => {
+describe("Reasonix settings foundation migration", () => {
   it("migrates legacy string shortcuts into typed combos", () => {
     const bindings = normalizeShortcutBindings({
       commandPalette: "Shift + Control + P",
@@ -36,10 +36,19 @@ import { settingsSections } from "./settingsCatalog";
     expect(formatShortcutCombo(resolvedShortcutCombo("view.inbox", {}, "windows"), "windows")).toBe("Ctrl+Shift+U");
   });
 
-  it("rejects editing actions whose AppShell consumer is not configurable yet", () => {
-    expect(shortcutDefinition("inspector.toggle").configurable).toBe(false);
-    expect(shortcutAcceptsCombo("inspector.toggle", { key: "i", ctrl: true })).toBe(false);
-    expect(shortcutDefinition("settings.open").configurable).toBe(true);
+  it("allows customizing every action consumed by AppShell", () => {
+    expect(shortcutDefinition("workspace.open").configurable).toBe(true);
+    expect(shortcutDefinition("sidebar.toggle").configurable).toBe(true);
+    expect(shortcutDefinition("inspector.toggle").configurable).toBe(true);
+    expect(shortcutDefinition("view.search").configurable).toBe(true);
+  });
+
+  it("enforces action-specific key constraints", () => {
+    expect(shortcutAcceptsCombo("navigation.back", { key: "ArrowLeft", alt: true })).toBe(true);
+    expect(shortcutAcceptsCombo("navigation.back", { key: "ArrowRight", alt: true })).toBe(false);
+    expect(shortcutAcceptsCombo("composer.focus", { key: "Enter", ctrl: true })).toBe(true);
+    expect(shortcutAcceptsCombo("composer.focus", { key: "x", ctrl: true })).toBe(false);
+    expect(shortcutAcceptsCombo("settings.open", { key: "k", ctrl: true })).toBe(true);
   });
 
   it("detects desktop locale preferences and interpolates translations", () => {

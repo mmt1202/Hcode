@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
+import { HCodeSelect, type HCodeSelectOption } from "../../../ui/select";
 import { botPlatformProfiles, botSecretRef, readinessLabel } from "../../bots/botIntegrationModels";
 import { useT } from "../../i18n/i18n";
 import { InlineConfirmButton } from "../components/InlineConfirmButton";
@@ -21,6 +22,12 @@ type AccessControlDraft = {
   approvers: string;
   admins: string;
 };
+
+const platformOptions: HCodeSelectOption<BotPlatform>[] = [
+  { value: "feishu", label: "飞书 / Lark", description: "企业应用机器人与事件回调", badge: "推荐" },
+  { value: "weChat", label: "微信", description: "微信机器人或本地网关连接" },
+  { value: "qq", label: "QQ", description: "QQ Bot 与群聊连接" },
+];
 
 function stringField(block: string, key: string, fallback = "") {
   return block.match(new RegExp(`^\\s*${key}\\s*=\\s*"([^"]*)"`, "m"))?.[1] ?? fallback;
@@ -232,7 +239,7 @@ export function BotManagementSettings({ runtime }: { runtime: AppServerRuntimeCo
     <section className="settings-field-group">
       <header className="settings-card-header"><div><h2>平台连接</h2><p>Token 只保存在临时输入状态；提交后写入本机 Secret，不写进 TOML。</p></div></header>
       <div className="settings-control-grid">
-        <label><span>平台</span><select value={draft.platform} onChange={(event) => selectPlatform(event.target.value as BotPlatform)}><option value="feishu">飞书 / Lark</option><option value="weChat">微信</option><option value="qq">QQ</option></select></label>
+        <div className="settings-control-field"><span>平台</span><HCodeSelect ariaLabel="Bot 平台" value={draft.platform} options={platformOptions} onChange={selectPlatform} /></div>
         <label><span>Account ID</span><input value={draft.accountId} onChange={(event) => setDraft((current) => ({ ...current, accountId: event.target.value }))} /></label>
         <label className="settings-wide-control"><span>Endpoint</span><input value={draft.endpoint} onChange={(event) => setDraft((current) => ({ ...current, endpoint: event.target.value }))} /></label>
         <label className="settings-wide-control"><span>Secret Ref</span><input value={draft.secretRef} onChange={(event) => setDraft((current) => ({ ...current, secretRef: event.target.value }))} /></label>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
+import { SegmentedControl } from "../../../ui/select";
 import { useT } from "../../i18n/i18n";
 import { MemoryRuntime } from "../../memory/memoryRuntime";
 import { useUpdater } from "../../update/useUpdater";
@@ -147,7 +148,11 @@ export function UpdateSettings({ runtime }: { runtime: AppServerRuntimeControlle
     <section className="settings-field-group">
       <header className="settings-card-header"><div><h2>{t("settings.update.title")}</h2><p>从 HTTPS 发布清单检查版本，下载时显示进度，完成后验证大小和 SHA-512，安装前创建升级检查点。</p></div><div className="settings-button-row"><button type="button" disabled={mutation.busy} onClick={() => void save()}>{t("common.save")}</button><button type="button" disabled={status.kind === "checking" || status.kind === "downloading" || status.kind === "verifying"} onClick={() => void check()}>{t("settings.update.check")}</button></div></header>
       <div className="settings-control-grid">
-        <label><span>更新通道</span><select value={settings.updates.channel} onChange={(event) => setSettings((current) => ({ ...current, updates: { ...current.updates, channel: event.target.value as DesktopUserSettings["updates"]["channel"] } }))}><option value="stable">Stable</option><option value="beta">Beta</option><option value="canary">Canary</option></select></label>
+        <div className="settings-control-field"><span>更新通道</span><SegmentedControl value={settings.updates.channel} onChange={(channel) => setSettings((current) => ({ ...current, updates: { ...current.updates, channel } }))} options={[
+          { value: "stable", label: "Stable", description: "稳定版本" },
+          { value: "beta", label: "Beta", description: "提前体验" },
+          { value: "canary", label: "Canary", description: "每日构建" },
+        ]} /></div>
         <label className="settings-wide-control"><span>更新清单 HTTPS URL</span><input value={settings.updates.manifestUrl} onChange={(event) => setSettings((current) => ({ ...current, updates: { ...current.updates, manifestUrl: event.target.value } }))} placeholder="https://updates.example.com/stable/latest.yml" /></label>
       </div>
       <div className="settings-toggle-list"><label><input type="checkbox" checked={settings.updates.autoCheck} onChange={(event) => setSettings((current) => ({ ...current, updates: { ...current.updates, autoCheck: event.target.checked } }))} /><span>启动后自动检查</span></label><label><input type="checkbox" checked={settings.updates.autoDownload} onChange={(event) => setSettings((current) => ({ ...current, updates: { ...current.updates, autoDownload: event.target.checked } }))} /><span>发现更新后自动下载并校验</span></label></div>
@@ -156,7 +161,6 @@ export function UpdateSettings({ runtime }: { runtime: AppServerRuntimeControlle
       {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}
       {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}
     </section>
-    {info ? <section className="settings-field-group"><h2>检查结果</h2><div className="settings-metric-row"><div><span>当前版本</span><strong>{info.currentVersion}</strong></div><div><span>最新版本</span><strong>{info.latestVersion ?? "--"}</strong></div><div><span>通道</span><strong>{info.channel}</strong></div><div><span>状态</span><strong>{info.status}</strong></div></div>{info.releaseNotes ? <pre className="settings-code-block">{info.releaseNotes}</pre> : null}<div className="settings-button-row"><button type="button" disabled={!info.artifact || status.kind === "downloading" || status.kind === "verifying"} onClick={() => void updater.download(info)}>{t("settings.update.download")}</button><button type="button" disabled={status.kind !== "downloaded" || mutation.busy} onClick={() => void install()}>{t("settings.update.install")}</button>{downloadedPath ? <button type="button" onClick={() => window.hcodeDesktop?.showItemInFolder?.(downloadedPath)}>在文件夹中显示</button> : null}</div></section> : null}
-    <section className="settings-field-group"><h2>Runtime 状态</h2><p className="integration-note">App-server：{runtime.connection.userAgent ?? "未连接"} · Desktop：{runtime.connection.desktopRuntime?.appVersion ?? "未返回"}</p></section>
+    {info ? <section className="settings-field-group"><h2>检查结果</h2><div className="settings-metric-row"><div><span>当前版本</span><strong>{info.currentVersion}</strong></div><div><span>最新版本</span><strong>{info.latestVersion ?? "--"}</strong></div><div><span>通道</span><strong>{info.channel}</strong></div><div><span>状态</span><strong>{info.status}</strong></div></div>{info.releaseNotes ? <pre className="settings-code-block">{info.releaseNotes}</pre> : null}{downloadedPath ? <div className="settings-button-row"><button type="button" onClick={() => void window.hcodeDesktop?.showItemInFolder?.(downloadedPath)}>显示下载文件</button><button type="button" disabled={mutation.busy} onClick={() => void install()}>创建检查点并安装</button></div> : null}</section> : null}
   </div>;
 }

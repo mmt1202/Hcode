@@ -7,10 +7,26 @@ import { applyTheme, normalizeThemePreference, normalizeThemeStyle, type ThemePr
 import { applyThemePack } from "../appearance/themePack";
 import { detectLocale, normalizeLocalePreference, type LocalePreference } from "../i18n/i18n";
 import {
+  comboFromKeyboardEvent,
+  formatShortcutCombo,
   normalizeShortcutBindings,
   notifyShortcutsChanged,
+  resolvedShortcutCombo,
+  serializeShortcutCombo,
   type ShortcutBindings,
+  type ShortcutCombo,
 } from "../shortcuts/keyboardShortcuts";
+
+type LegacyShortcutBindings = {
+  commandPalette?: string;
+  openSettings?: string;
+  newThread?: string;
+  refreshRuntime?: string;
+  viewTranscript?: string;
+  viewFiles?: string;
+  viewDocs?: string;
+  viewInbox?: string;
+};
 
 export type DesktopUserSettings = {
   version: 2;
@@ -37,7 +53,7 @@ export type DesktopUserSettings = {
     statusBarItems: StatusBarItemId[];
   };
   keyboard: {
-    bindings: ShortcutBindings;
+    bindings: ShortcutBindings & LegacyShortcutBindings;
   };
   telemetry: {
     enabled: boolean;
@@ -71,7 +87,7 @@ export type UpdateCheckResult = {
   artifact: UpdateArtifact | null;
 };
 
-export const desktopSettingsDefaults: DesktopUserSettings = {
+export const desktopSettingsDefaults: DesktopUserSettings = withLegacyAliases({
   version: 2,
   general: {
     language: "system",
@@ -98,18 +114,21 @@ export const desktopSettingsDefaults: DesktopUserSettings = {
   keyboard: { bindings: {} },
   telemetry: { enabled: false, errorReports: false, performance: false, usage: false },
   updates: { channel: "stable", manifestUrl: "", autoCheck: true, autoDownload: false },
-};
+});
 
 export function cloneDesktopSettingsDefaults(): DesktopUserSettings {
   return structuredClone(desktopSettingsDefaults);
 }
 
 export async function readDesktopSettings(): Promise<DesktopUserSettings> {
-  return await window.hcodeDesktop?.settingsRead?.() ?? cloneDesktopSettingsDefaults();
+  const raw = await window.hcodeDesktop?.settingsRead?.();
+  return raw ? withLegacyAliases(normalizeDesktopSettingsForRenderer(raw)) : cloneDesktopSettingsDefaults();
 }
 
 export async function writeDesktopSettings(settings: DesktopUserSettings): Promise<DesktopUserSettings> {
-  const saved = await window.hcodeDesktop?.settingsWrite?.(settings) ?? settings;
+  const clean = stripLegacyAliases(settings);
+  const raw = await window.hcodeDesktop?.settingsWrite?.(clean) ?? clean;
+  const saved = withLegacyAliases(normalizeDesktopSettingsForRenderer(raw));
   applyDesktopSettings(saved);
   window.dispatchEvent(new CustomEvent("hcode:desktop-settings", { detail: saved }));
   notifyShortcutsChanged();
@@ -122,7 +141,6 @@ export function applyDesktopSettings(settings: DesktopUserSettings): void {
   root.lang = detectLocale(languagePreference);
   root.dataset.hcodeDensity = settings.appearance.density;
   root.dataset.hcodeStatusBar = settings.appearance.showStatusBar ? "visible" : "hidden";
-
   const theme = normalizeThemePreference(settings.appearance.theme);
   const style = normalizeThemeStyle(settings.appearance.themeStyle);
   const resolved = applyTheme(theme, style);
@@ -142,7 +160,7 @@ export function normalizeDesktopSettingsForRenderer(value: unknown): DesktopUser
   const keyboard = record(root.keyboard);
   const telemetry = record(root.telemetry);
   const updates = record(root.updates);
-  return {
+  return withLegacyAliases({
     version: 2,
     general: {
       language: normalizeLocalePreference(general.language),
@@ -179,6 +197,61 @@ export function normalizeDesktopSettingsForRenderer(value: unknown): DesktopUser
       autoCheck: booleanValue(updates.autoCheck, true),
       autoDownload: booleanValue(updates.autoDownload, false),
     },
+  });
+}
+
+export function matchesShortcut(event: KeyboardEvent, shortcut: ShortcutCombo | string | undefined): boolean {
+  if (!shortcut) return false;
+  const pressed = comboFromKeyboardEvent(event);
+  if (!pressed) return false;
+  const expected = typeof shortcut === "string" ? normalizeShortcut(shortcut) : serializeShortcutCombo(shortcut);
+  return serializeShortcutCombo(pressed) === expected;
+}
+
+export function normalizeShortcut(value: string): string {
+  const aliases: Record<string, string> = { cmd: "meta", command: "meta", control: "ctrl", option: "alt", esc: "Escape", comma: "," };
+  const combo: ShortcutCombo = { key: "" };
+  for (const part of value.split("+").map((entry) => entry.trim()).filter(Boolean)) {
+    const normalized = aliases[part.toLowerCase()] ?? part;
+    const lower = normalized.toLowerCase();
+    if (lower === "ctrl") combo.ctrl = true;
+    else if (lower === "meta") combo.meta = true;
+    else if (lower === "alt") combo.alt = true;
+    else if (lower === "shift") combo.shift = true;
+    else combo.key = normalized.length === 1 ? normalized.toLowerCase() : normalized;
+  }
+  return serializeShortcutCombo(combo);
+}
+
+export function shortcutConflicts(bindings: Record<string, string>) {
+  const groups = new Map<string, string[]>();
+  for (const [action, shortcut] of Object.entries(bindings)) {
+    const normalized = normalizeShortcut(shortcut);
+    if (!normalized) continue;
+    groups.set(normalized, [...(groups.get(normalized) ?? []), action]);
+  }
+  return [...groups.entries()].filter(([, actions]) => actions.length > 1);
+}
+
+function withLegacyAliases<T extends Omit<DesktopUserSettings, "keyboard"> & { keyboard: { bindings: ShortcutBindings } }>(settings: T): DesktopUserSettings {
+  const bindings = settings.keyboard.bindings;
+  const legacy: LegacyShortcutBindings = {
+    commandPalette: formatShortcutCombo(resolvedShortcutCombo("commandPalette.open", bindings)),
+    openSettings: formatShortcutCombo(resolvedShortcutCombo("settings.open", bindings)),
+    newThread: formatShortcutCombo(resolvedShortcutCombo("app.newThread", bindings)),
+    refreshRuntime: formatShortcutCombo(resolvedShortcutCombo("runtime.refresh", bindings)),
+    viewTranscript: formatShortcutCombo(resolvedShortcutCombo("view.transcript", bindings)),
+    viewFiles: formatShortcutCombo(resolvedShortcutCombo("view.files", bindings)),
+    viewDocs: formatShortcutCombo(resolvedShortcutCombo("view.docs", bindings)),
+    viewInbox: formatShortcutCombo(resolvedShortcutCombo("view.inbox", bindings)),
+  };
+  return { ...settings, keyboard: { bindings: { ...legacy, ...bindings } } } as DesktopUserSettings;
+}
+
+function stripLegacyAliases(settings: DesktopUserSettings): DesktopUserSettings {
+  return {
+    ...settings,
+    keyboard: { bindings: normalizeShortcutBindings(settings.keyboard.bindings) },
   };
 }
 

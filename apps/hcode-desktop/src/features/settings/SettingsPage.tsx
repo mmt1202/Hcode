@@ -5,6 +5,7 @@ import type { SettingsPageDefinition } from "./settingsTypes";
 import { SettingsPageIcon, settingsToneForPage } from "./settingsVisuals";
 import { ModelProviderSettings } from "./pages/ModelProviderSettings";
 import { ProviderModelIntelligence } from "./pages/ProviderModelIntelligence";
+import { ProviderRuntimeRestartCard } from "./pages/ProviderRuntimeRestartCard";
 import { PluginsSettings } from "./pages/PluginsSettings";
 import { SkillsSettings } from "./pages/SkillsSettings";
 import {
@@ -53,6 +54,7 @@ export function SettingsPage({
         return (
           <div className="settings-form-surface">
             <ModelProviderSettings runtime={runtime} />
+            <ProviderRuntimeRestartCard runtime={runtime} />
             <ProviderModelIntelligence runtime={runtime} />
             <ProviderSecretsSummary runtime={runtime} />
           </div>

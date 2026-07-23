@@ -4,6 +4,7 @@ import type { AppServerRuntimeController } from "../../../app-server/runtimeType
 import { SegmentedControl } from "../../../ui/select";
 import {
   onUserModelsChanged,
+  parseReasoningEfforts,
   readUserModels,
   removeUserModel,
   upsertUserModel,
@@ -29,12 +30,14 @@ type UserModelDraft = {
   description: string;
   displayName: string;
   model: string;
+  reasoningEfforts: string;
 };
 
 const emptyUserModelDraft = (): UserModelDraft => ({
   description: "",
   displayName: "",
   model: "",
+  reasoningEfforts: "low, medium, high",
 });
 
 export function ProviderModelIntelligence({ runtime }: { runtime: AppServerRuntimeController }) {
@@ -69,6 +72,7 @@ export function ProviderModelIntelligence({ runtime }: { runtime: AppServerRunti
       model,
       displayName: userModelDraft.displayName.trim() || model,
       description: userModelDraft.description.trim() || "用户添加的兼容模型",
+      reasoningEfforts: parseReasoningEfforts(userModelDraft.reasoningEfforts),
     };
     const saved = writeUserModels(upsertUserModel(userModels, nextModel));
     setUserModels(saved);
@@ -113,11 +117,12 @@ export function ProviderModelIntelligence({ runtime }: { runtime: AppServerRunti
         <label><span>模型 ID</span><input value={userModelDraft.model} onChange={(event) => setUserModelDraft((current) => ({ ...current, model: event.target.value }))} placeholder="例如 company-reasoner-v2" /></label>
         <label><span>显示名称</span><input value={userModelDraft.displayName} onChange={(event) => setUserModelDraft((current) => ({ ...current, displayName: event.target.value }))} placeholder="留空则使用模型 ID" /></label>
         <label className="settings-user-model-description"><span>说明</span><input value={userModelDraft.description} onChange={(event) => setUserModelDraft((current) => ({ ...current, description: event.target.value }))} placeholder="用于 Composer 模型列表的一行说明" /></label>
+        <label className="settings-user-model-efforts"><span>推理层级</span><input value={userModelDraft.reasoningEfforts} onChange={(event) => setUserModelDraft((current) => ({ ...current, reasoningEfforts: event.target.value }))} placeholder="minimal, low, medium, high, xhigh" /></label>
       </div>
       {userModelStatus ? <p className="integration-note">{userModelStatus}</p> : null}
       <div className="settings-data-list settings-user-model-list">
         {userModels.map((model) => <article className="settings-data-row" key={model.id}>
-          <div><strong>{model.displayName}</strong><p>{model.description}</p><div className="settings-chip-row"><span>{model.model}</span><span>用户模型</span>{runtimeModelIds.has(model.model) ? <span>Runtime 已存在</span> : null}</div></div>
+          <div><strong>{model.displayName}</strong><p>{model.description}</p><div className="settings-chip-row"><span>{model.model}</span><span>用户模型</span>{model.reasoningEfforts.map((effort) => <span key={effort}>{reasoningEffortLabel(effort)}</span>)}{runtimeModelIds.has(model.model) ? <span>Runtime 已存在</span> : null}</div></div>
           <div className="settings-row-actions"><button className="settings-danger-button" type="button" onClick={() => deleteUserModel(model.id)}><Trash2 size={12} />移除</button></div>
         </article>)}
         {!userModels.length ? <p className="integration-note">尚未添加用户模型。Composer 当前只显示 Runtime 返回的模型。</p> : null}

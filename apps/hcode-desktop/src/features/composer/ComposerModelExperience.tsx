@@ -6,6 +6,7 @@ import { onUserModelsChanged, readUserModels } from "../models/userModels";
 import {
   onReasoningPreferencesChanged,
   readReasoningPreferences,
+  reasoningDisplayValue,
   reasoningEffortChoices,
   reasoningEffortDescription,
   reasoningEffortLabel,
@@ -74,8 +75,9 @@ export function ComposerModelExperience({
   const configuredEffort = supportedEfforts.includes(rawConfiguredEffort)
     ? rawConfiguredEffort
     : selectedModel?.defaultReasoningEffort || supportedEfforts[0] || rawConfiguredEffort;
-  const effortChoices = reasoningEffortChoices(supportedEfforts, preferences.mode, configuredEffort);
-  const currentEffortLabel = effortChoices.find((choice) => choice.value === configuredEffort)?.label ?? reasoningEffortLabel(configuredEffort);
+  const effortChoices = reasoningEffortChoices(supportedEfforts, preferences.mode);
+  const displayedConfiguredEffort = reasoningDisplayValue(supportedEfforts, preferences.mode, configuredEffort);
+  const currentEffortLabel = effortChoices.find((choice) => choice.value === displayedConfiguredEffort)?.label ?? reasoningEffortLabel(displayedConfiguredEffort);
   const filteredModels = models.filter((model) => `${model.displayName} ${model.model} ${model.description}`.toLocaleLowerCase().includes(modelQuery.trim().toLocaleLowerCase()));
   const draftIndex = Math.max(0, effortChoices.findIndex((choice) => choice.value === draftEffort));
   const sliderProgress = effortChoices.length <= 1 ? 0 : (draftIndex / (effortChoices.length - 1)) * 100;
@@ -84,8 +86,8 @@ export function ComposerModelExperience({
   useEffect(() => onReasoningPreferencesChanged(setPreferences), []);
   useEffect(() => onUserModelsChanged(setUserModels), []);
   useEffect(() => {
-    if (openPanel === "reasoning") setDraftEffort(configuredEffort);
-  }, [configuredEffort, openPanel]);
+    if (openPanel === "reasoning") setDraftEffort(displayedConfiguredEffort);
+  }, [displayedConfiguredEffort, openPanel]);
 
   useEffect(() => {
     let currentHost: HTMLElement | null = null;
@@ -221,7 +223,7 @@ export function ComposerModelExperience({
   }
 
   function effortAtIndex(index: number): string {
-    return effortChoices[Math.max(0, Math.min(index, effortChoices.length - 1))]?.value ?? configuredEffort;
+    return effortChoices[Math.max(0, Math.min(index, effortChoices.length - 1))]?.value ?? displayedConfiguredEffort;
   }
 
   function changeMode(mode: ReasoningDisplayMode) {
@@ -339,7 +341,7 @@ export function ComposerModelExperience({
           </button>)}
         </div>
       </div>
-      <p className="composer-reasoning-hint">{preferences.mode === "simple" ? "简洁模式仅显示低、中、高三个常用档位。" : "高级模式显示当前模型声明的全部推理档位。"}</p>
+      <p className="composer-reasoning-hint">{preferences.mode === "simple" ? "简洁模式固定显示低、中、高三个常用档位。" : "高级模式显示当前模型声明的全部推理档位。"}</p>
       {error ? <div className="composer-experience-error" role="alert">{error}</div> : null}
     </div>,
     document.body,

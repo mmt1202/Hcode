@@ -94,11 +94,11 @@ export function ComposerModelExperience({
       event.stopImmediatePropagation();
       anchorRef.current = button;
       setActivePane("model");
-      setOpen((value) => !value);
+      setOpen((value) => activePane === "model" ? !value : true);
     };
     document.addEventListener("click", interceptModelButton, true);
     return () => document.removeEventListener("click", interceptModelButton, true);
-  }, []);
+  }, [activePane]);
 
   useEffect(() => {
     if (!open) return;
@@ -127,7 +127,7 @@ export function ComposerModelExperience({
       const anchor = anchorRef.current ?? document.querySelector<HTMLElement>(".composer-model-button");
       if (!anchor) return;
       const rect = anchor.getBoundingClientRect();
-      const width = Math.min(700, Math.max(520, window.innerWidth - 32));
+      const width = Math.min(700, Math.max(300, window.innerWidth - 24));
       const left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12));
       setPosition({
         bottom: Math.max(56, window.innerHeight - rect.top + 8),

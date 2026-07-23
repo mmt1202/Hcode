@@ -46,6 +46,27 @@ describe("buildComposerModelCatalog", () => {
     });
   });
 
+  it("infers DeepSeek routing for a user model while another provider is active", () => {
+    const catalog = buildComposerModelCatalog({
+      activeProviderId: "openai",
+      configuredModel: "gpt-5.4",
+      providers: [
+        { id: "openai", name: "OpenAI", defaultModel: "gpt-5.4" },
+        { id: "deepseek", name: "DeepSeek", defaultModel: null },
+      ],
+      runtimeModels: [],
+      userModels: [{
+        id: "user:deepseek-v4-pro",
+        model: "deepseek-v4-pro",
+        displayName: "DeepSeek V4 Pro",
+        description: "User-added DeepSeek model",
+        reasoningEfforts: ["low", "medium", "high"],
+      }],
+    });
+
+    expect(catalog.find((model) => model.model === "deepseek-v4-pro")?.providerId).toBe("deepseek");
+  });
+
   it("deduplicates models case-insensitively and prefers Runtime metadata", () => {
     const catalog = buildComposerModelCatalog({
       activeProviderId: "deepseek",

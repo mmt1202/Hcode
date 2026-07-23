@@ -1,0 +1,151 @@
+.composer-model-list > button {
+  grid-template-columns: 27px minmax(0, 1fr) auto 16px;
+}
+
+.composer-model-source {
+  min-height: 17px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--surface-subtle) 78%, transparent);
+  font-size: 7px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.composer-model-list > button.selected .composer-model-source {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border-subtle));
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.composer-skill-categories {
+  display: flex;
+  gap: 4px;
+  padding: 5px 8px 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.composer-skill-categories::-webkit-scrollbar {
+  display: none;
+}
+
+.composer-skill-categories button {
+  min-height: 22px;
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-subtle) 76%, transparent);
+  color: var(--text-muted);
+  font-size: 7.8px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.composer-skill-categories button:hover {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border-strong));
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.composer-skill-categories button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+}
+
+.composer-resource-results > button[hidden],
+.composer-skill-filter-empty[hidden] {
+  display: none !important;
+}
+
+.composer-skill-filter-empty {
+  min-height: 108px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 9px;
+  text-align: center;
+}
+
+.settings-user-model-form {
+  display: grid;
+  grid-template-columns: minmax(170px, .85fr) minmax(170px, .85fr) minmax(240px, 1.3fr);
+  gap: 10px;
+  margin-bottom: 13px;
+}
+
+.settings-user-model-form label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.settings-user-model-form label > span {
+  color: var(--text-secondary);
+  font-size: 9.5px;
+  font-weight: 680;
+}
+
+.settings-user-model-form input {
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  outline: 0;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--surface-subtle) 70%, var(--surface-raised));
+  font-size: 9.5px;
+}
+
+.settings-user-model-form input:focus {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border-strong));
+  background: var(--surface-raised);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 11%, transparent);
+}
+
+.settings-user-model-efforts {
+  grid-column: 1 / -1;
+}
+
+.settings-user-model-list .settings-data-row {
+  min-height: 62px;
+  padding-block: 9px !important;
+}
+
+.settings-user-model-list .settings-danger-button {
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 8.5px;
+}
+
+@media (max-width: 920px) {
+  .settings-user-model-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .settings-user-model-description,
+  .settings-user-model-efforts {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 620px) {
+  .settings-user-model-form {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-user-model-description,
+  .settings-user-model-efforts {
+    grid-column: auto;
+  }
+}

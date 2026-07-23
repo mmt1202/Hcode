@@ -2,6 +2,7 @@ import { Check, FolderOpen, Monitor, Moon, ShieldCheck, Sun } from "lucide-react
 import { useEffect, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import type { JsonValue } from "../../../generated/app-server/serde_json/JsonValue";
+import { HCodeSelect, SegmentedControl, type HCodeSelectOption } from "../../../ui/select";
 import { CONVERSATION_WIDTHS } from "../../appearance/conversationWidth";
 import { STATUS_BAR_ITEM_IDS, type StatusBarItemId } from "../../appearance/statusBarItems";
 import { THEME_STYLES, type ThemePreference, type ThemeStyle } from "../../appearance/theme";
@@ -22,6 +23,25 @@ const THEME_STYLE_LABELS: Record<ThemeStyle, { label: string; detail: string }> 
   carbon: { label: "Carbon", detail: "高对比黑白视觉" },
   amber: { label: "Amber", detail: "暖色提示与柔和背景" },
 };
+
+const approvalOptions: HCodeSelectOption<DesktopUserSettings["general"]["approvalPolicy"]>[] = [
+  { value: "untrusted", label: "始终请求批准", description: "外部写入、命令和联网操作均需要确认", badge: "严格" },
+  { value: "on-request", label: "风险操作时批准", description: "仅在 Runtime 判定需要时弹出审批", badge: "推荐" },
+  { value: "never", label: "不请求批准", description: "允许 Agent 直接执行高风险操作", badge: "高风险" },
+];
+
+const sandboxOptions: HCodeSelectOption<DesktopUserSettings["general"]["sandboxMode"]>[] = [
+  { value: "read-only", label: "只读", description: "只允许读取文件，不允许修改工作区" },
+  { value: "workspace-write", label: "工作区写入", description: "允许修改当前工作区，其他路径仍受限", badge: "推荐" },
+  { value: "danger-full-access", label: "完全访问", description: "允许访问工作区外文件和系统资源", badge: "高风险" },
+];
+
+const webSearchOptions: HCodeSelectOption<DesktopUserSettings["general"]["webSearch"]>[] = [
+  { value: "disabled", label: "禁用", description: "任务不能使用 Web Search" },
+  { value: "cached", label: "仅缓存结果", description: "只读取已有搜索缓存" },
+  { value: "indexed", label: "索引搜索", description: "使用索引结果，不发起实时网络请求" },
+  { value: "live", label: "实时联网", description: "允许发起实时搜索请求", badge: "在线" },
+];
 
 function useDesktopSettingsDraft() {
   const [settings, setSettings] = useState<DesktopUserSettings>(cloneDesktopSettingsDefaults);
@@ -51,6 +71,12 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
   const i18n = useI18n();
   const { loaded, settings, setSettings } = useDesktopSettingsDraft();
   const mutation = useSettingsMutation({ reload: runtime.refreshCapabilityState, defaultError: t("settings.mutation.failed") });
+  const languageOptions: HCodeSelectOption<LocalePreference>[] = [
+    { value: "system", label: t("settings.general.language.system"), description: "跟随当前操作系统语言" },
+    { value: "zh-CN", label: "简体中文", description: "中国大陆简体中文" },
+    { value: "zh-TW", label: "繁體中文", description: "繁體中文介面" },
+    { value: "en-US", label: "English", description: "English interface" },
+  ];
 
   async function chooseWorkspace() {
     const path = await window.hcodeDesktop?.selectWorkspaceDirectory?.();
@@ -82,12 +108,7 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
         <button type="button" disabled={!loaded || mutation.busy} onClick={() => void save()}>{mutation.busy ? t("settings.general.saving") : t("common.save")}</button>
       </header>
       <div className="settings-control-grid">
-        <label><span>{t("settings.general.language")}</span><select value={settings.general.language} onChange={(event) => setLanguage(event.target.value as LocalePreference)}>
-          <option value="system">{t("settings.general.language.system")}</option>
-          <option value="zh-CN">简体中文</option>
-          <option value="zh-TW">繁體中文</option>
-          <option value="en-US">English</option>
-        </select></label>
+        <div className="settings-control-field"><span>{t("settings.general.language")}</span><HCodeSelect ariaLabel={t("settings.general.language")} value={settings.general.language} options={languageOptions} onChange={setLanguage} /></div>
         <label className="settings-wide-control"><span>{t("settings.general.defaultWorkspace")}</span><div className="settings-input-action"><input value={settings.general.defaultWorkspace} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, defaultWorkspace: event.target.value } }))} placeholder="选择常用项目目录" /><button type="button" onClick={() => void chooseWorkspace()}><FolderOpen size={14} /> {t("settings.general.chooseWorkspace")}</button><button type="button" disabled={!settings.general.defaultWorkspace.trim()} onClick={() => onOpenWorkspace(settings.general.defaultWorkspace.trim(), "transcript")}>{t("settings.general.openWorkspace")}</button></div></label>
       </div>
       <div className="settings-toggle-list">
@@ -102,9 +123,9 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
     <section className="settings-field-group">
       <header className="settings-card-header"><div><h2>任务安全默认值</h2><p>这些值会写入 Codex Runtime，作为新任务的默认审批、沙箱和联网策略。</p></div><span className="settings-card-symbol"><ShieldCheck size={18} /></span></header>
       <div className="settings-control-grid">
-        <label><span>{t("settings.general.approval")}</span><select value={settings.general.approvalPolicy} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, approvalPolicy: event.target.value as DesktopUserSettings["general"]["approvalPolicy"] } }))}><option value="untrusted">始终请求批准</option><option value="on-request">风险操作时批准</option><option value="never">不请求批准</option></select></label>
-        <label><span>{t("settings.general.sandbox")}</span><select value={settings.general.sandboxMode} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, sandboxMode: event.target.value as DesktopUserSettings["general"]["sandboxMode"] } }))}><option value="read-only">只读</option><option value="workspace-write">允许写入工作区</option><option value="danger-full-access">完全访问</option></select></label>
-        <label className="settings-wide-control"><span>{t("settings.general.webSearch")}</span><select value={settings.general.webSearch} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, webSearch: event.target.value as DesktopUserSettings["general"]["webSearch"] } }))}><option value="disabled">禁用</option><option value="cached">仅缓存结果</option><option value="indexed">索引搜索</option><option value="live">实时联网</option></select></label>
+        <div className="settings-control-field"><span>{t("settings.general.approval")}</span><HCodeSelect value={settings.general.approvalPolicy} options={approvalOptions} onChange={(approvalPolicy) => setSettings((current) => ({ ...current, general: { ...current.general, approvalPolicy } }))} /></div>
+        <div className="settings-control-field"><span>{t("settings.general.sandbox")}</span><HCodeSelect value={settings.general.sandboxMode} options={sandboxOptions} onChange={(sandboxMode) => setSettings((current) => ({ ...current, general: { ...current.general, sandboxMode } }))} /></div>
+        <div className="settings-control-field settings-wide-control"><span>{t("settings.general.webSearch")}</span><HCodeSelect value={settings.general.webSearch} options={webSearchOptions} onChange={(webSearch) => setSettings((current) => ({ ...current, general: { ...current.general, webSearch } }))} /></div>
       </div>
     </section>
   </div>;
@@ -159,8 +180,8 @@ export function AppearancePreferencesSettings() {
       <div className="settings-control-grid">
         <label><span>{t("settings.appearance.font")}</span><input value={settings.appearance.fontFamily} onChange={(event) => updateAppearance({ fontFamily: event.target.value })} /></label>
         <label><span>{t("settings.appearance.monoFont")}</span><input value={settings.appearance.monoFontFamily} onChange={(event) => updateAppearance({ monoFontFamily: event.target.value })} /></label>
-        <label><span>{t("settings.appearance.density")}</span><select value={settings.appearance.density} onChange={(event) => updateAppearance({ density: event.target.value as DesktopUserSettings["appearance"]["density"] })}><option value="comfortable">{t("settings.appearance.density.comfortable")}</option><option value="compact">{t("settings.appearance.density.compact")}</option></select></label>
-        <label><span>{t("settings.appearance.conversationWidth")}</span><select value={settings.appearance.conversationWidth} onChange={(event) => updateAppearance({ conversationWidth: event.target.value as DesktopUserSettings["appearance"]["conversationWidth"] })}>{CONVERSATION_WIDTHS.map((width) => <option key={width} value={width}>{t(`settings.appearance.width.${width}` as never)}</option>)}</select></label>
+        <div className="settings-control-field"><span>{t("settings.appearance.density")}</span><SegmentedControl value={settings.appearance.density} options={[{ value: "comfortable", label: t("settings.appearance.density.comfortable") }, { value: "compact", label: t("settings.appearance.density.compact") }]} onChange={(density) => updateAppearance({ density })} /></div>
+        <div className="settings-control-field"><span>{t("settings.appearance.conversationWidth")}</span><SegmentedControl value={settings.appearance.conversationWidth} options={CONVERSATION_WIDTHS.map((width) => ({ value: width, label: t(`settings.appearance.width.${width}` as never) }))} onChange={(conversationWidth) => updateAppearance({ conversationWidth })} /></div>
         <label className="settings-range-field"><span>{t("settings.appearance.textSize", { size: settings.appearance.fontSize })}</span><div><input type="range" min="11" max="22" value={settings.appearance.fontSize} onChange={(event) => updateAppearance({ fontSize: Number(event.target.value) })} /><output>{settings.appearance.fontSize}px</output></div></label>
         <label className="settings-range-field"><span>{t("settings.appearance.zoom", { percent: Math.round(settings.appearance.zoom * 100) })}</span><div><input type="range" min="0.75" max="1.5" step="0.05" value={settings.appearance.zoom} onChange={(event) => updateAppearance({ zoom: Number(event.target.value) })} /><output>{Math.round(settings.appearance.zoom * 100)}%</output></div></label>
       </div>

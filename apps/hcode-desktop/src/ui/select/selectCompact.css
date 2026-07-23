@@ -1,0 +1,173 @@
+.hcode-select-trigger {
+  min-height: 36px;
+  gap: 7px;
+  padding: 5px 8px 5px 9px !important;
+  border-radius: 9px !important;
+}
+
+.hcode-select-sm .hcode-select-trigger {
+  min-height: 30px;
+  padding: 3px 7px 3px 8px !important;
+  border-radius: 8px !important;
+}
+
+.hcode-select-toolbar .hcode-select-trigger {
+  min-height: 29px;
+  padding: 2px 7px 2px 8px !important;
+  border-radius: 8px !important;
+}
+
+.hcode-select-trigger-icon,
+.hcode-select-option-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+.hcode-select-sm .hcode-select-trigger-icon {
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+}
+
+.hcode-select-trigger-copy strong {
+  font-size: 10.2px;
+}
+
+.hcode-select-trigger-copy small {
+  font-size: 8.3px;
+}
+
+.hcode-select-sm .hcode-select-trigger-copy strong,
+.hcode-select-toolbar .hcode-select-trigger-copy strong {
+  font-size: 9.5px;
+}
+
+.hcode-select-trigger-badge,
+.hcode-select-option-badge {
+  min-height: 18px;
+  padding-inline: 6px;
+  font-size: 7.8px;
+}
+
+.hcode-select-popup {
+  padding: 5px;
+  border-radius: 11px;
+}
+
+.hcode-select-search {
+  min-height: 31px;
+  gap: 6px;
+  padding-inline: 8px;
+  border-radius: 8px;
+}
+
+.hcode-select-search input {
+  height: 27px;
+  font-size: 9.5px;
+}
+
+.hcode-select-search button {
+  width: 21px;
+  min-width: 21px;
+  height: 21px;
+  min-height: 21px;
+}
+
+.hcode-select-group-label {
+  padding: 4px 7px 3px;
+  font-size: 7.8px;
+}
+
+.hcode-select-option {
+  min-height: 33px;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+
+.hcode-select-option + .hcode-select-option {
+  margin-top: 1px;
+}
+
+.hcode-select-option-icon {
+  width: 23px;
+  height: 23px;
+}
+
+.hcode-select-option-copy strong {
+  font-size: 9.6px;
+}
+
+.hcode-select-option-copy small {
+  font-size: 8px;
+  line-height: 1.3;
+}
+
+.hcode-select-empty {
+  min-height: 70px;
+  padding: 12px;
+  font-size: 9px;
+}
+
+.hcode-segmented {
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.hcode-segmented-option {
+  min-height: 32px;
+  gap: 5px;
+  padding: 4px 8px !important;
+  border-radius: 7px !important;
+}
+
+.hcode-segmented-sm .hcode-segmented-option {
+  min-height: 27px;
+  padding: 2px 7px !important;
+}
+
+.hcode-segmented-copy strong {
+  font-size: 9.6px;
+}
+
+.hcode-segmented-copy small {
+  font-size: 7.8px;
+}
+
+.hcode-choice-cards {
+  gap: 8px;
+}
+
+.hcode-choice-card {
+  min-height: 92px;
+  gap: 10px;
+  padding: 10px !important;
+  border-radius: 12px !important;
+}
+
+.hcode-choice-card-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.hcode-choice-card-badge {
+  min-height: 18px;
+  padding-inline: 6px;
+  font-size: 7.8px;
+}
+
+.hcode-choice-card-copy {
+  gap: 4px;
+}
+
+.hcode-choice-card-copy strong {
+  font-size: 10.2px;
+}
+
+.hcode-choice-card-copy small {
+  font-size: 8.4px;
+  line-height: 1.42;
+}

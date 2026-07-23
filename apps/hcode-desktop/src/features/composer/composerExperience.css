@@ -1,0 +1,762 @@
+.composer {
+  width: min(900px, calc(100% - 24px));
+  border-radius: 12px;
+}
+
+.composer textarea {
+  min-height: 38px;
+  padding: 10px 12px 4px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.composer-actions {
+  min-height: 38px;
+  padding: 4px 6px 6px;
+  gap: 5px;
+}
+
+.composer-actions button {
+  min-height: 27px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.composer-actions .composer-round-button,
+.composer-actions .composer-send-button {
+  width: 29px;
+  height: 29px;
+  min-height: 29px;
+  padding: 0;
+  border-radius: 9px;
+}
+
+.composer-actions .composer-round-button svg,
+.composer-actions .composer-send-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.composer-action-group {
+  gap: 4px;
+}
+
+.composer-access-button,
+.composer-skill-button,
+.composer-model-button,
+.composer-reasoning-trigger,
+.composer-queue-button,
+.composer-voice-button {
+  min-height: 28px !important;
+  gap: 5px !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: color-mix(in srgb, var(--surface-raised) 92%, var(--surface-hover)) !important;
+  color: var(--text-secondary) !important;
+  box-shadow: none !important;
+}
+
+.composer-access-button:hover,
+.composer-skill-button:hover,
+.composer-model-button:hover,
+.composer-reasoning-trigger:hover,
+.composer-queue-button:hover,
+.composer-voice-button:hover {
+  border-color: var(--border-strong) !important;
+  color: var(--text-primary) !important;
+  background: var(--surface-hover) !important;
+}
+
+.composer-access-button svg,
+.composer-skill-button svg,
+.composer-model-button svg,
+.composer-reasoning-trigger svg,
+.composer-queue-button svg,
+.composer-voice-button svg {
+  width: 13px;
+  height: 13px;
+}
+
+.composer-access-button {
+  color: var(--accent) !important;
+}
+
+.composer-model-button {
+  max-width: 150px !important;
+  padding-inline: 9px 7px !important;
+}
+
+.composer-model-button > span:first-child {
+  max-width: 106px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-model-button[data-hcode-enhanced="true"] .composer-effort {
+  display: none;
+}
+
+.composer-reasoning-host {
+  display: inline-flex;
+}
+
+.composer-reasoning-trigger {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 8px !important;
+}
+
+.composer-action-state,
+.composer-token-estimate {
+  font-size: 9px !important;
+}
+
+.composer-panel,
+.composer-trigger-popover {
+  border-radius: 13px !important;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 92%, transparent) !important;
+  background: color-mix(in srgb, var(--surface-overlay) 96%, transparent) !important;
+  box-shadow: 0 18px 52px rgb(0 0 0 / 18%), 0 2px 8px rgb(0 0 0 / 8%) !important;
+  backdrop-filter: blur(22px) saturate(1.12);
+}
+
+.composer-panel-access {
+  width: min(286px, calc(100vw - 24px)) !important;
+}
+
+.composer-menu-list {
+  display: grid;
+  gap: 3px;
+  padding: 5px;
+}
+
+.composer-menu-list > button {
+  min-height: 46px;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 7px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.composer-menu-list > button:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.composer-menu-list > button.selected {
+  border-color: color-mix(in srgb, var(--accent) 25%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-raised));
+}
+
+.composer-menu-list > button > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-tertiary);
+}
+
+.composer-menu-list > button.selected > svg,
+.composer-menu-list .menu-check {
+  color: var(--accent);
+}
+
+.composer-menu-list strong,
+.composer-menu-list small {
+  display: block;
+}
+
+.composer-menu-list strong {
+  color: var(--text-primary);
+  font-size: 10.5px;
+  font-weight: 680;
+}
+
+.composer-menu-list small {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 8.5px;
+  line-height: 1.35;
+}
+
+.composer-panel-add,
+.composer-panel-skills {
+  width: min(430px, calc(100vw - 24px)) !important;
+}
+
+.composer-resource-picker {
+  max-height: min(420px, calc(100vh - 120px));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+.composer-resource-picker > header {
+  display: grid;
+  gap: 7px;
+  padding: 7px 8px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.composer-resource-tabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.composer-resource-tabs button {
+  min-height: 27px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: 620;
+}
+
+.composer-resource-tabs button:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.composer-resource-tabs button[aria-selected="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+}
+
+.composer-resource-tabs svg {
+  width: 13px;
+  height: 13px;
+}
+
+.composer-resource-search {
+  min-height: 31px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface-subtle) 74%, var(--surface-raised));
+  color: var(--text-muted);
+}
+
+.composer-resource-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 11%, transparent);
+}
+
+.composer-resource-search svg {
+  width: 13px;
+  height: 13px;
+}
+
+.composer-resource-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 10px;
+}
+
+.composer-resource-results {
+  min-height: 116px !important;
+  max-height: 310px !important;
+  overflow: auto;
+  padding: 5px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 34%, transparent) transparent;
+}
+
+.composer-resource-results > button {
+  width: 100%;
+  min-height: 43px;
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.composer-resource-results > button:hover,
+.composer-resource-results > button:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface-hover));
+}
+
+.composer-resource-results > button > svg {
+  width: 15px;
+  height: 15px;
+  padding: 5px;
+  box-sizing: content-box;
+  border-radius: 8px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface-raised));
+}
+
+.composer-resource-results > button:nth-child(3n + 2) > svg {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface-raised));
+}
+
+.composer-resource-results > button:nth-child(3n) > svg {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, var(--surface-raised));
+}
+
+.composer-resource-results strong,
+.composer-resource-results small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-resource-results strong {
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 680;
+}
+
+.composer-resource-results small {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 8.5px;
+}
+
+.composer-resource-results > p {
+  min-height: 108px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 9.5px;
+  text-align: center;
+}
+
+.composer-resource-native {
+  border-bottom: 1px solid var(--border-subtle) !important;
+  border-radius: 8px 8px 0 0 !important;
+}
+
+.composer-resource-picker > footer {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 8px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 8.5px;
+}
+
+.composer-resource-picker > footer button {
+  min-height: 25px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 9.5px;
+}
+
+.composer-resource-picker > footer button:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.composer-panel-model {
+  display: none !important;
+}
+
+.composer-model-experience {
+  position: fixed;
+  z-index: 1900;
+  max-height: min(470px, calc(100vh - 96px));
+  display: grid;
+  grid-template-columns: minmax(250px, 1.05fr) minmax(230px, .95fr);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 92%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-overlay) 96%, transparent);
+  box-shadow: 0 24px 72px rgb(0 0 0 / 24%), 0 4px 12px rgb(0 0 0 / 10%);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  backdrop-filter: blur(26px) saturate(1.12);
+}
+
+.composer-model-column,
+.composer-reasoning-column {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  padding: 9px;
+}
+
+.composer-reasoning-column {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.composer-experience-heading {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 6px;
+}
+
+.composer-experience-heading > div {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.composer-experience-heading span {
+  color: var(--text-primary);
+  font-size: 10.5px;
+  font-weight: 720;
+}
+
+.composer-experience-heading small {
+  color: var(--text-muted);
+  font-size: 8px;
+}
+
+.composer-experience-heading > button {
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-tertiary);
+}
+
+.composer-experience-heading > button:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.composer-model-search {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  padding: 0 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+}
+
+.composer-model-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 9.5px;
+}
+
+.composer-model-list,
+.composer-reasoning-list {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 32%, transparent) transparent;
+}
+
+.composer-model-list > button {
+  width: 100%;
+  min-height: 46px;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.composer-model-list > button:hover,
+.composer-model-list > button.selected {
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-hover));
+}
+
+.composer-model-icon {
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+}
+
+.composer-model-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.composer-model-copy strong,
+.composer-model-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-model-copy strong {
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 680;
+}
+
+.composer-model-copy small {
+  color: var(--text-muted);
+  font-size: 8.3px;
+}
+
+.composer-model-check {
+  color: var(--accent);
+}
+
+.composer-model-empty {
+  min-height: 130px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 5px;
+  padding: 14px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.composer-model-empty strong {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.composer-model-empty span {
+  max-width: 220px;
+  font-size: 8.5px;
+  line-height: 1.45;
+}
+
+.composer-model-footer {
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.composer-model-footer button {
+  width: 100%;
+  min-height: 40px;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.composer-model-footer button:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.composer-model-footer span,
+.composer-model-footer strong,
+.composer-model-footer small {
+  display: block;
+}
+
+.composer-model-footer strong {
+  font-size: 9.5px;
+}
+
+.composer-model-footer small {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 8px;
+}
+
+.composer-reasoning-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--surface-subtle);
+}
+
+.composer-reasoning-mode button {
+  min-height: 25px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.composer-reasoning-mode button[aria-pressed="true"] {
+  color: var(--text-primary);
+  background: var(--surface-raised);
+  box-shadow: 0 2px 7px rgb(0 0 0 / 8%);
+}
+
+.composer-reasoning-intro {
+  margin: 7px 2px 5px;
+  color: var(--text-muted);
+  font-size: 8.5px;
+  line-height: 1.45;
+}
+
+.composer-reasoning-list {
+  display: grid;
+  gap: 3px;
+}
+
+.composer-reasoning-list > button {
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 7px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.composer-reasoning-list > button:hover,
+.composer-reasoning-list > button.selected {
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-hover));
+}
+
+.composer-reasoning-list strong,
+.composer-reasoning-list small {
+  display: block;
+}
+
+.composer-reasoning-list strong {
+  color: var(--text-primary);
+  font-size: 9.8px;
+}
+
+.composer-reasoning-list small {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 8.2px;
+  line-height: 1.35;
+}
+
+.composer-reasoning-radio {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px var(--surface-raised);
+}
+
+.composer-reasoning-list > button.selected .composer-reasoning-radio {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.composer-reasoning-list > button.selected > svg {
+  color: var(--accent);
+}
+
+.composer-reasoning-footer {
+  min-height: 31px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 2px 0;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 8.2px;
+}
+
+.composer-experience-error {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  max-width: 280px;
+  padding: 6px 8px;
+  border: 1px solid var(--danger-border);
+  border-radius: 8px;
+  background: var(--danger-subtle);
+  color: var(--danger);
+  font-size: 8.5px;
+}
+
+@media (max-width: 760px) {
+  .composer-model-experience {
+    grid-template-columns: 1fr;
+    max-height: min(560px, calc(100vh - 84px));
+  }
+
+  .composer-reasoning-column {
+    border-top: 1px solid var(--border-subtle);
+    border-left: 0;
+  }
+
+  .composer-token-estimate,
+  .composer-action-state {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-model-experience,
+  .composer-model-experience *,
+  .composer-resource-picker,
+  .composer-menu-list {
+    transition: none !important;
+    animation: none !important;
+  }
+}

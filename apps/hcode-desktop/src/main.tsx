@@ -15,6 +15,8 @@ import "./styles/tokens.css";
 import "./styles/shell.css";
 import "./styles/timeline.css";
 import "./styles/composer.css";
+import "./features/composer/composerExperience.css";
+import "./features/composer/composerExperiencePatches.css";
 import "./ui/controls/controls.css";
 import "./features/appearance/conversationWidth.css";
 import "./features/shell/shellFrame.css";
@@ -25,6 +27,7 @@ import "./features/settings/reasonixSettingsMigration.css";
 import "./features/settings/settingsVisualRefresh.css";
 import "./features/settings/appearanceSettings.css";
 import "./features/settings/settingsVisualPatches.css";
+import "./ui/select/selectCompact.css";
 
 async function startRenderer() {
   let initialSettings: DesktopUserSettings;

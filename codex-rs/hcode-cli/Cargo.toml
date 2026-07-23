@@ -26,10 +26,12 @@ codex-hcode-docs = { workspace = true }
 codex-hcode-harmony = { workspace = true }
 codex-hcode-migration = { workspace = true }
 codex-hcode-provider = { workspace = true }
+codex-hcode-secrets = { workspace = true }
 codex-hcode-skills = { workspace = true }
 codex-hcode-tools = { workspace = true }
 codex-keyring-store = { workspace = true }
 codex-protocol = { workspace = true }
+codex-secrets = { workspace = true }
 codex-utils-cli = { workspace = true }
 crossterm = { workspace = true }
 reqwest = { workspace = true, features = ["blocking", "json"] }

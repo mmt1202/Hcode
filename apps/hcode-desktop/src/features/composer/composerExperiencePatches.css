@@ -22,6 +22,58 @@
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
+.composer-skill-categories {
+  display: flex;
+  gap: 4px;
+  padding: 5px 8px 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.composer-skill-categories::-webkit-scrollbar {
+  display: none;
+}
+
+.composer-skill-categories button {
+  min-height: 22px;
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-subtle) 76%, transparent);
+  color: var(--text-muted);
+  font-size: 7.8px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.composer-skill-categories button:hover {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border-strong));
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.composer-skill-categories button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+}
+
+.composer-resource-results > button[hidden],
+.composer-skill-filter-empty[hidden] {
+  display: none !important;
+}
+
+.composer-skill-filter-empty {
+  min-height: 108px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 9px;
+  text-align: center;
+}
+
 .settings-user-model-form {
   display: grid;
   grid-template-columns: minmax(170px, .85fr) minmax(170px, .85fr) minmax(240px, 1.3fr);

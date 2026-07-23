@@ -2,6 +2,7 @@ import { Brain, Check, ChevronDown, CircleGauge, Cpu, Info, Plus, Search, Settin
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+import { onUserModelsChanged, readUserModels } from "../models/userModels";
 import {
   onReasoningPreferencesChanged,
   readReasoningPreferences,
@@ -19,6 +20,17 @@ type PanelPosition = {
   width: number;
 };
 
+type ComposerModelOption = {
+  defaultReasoningEffort: string;
+  description: string;
+  displayName: string;
+  id: string;
+  isDefault: boolean;
+  model: string;
+  source: "runtime" | "user";
+  supportedReasoningEfforts: string[];
+};
+
 export function ComposerModelExperience({
   onOpenModelSettings,
   runtime,
@@ -30,6 +42,7 @@ export function ComposerModelExperience({
   const [activePane, setActivePane] = useState<ActivePane>("model");
   const [modelQuery, setModelQuery] = useState("");
   const [preferences, setPreferences] = useState(readReasoningPreferences);
+  const [userModels, setUserModels] = useState(readUserModels);
   const [reasoningHost, setReasoningHost] = useState<HTMLElement | null>(null);
   const [position, setPosition] = useState<PanelPosition>({ bottom: 64, left: 24, width: 680 });
   const [saving, setSaving] = useState<string | null>(null);
@@ -37,19 +50,50 @@ export function ComposerModelExperience({
   const anchorRef = useRef<HTMLElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
-  const models = useMemo(() => (runtime.modelList?.data ?? []).filter((model) => !model.hidden), [runtime.modelList?.data]);
+  const models = useMemo<ComposerModelOption[]>(() => {
+    const runtimeModels: ComposerModelOption[] = (runtime.modelList?.data ?? [])
+      .filter((model) => !model.hidden)
+      .map((model) => ({
+        id: model.id,
+        model: model.model,
+        displayName: model.displayName || model.model,
+        description: model.description || model.model,
+        isDefault: model.isDefault,
+        defaultReasoningEffort: String(model.defaultReasoningEffort || "medium"),
+        supportedReasoningEfforts: model.supportedReasoningEfforts.map((item) => item.reasoningEffort),
+        source: "runtime",
+      }));
+    const runtimeModelIds = new Set(runtimeModels.map((model) => model.model));
+    return [
+      ...runtimeModels,
+      ...userModels.filter((model) => !runtimeModelIds.has(model.model)).map((model) => ({
+        ...model,
+        isDefault: false,
+        defaultReasoningEffort: "medium",
+        supportedReasoningEfforts: ["low", "medium", "high"],
+        source: "user" as const,
+      })),
+    ];
+  }, [runtime.modelList?.data, userModels]);
+
   const configuredModel = String(runtime.config?.config.model ?? "");
   const selectedModel = models.find((model) => model.model === configuredModel || model.id === configuredModel)
     ?? models.find((model) => model.isDefault)
     ?? models[0]
     ?? null;
-  const configuredEffort = String(runtime.config?.config.model_reasoning_effort ?? selectedModel?.defaultReasoningEffort ?? "medium");
-  const supportedEfforts = selectedModel?.supportedReasoningEfforts.map((item) => item.reasoningEffort) ?? ["low", "medium", "high"];
+  const supportedEfforts = selectedModel?.supportedReasoningEfforts.length
+    ? selectedModel.supportedReasoningEfforts
+    : ["low", "medium", "high"];
+  const rawConfiguredEffort = String(runtime.config?.config.model_reasoning_effort ?? selectedModel?.defaultReasoningEffort ?? "medium");
+  const configuredEffort = supportedEfforts.includes(rawConfiguredEffort)
+    ? rawConfiguredEffort
+    : selectedModel?.defaultReasoningEffort || supportedEfforts[0] || rawConfiguredEffort;
   const effortChoices = reasoningEffortChoices(supportedEfforts, preferences.mode, configuredEffort);
   const currentEffortLabel = effortChoices.find((choice) => choice.value === configuredEffort)?.label ?? reasoningEffortLabel(configuredEffort);
   const filteredModels = models.filter((model) => `${model.displayName} ${model.model} ${model.description}`.toLowerCase().includes(modelQuery.trim().toLowerCase()));
 
   useEffect(() => onReasoningPreferencesChanged(setPreferences), []);
+  useEffect(() => onUserModelsChanged(setUserModels), []);
 
   useEffect(() => {
     let currentHost: HTMLElement | null = null;
@@ -191,7 +235,7 @@ export function ComposerModelExperience({
     >
       <section className="composer-model-column">
         <header className="composer-experience-heading">
-          <div><span>模型</span><small>{models.length} 个 Runtime 模型</small></div>
+          <div><span>模型</span><small>{models.length} 个已配置模型</small></div>
           <button aria-label="管理模型" onClick={() => { setOpen(false); onOpenModelSettings(); }} title="在设置中管理模型" type="button"><Settings2 size={14} /></button>
         </header>
         <label className="composer-model-search"><Search size={13} /><input autoFocus={activePane === "model"} onChange={(event) => setModelQuery(event.target.value)} placeholder="搜索已配置模型" value={modelQuery} /></label>
@@ -202,20 +246,21 @@ export function ComposerModelExperience({
               aria-selected={selected}
               className={selected ? "selected" : undefined}
               disabled={saving === "model"}
-              key={model.id}
+              key={`${model.source}:${model.id}`}
               onClick={() => void writeRuntimeSetting("model", model.model)}
               role="option"
               type="button"
             >
               <span className="composer-model-icon"><Cpu size={14} /></span>
               <span className="composer-model-copy"><strong>{model.displayName || model.model}</strong><small>{model.description || model.model}</small></span>
+              <span className="composer-model-source">{model.source === "user" ? "用户" : "Runtime"}</span>
               {selected ? <Check className="composer-model-check" size={14} /> : null}
             </button>;
           })}
-          {!filteredModels.length ? <div className="composer-model-empty"><Sparkles size={18} /><strong>{models.length ? "没有匹配模型" : "尚未配置模型"}</strong><span>模型列表来自 Runtime，可在设置中添加或修改。</span></div> : null}
+          {!filteredModels.length ? <div className="composer-model-empty"><Sparkles size={18} /><strong>{models.length ? "没有匹配模型" : "尚未配置模型"}</strong><span>模型列表来自 Runtime 和用户模型注册表，可在设置中添加或修改。</span></div> : null}
         </div>
         <footer className="composer-model-footer">
-          <button onClick={() => { setOpen(false); onOpenModelSettings(); }} type="button"><Plus size={13} /><span><strong>添加或管理模型</strong><small>打开设置中的 Provider 与模型配置</small></span></button>
+          <button onClick={() => { setOpen(false); onOpenModelSettings(); }} type="button"><Plus size={13} /><span><strong>添加或管理模型</strong><small>打开设置中的 Provider 与用户模型配置</small></span></button>
         </footer>
       </section>
 

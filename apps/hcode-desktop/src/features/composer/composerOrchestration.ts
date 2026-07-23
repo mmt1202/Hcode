@@ -12,6 +12,14 @@ export type ExecutionModeDefinition = {
   sandboxMode: "read-only" | "workspace-write" | "danger-full-access";
 };
 
+export type ExecutionModeAuditEntry = {
+  changedAt: number;
+  from: ExecutionModeId;
+  source: "composer" | "settings" | "restore";
+  threadId: string | null;
+  to: ExecutionModeId;
+};
+
 export const EXECUTION_MODES: readonly ExecutionModeDefinition[] = [
   {
     approvalPolicy: "untrusted",
@@ -55,6 +63,13 @@ export const TASK_MODES: readonly Array<{ description: string; id: TaskModeId; l
 
 const TASK_MODE_PREFIX = "hcode:composer:task-mode:";
 const TASK_MODE_EVENT = "hcode:composer-task-mode-changed";
+const EXECUTION_MODE_PREFIX = "hcode:composer:execution-mode:";
+const EXECUTION_MODE_EVENT = "hcode:composer-execution-mode-changed";
+const EXECUTION_AUDIT_KEY = "hcode:composer:execution-mode-audit";
+
+function isExecutionModeId(value: unknown): value is ExecutionModeId {
+  return value === "readOnly" || value === "ask" || value === "auto" || value === "full";
+}
 
 export function executionModeDefinition(id: ExecutionModeId): ExecutionModeDefinition {
   return EXECUTION_MODES.find((mode) => mode.id === id) ?? EXECUTION_MODES[1];
@@ -74,6 +89,86 @@ export async function applyExecutionMode(runtime: AppServerRuntimeController, id
   await runtime.writeConfigValue({ keyPath: "approval_policy", value: definition.approvalPolicy, mergeStrategy: "replace" });
   await runtime.writeConfigValue({ keyPath: "sandbox_mode", value: definition.sandboxMode, mergeStrategy: "replace" });
   runtime.refresh();
+}
+
+export function executionModeStorageKey(threadId: string | null | undefined): string {
+  return `${EXECUTION_MODE_PREFIX}${threadId || "new"}`;
+}
+
+export function readExecutionMode(
+  threadId: string | null | undefined,
+  fallback: ExecutionModeId = "ask",
+): ExecutionModeId {
+  if (typeof window === "undefined") return fallback;
+  const value = window.localStorage.getItem(executionModeStorageKey(threadId));
+  return isExecutionModeId(value) ? value : fallback;
+}
+
+export function readExecutionModeAudit(): ExecutionModeAuditEntry[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const value = JSON.parse(window.localStorage.getItem(EXECUTION_AUDIT_KEY) ?? "[]") as unknown;
+    if (!Array.isArray(value)) return [];
+    return value.filter((entry): entry is ExecutionModeAuditEntry => Boolean(
+      entry
+      && typeof entry === "object"
+      && "changedAt" in entry
+      && typeof entry.changedAt === "number"
+      && "from" in entry
+      && isExecutionModeId(entry.from)
+      && "to" in entry
+      && isExecutionModeId(entry.to),
+    )).slice(-100);
+  } catch {
+    return [];
+  }
+}
+
+export function writeExecutionMode(
+  threadId: string | null | undefined,
+  mode: ExecutionModeId,
+  options: { current?: ExecutionModeId; source?: ExecutionModeAuditEntry["source"] } = {},
+): ExecutionModeId {
+  if (typeof window !== "undefined") {
+    const current = options.current ?? readExecutionMode(threadId, mode);
+    window.localStorage.setItem(executionModeStorageKey(threadId), mode);
+    if (current !== mode) {
+      const audit = [
+        ...readExecutionModeAudit(),
+        {
+          changedAt: Date.now(),
+          from: current,
+          source: options.source ?? "composer",
+          threadId: threadId ?? null,
+          to: mode,
+        },
+      ].slice(-100);
+      window.localStorage.setItem(EXECUTION_AUDIT_KEY, JSON.stringify(audit));
+    }
+    window.dispatchEvent(new CustomEvent(EXECUTION_MODE_EVENT, { detail: { mode, threadId: threadId ?? null } }));
+  }
+  return mode;
+}
+
+export function onExecutionModeChanged(
+  threadId: string | null | undefined,
+  listener: (mode: ExecutionModeId) => void,
+): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const currentId = threadId ?? null;
+  const handleCustom = (event: Event) => {
+    const detail = (event as CustomEvent<{ mode?: ExecutionModeId; threadId?: string | null }>).detail;
+    if (detail?.threadId === currentId && detail.mode) listener(detail.mode);
+  };
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === executionModeStorageKey(threadId)) listener(readExecutionMode(threadId));
+  };
+  window.addEventListener(EXECUTION_MODE_EVENT, handleCustom);
+  window.addEventListener("storage", handleStorage);
+  return () => {
+    window.removeEventListener(EXECUTION_MODE_EVENT, handleCustom);
+    window.removeEventListener("storage", handleStorage);
+  };
 }
 
 export function taskModeStorageKey(threadId: string | null | undefined): string {
@@ -144,7 +239,7 @@ export function wrapGoalModePrompt(objective: string, instruction?: string): str
 }
 
 export function goalContinuationPrompt(objective: string): string {
-  return wrapGoalModePrompt(objective, "从当前进度继续执行；先核对已经完成的步骤和上一次中断原因，不要重新开始。" );
+  return wrapGoalModePrompt(objective, "从当前进度继续执行；先核对已经完成的步骤和上一次中断原因，不要重新开始。");
 }
 
 export function goalProgress(input: {

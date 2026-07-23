@@ -1,11 +1,11 @@
 export type ComposerTrigger = {
-  trigger: "/" | "@" | "$";
+  trigger: "/" | "@" | "#" | "$";
   query: string;
   start: number;
   end: number;
 };
 
-const triggerChars = new Set(["/", "@", "$"]);
+const triggerChars = new Set(["/", "@", "#", "$"]);
 
 export function findComposerTrigger(
   value: string,
@@ -16,22 +16,16 @@ export function findComposerTrigger(
   const triggerStart = Math.max(
     left.lastIndexOf("/"),
     left.lastIndexOf("@"),
+    left.lastIndexOf("#"),
     left.lastIndexOf("$"),
   );
-  if (triggerStart === -1) {
-    return null;
-  }
+  if (triggerStart === -1) return null;
 
   const query = value.slice(triggerStart + 1, safeCursor);
-  if (/\s/.test(query)) {
-    return null;
-  }
+  if (/\s/.test(query)) return null;
 
   const trigger = value[triggerStart];
-
-  if (!triggerChars.has(trigger)) {
-    return null;
-  }
+  if (!triggerChars.has(trigger)) return null;
 
   return {
     end: safeCursor,

@@ -15,10 +15,12 @@ export type ComposerAttachment =
   | { kind: "image"; path: string; name: string; extension: string; previewUrl: string | null };
 
 export interface ComposerMention {
-  kind: "command" | "file" | "mcp" | "skill" | "workspace" | "docs";
+  kind: "command" | "file" | "mcp" | "skill" | "workspace" | "docs" | "thread" | "memory";
   label: string;
   value: string;
   path?: string;
+  summary?: string;
+  sourceId?: string;
   range: { start: number; end: number };
 }
 

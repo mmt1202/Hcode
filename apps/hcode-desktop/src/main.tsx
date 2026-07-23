@@ -18,6 +18,7 @@ import "./styles/composer.css";
 import "./features/composer/composerExperience.css";
 import "./features/composer/composerExperiencePatches.css";
 import "./features/composer/composerModelReasoningControls.css";
+import "./features/composer/composerOrchestration.css";
 import "./ui/controls/controls.css";
 import "./features/appearance/conversationWidth.css";
 import "./features/shell/shellFrame.css";

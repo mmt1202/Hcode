@@ -69,8 +69,8 @@ export function ComposerModelExperience({
       ...userModels.filter((model) => !runtimeModelIds.has(model.model)).map((model) => ({
         ...model,
         isDefault: false,
-        defaultReasoningEffort: "medium",
-        supportedReasoningEfforts: ["low", "medium", "high"],
+        defaultReasoningEffort: model.reasoningEfforts.includes("medium") ? "medium" : model.reasoningEfforts[0] ?? "medium",
+        supportedReasoningEfforts: model.reasoningEfforts,
         source: "user" as const,
       })),
     ];

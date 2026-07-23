@@ -12,12 +12,12 @@ fn main() -> anyhow::Result<()> {
         .and_then(|arg| arg.to_str())
         .is_some_and(|arg| arg == "app-server");
 
-    // Resolve the active Provider before either the CLI child process or the
-    // in-process app-server is created. Normal utilities remain usable for
-    // repairing configuration even when no credential exists yet.
-    credential_bootstrap::apply_active_provider_credential(
-        !utility_invocation || app_server_invocation,
-    )?;
+    // Only chat execution paths require a Provider credential. Repair and
+    // diagnostics utilities must remain available even when Provider config is
+    // incomplete or the key has not been saved yet.
+    if !utility_invocation || app_server_invocation {
+        credential_bootstrap::apply_active_provider_credential(true)?;
+    }
 
     if !utility_invocation {
         let status = codex_hcode_cli::run_hcode_client(&args)?;

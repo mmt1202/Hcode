@@ -51,9 +51,19 @@ export function writeReasoningPreferences(next: ReasoningPreferences): Reasoning
 
 export function onReasoningPreferencesChanged(listener: (preferences: ReasoningPreferences) => void): () => void {
   if (typeof window === "undefined") return () => undefined;
+  const refresh = () => listener(readReasoningPreferences());
   const handler = (event: Event) => listener(normalizeReasoningPreferences((event as CustomEvent<ReasoningPreferences>).detail));
+  const storageHandler = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY) refresh();
+  };
   window.addEventListener(CHANGE_EVENT, handler);
-  return () => window.removeEventListener(CHANGE_EVENT, handler);
+  window.addEventListener("storage", storageHandler);
+  window.addEventListener("focus", refresh);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, handler);
+    window.removeEventListener("storage", storageHandler);
+    window.removeEventListener("focus", refresh);
+  };
 }
 
 export function normalizeReasoningPreferences(value: unknown): ReasoningPreferences {
@@ -85,17 +95,28 @@ export function normalizeReasoningEfforts(values: readonly string[]): string[] {
   });
 }
 
-export function reasoningEffortChoices(values: readonly string[], mode: ReasoningDisplayMode, current?: string | null): ReasoningEffortChoice[] {
+export function reasoningEffortChoices(values: readonly string[], mode: ReasoningDisplayMode): ReasoningEffortChoice[] {
   const supported = normalizeReasoningEfforts(values.length ? values : ["low", "medium", "high"]);
   const visible = mode === "advanced" ? supported : simpleReasoningEfforts(supported);
-  const withCurrent = current && !visible.includes(current) && supported.includes(current)
-    ? [...visible, current]
-    : visible;
-  return [...new Set(withCurrent)].map((value) => ({
+  return visible.map((value) => ({
     value,
     label: mode === "simple" ? simpleReasoningLabel(value, supported) : reasoningEffortLabel(value),
     description: reasoningEffortDescription(value),
   }));
+}
+
+export function reasoningDisplayValue(values: readonly string[], mode: ReasoningDisplayMode, current: string | null | undefined): string {
+  const supported = normalizeReasoningEfforts(values.length ? values : ["low", "medium", "high"]);
+  const visible = mode === "advanced" ? supported : simpleReasoningEfforts(supported);
+  if (!visible.length) return current || "medium";
+  if (current && visible.includes(current)) return current;
+  if (mode === "advanced" || !current) return visible[Math.floor((visible.length - 1) / 2)] ?? visible[0];
+
+  const currentIndex = supported.indexOf(current);
+  if (currentIndex < 0 || supported.length <= 1) return visible[Math.floor((visible.length - 1) / 2)] ?? visible[0];
+  const ratio = currentIndex / (supported.length - 1);
+  const visibleIndex = Math.round(ratio * (visible.length - 1));
+  return visible[Math.max(0, Math.min(visibleIndex, visible.length - 1))] ?? visible[0];
 }
 
 function simpleReasoningEfforts(supported: readonly string[]): string[] {

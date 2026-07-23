@@ -31,9 +31,27 @@ export function writeUserModels(models: readonly UserModelDefinition[]): UserMod
 
 export function onUserModelsChanged(listener: (models: UserModelDefinition[]) => void): () => void {
   if (typeof window === "undefined") return () => undefined;
-  const handler = (event: Event) => listener(normalizeUserModels((event as CustomEvent<UserModelDefinition[]>).detail));
-  window.addEventListener(CHANGE_EVENT, handler);
-  return () => window.removeEventListener(CHANGE_EVENT, handler);
+  const refresh = () => listener(readUserModels());
+  const customHandler = (event: Event) => {
+    const detail = (event as CustomEvent<UserModelDefinition[]>).detail;
+    listener(detail ? normalizeUserModels(detail) : readUserModels());
+  };
+  const storageHandler = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY) refresh();
+  };
+  const visibilityHandler = () => {
+    if (document.visibilityState === "visible") refresh();
+  };
+  window.addEventListener(CHANGE_EVENT, customHandler);
+  window.addEventListener("storage", storageHandler);
+  window.addEventListener("focus", refresh);
+  document.addEventListener("visibilitychange", visibilityHandler);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, customHandler);
+    window.removeEventListener("storage", storageHandler);
+    window.removeEventListener("focus", refresh);
+    document.removeEventListener("visibilitychange", visibilityHandler);
+  };
 }
 
 export function upsertUserModel(models: readonly UserModelDefinition[], model: UserModelDefinition): UserModelDefinition[] {

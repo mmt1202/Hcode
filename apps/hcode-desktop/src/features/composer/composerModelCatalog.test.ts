@@ -4,6 +4,7 @@ import { buildComposerModelCatalog } from "./composerModelCatalog";
 describe("buildComposerModelCatalog", () => {
   it("includes the configured DeepSeek model when Runtime only returns GPT models", () => {
     const catalog = buildComposerModelCatalog({
+      activeProviderId: "deepseek",
       configuredModel: "deepseek-v4-pro",
       providers: [{ id: "deepseek", name: "DeepSeek", defaultModel: "deepseek-v4-pro" }],
       runtimeModels: [{
@@ -18,11 +19,12 @@ describe("buildComposerModelCatalog", () => {
     });
 
     expect(catalog.map((model) => model.model)).toEqual(expect.arrayContaining(["deepseek-v4-pro", "gpt-5.4"]));
-    expect(catalog[0]?.model).toBe("deepseek-v4-pro");
+    expect(catalog[0]).toMatchObject({ model: "deepseek-v4-pro", providerId: "deepseek" });
   });
 
   it("adds user models and preserves their custom reasoning levels", () => {
     const catalog = buildComposerModelCatalog({
+      activeProviderId: "deepseek",
       configuredModel: "",
       providers: [],
       runtimeModels: [],
@@ -38,6 +40,7 @@ describe("buildComposerModelCatalog", () => {
     expect(catalog).toHaveLength(1);
     expect(catalog[0]).toMatchObject({
       model: "deepseek-reasoner",
+      providerId: "deepseek",
       source: "user",
       supportedReasoningEfforts: ["minimal", "low", "medium", "high", "xhigh"],
     });
@@ -45,6 +48,7 @@ describe("buildComposerModelCatalog", () => {
 
   it("deduplicates models case-insensitively and prefers Runtime metadata", () => {
     const catalog = buildComposerModelCatalog({
+      activeProviderId: "deepseek",
       configuredModel: "DeepSeek-Chat",
       providers: [{ id: "deepseek", name: "DeepSeek", defaultModel: "deepseek-chat" }],
       userModels: [{
@@ -65,6 +69,21 @@ describe("buildComposerModelCatalog", () => {
     });
 
     expect(catalog).toHaveLength(1);
-    expect(catalog[0]).toMatchObject({ displayName: "DeepSeek Chat", source: "runtime" });
+    expect(catalog[0]).toMatchObject({ displayName: "DeepSeek Chat", providerId: "deepseek", source: "runtime" });
+  });
+
+  it("keeps the provider id for non-active provider default models", () => {
+    const catalog = buildComposerModelCatalog({
+      activeProviderId: "openai",
+      configuredModel: "gpt-5.4",
+      providers: [
+        { id: "openai", name: "OpenAI", defaultModel: "gpt-5.4" },
+        { id: "deepseek", name: "DeepSeek", defaultModel: "deepseek-v4-pro" },
+      ],
+      runtimeModels: [],
+      userModels: [],
+    });
+
+    expect(catalog.find((model) => model.model === "deepseek-v4-pro")?.providerId).toBe("deepseek");
   });
 });

@@ -99,7 +99,7 @@ export function TaskPlanDock({ runtime }: { runtime: AppServerRuntimeController 
 
     {expanded ? <div className="task-plan-content">
       <header className="task-plan-toolbar">
-        <div className="task-plan-history"><History size={14} /><HCodeSelect ariaLabel="计划历史版本" onChange={(value) => setHistoryIndex(Number(value))} options={historyOptions} size="compact" value={String(historyIndex)} /></div>
+        <div className="task-plan-history"><History size={14} /><HCodeSelect ariaLabel="计划历史版本" onChange={(value) => setHistoryIndex(Number(value))} options={historyOptions} size="sm" value={String(historyIndex)} /></div>
         <div className="task-plan-runtime-actions">
           {activeTurn ? <button disabled={busy} onClick={() => void pausePlan()} type="button"><CirclePause size={13} />暂停</button> : completed < plan.steps.length ? <button disabled={busy} onClick={() => void resumePlan()} type="button"><CirclePlay size={13} />继续</button> : null}
           {waitingApproval ? <span className="task-plan-waiting"><Clock3 size={12} />等待授权</span> : null}

@@ -84,7 +84,7 @@ export function ComposerSkillsEnhancer() {
             });
             toolbar.append(button);
           }
-          picker.querySelector(".composer-resource-picker > header")?.insertAdjacentElement("afterend", toolbar);
+          picker.querySelector(":scope > header")?.insertAdjacentElement("afterend", toolbar);
         }
         for (const button of toolbar.querySelectorAll<HTMLButtonElement>("button")) {
           button.setAttribute("aria-pressed", String(button.dataset.category === activeCategory));

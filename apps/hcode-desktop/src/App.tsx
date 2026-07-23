@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { parseHCodeDeepLink } from "./app-server/deepLinks";
 import { useAppServerRuntime } from "./app-server/useAppServerRuntime";
 import { useBotGatewayRuntime } from "./features/bots/useBotGatewayRuntime";
+import { ComposerModelExperience } from "./features/composer/ComposerModelExperience";
 import { AppShell } from "./features/layout/AppShell";
 import {
   readRecentWorkspace,
@@ -136,6 +137,13 @@ export default function App() {
       setSettingsPageOverride("updates");
       setView("settings");
     }} />
+    {view === "workspace" ? <ComposerModelExperience
+      runtime={runtime}
+      onOpenModelSettings={() => {
+        setSettingsPageOverride("models");
+        setView("settings");
+      }}
+    /> : null}
     {view === "workspace" ? (
       <AppShell
         initialView={workspaceViewOverride ?? workspaceViewFromDeepLink}

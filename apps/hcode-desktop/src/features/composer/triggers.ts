@@ -27,9 +27,6 @@ export function findComposerTrigger(
   const trigger = value[triggerStart];
   if (!triggerChars.has(trigger)) return null;
 
-  const previous = triggerStart > 0 ? value[triggerStart - 1] : "";
-  if (previous && !/\s|[([{]/.test(previous)) return null;
-
   return {
     end: safeCursor,
     query,

@@ -1,14 +1,28 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   EXECUTION_MODES,
+  executionModeStorageKey,
   goalProgress,
+  readExecutionMode,
+  readExecutionModeAudit,
   resolveExecutionMode,
   taskModeLabel,
   wrapGoalModePrompt,
   wrapPlanModePrompt,
+  writeExecutionMode,
 } from "./composerOrchestration";
 
 describe("composer orchestration", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-23T10:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("maps approval and sandbox settings to one execution mode", () => {
     expect(resolveExecutionMode("untrusted", "read-only")).toBe("readOnly");
     expect(resolveExecutionMode("on-request", "workspace-write")).toBe("ask");
@@ -22,6 +36,39 @@ describe("composer orchestration", () => {
       ["ask", "on-request", "workspace-write"],
       ["auto", "never", "workspace-write"],
       ["full", "never", "danger-full-access"],
+    ]);
+  });
+
+  it("stores execution mode per thread and restores the fallback for new tasks", () => {
+    expect(readExecutionMode("thread-a", "ask")).toBe("ask");
+    writeExecutionMode("thread-a", "auto", { current: "ask" });
+    writeExecutionMode("thread-b", "readOnly", { current: "ask" });
+
+    expect(localStorage.getItem(executionModeStorageKey("thread-a"))).toBe("auto");
+    expect(readExecutionMode("thread-a", "ask")).toBe("auto");
+    expect(readExecutionMode("thread-b", "ask")).toBe("readOnly");
+    expect(readExecutionMode("thread-c", "ask")).toBe("ask");
+  });
+
+  it("keeps a bounded audit trail for execution mode changes", () => {
+    writeExecutionMode("thread-a", "auto", { current: "ask", source: "composer" });
+    writeExecutionMode("thread-a", "full", { current: "auto", source: "composer" });
+
+    expect(readExecutionModeAudit()).toEqual([
+      {
+        changedAt: new Date("2026-07-23T10:00:00Z").getTime(),
+        from: "ask",
+        source: "composer",
+        threadId: "thread-a",
+        to: "auto",
+      },
+      {
+        changedAt: new Date("2026-07-23T10:00:00Z").getTime(),
+        from: "auto",
+        source: "composer",
+        threadId: "thread-a",
+        to: "full",
+      },
     ]);
   });
 

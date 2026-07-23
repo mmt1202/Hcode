@@ -26,6 +26,7 @@ import "./features/settings/reasonixSettingsMigration.css";
 import "./features/settings/settingsVisualRefresh.css";
 import "./features/settings/appearanceSettings.css";
 import "./features/settings/settingsVisualPatches.css";
+import "./ui/select/selectCompact.css";
 
 async function startRenderer() {
   let initialSettings: DesktopUserSettings;

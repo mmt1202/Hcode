@@ -50,12 +50,17 @@ export function ComposerModelExperience({
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   const configuredModel = String(runtime.config?.config.model ?? "");
+  const configuredProviderRoute = String(runtime.config?.config.model_provider ?? "");
+  const activeProviderId = configuredProviderRoute.startsWith("hcode:")
+    ? configuredProviderRoute.slice("hcode:".length)
+    : configuredProviderRoute || null;
   const models = useMemo(() => buildComposerModelCatalog({
+    activeProviderId,
     configuredModel,
     providers: runtime.providerDefaults?.data ?? [],
     runtimeModels: runtime.modelList?.data ?? [],
     userModels,
-  }), [configuredModel, runtime.modelList?.data, runtime.providerDefaults?.data, userModels]);
+  }), [activeProviderId, configuredModel, runtime.modelList?.data, runtime.providerDefaults?.data, userModels]);
 
   const selectedModel = models.find((model) => model.model.toLocaleLowerCase() === configuredModel.toLocaleLowerCase())
     ?? models.find((model) => model.isDefault)
@@ -175,28 +180,44 @@ export function ComposerModelExperience({
     };
   }, [openPanel]);
 
-  async function writeRuntimeSetting(keyPath: "model" | "model_reasoning_effort", value: string): Promise<boolean> {
-    setSaving(keyPath);
+  async function writeReasoningSetting(value: string): Promise<boolean> {
+    setSaving("model_reasoning_effort");
     setError(null);
     try {
-      await runtime.writeConfigValue({ keyPath, value, mergeStrategy: "replace" });
+      await runtime.writeConfigValue({ keyPath: "model_reasoning_effort", value, mergeStrategy: "replace" });
       runtime.refresh();
       return true;
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "设置保存失败");
+      setError(reason instanceof Error ? reason.message : "推理强度保存失败");
       return false;
     } finally {
       setSaving(null);
     }
   }
 
-  async function selectModel(model: string) {
-    if (await writeRuntimeSetting("model", model)) setOpenPanel(null);
+  async function selectModel(model: ComposerCatalogModel) {
+    setSaving("model");
+    setError(null);
+    try {
+      if (model.providerId) {
+        const nextRoute = `hcode:${model.providerId}`;
+        if (configuredProviderRoute !== nextRoute) {
+          await runtime.writeConfigValue({ keyPath: "model_provider", value: nextRoute, mergeStrategy: "replace" });
+        }
+      }
+      await runtime.writeConfigValue({ keyPath: "model", value: model.model, mergeStrategy: "replace" });
+      runtime.refresh();
+      setOpenPanel(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "模型切换失败");
+    } finally {
+      setSaving(null);
+    }
   }
 
   async function commitReasoning(value: string) {
     if (!value || value === configuredEffort) return;
-    await writeRuntimeSetting("model_reasoning_effort", value);
+    await writeReasoningSetting(value);
   }
 
   function effortAtIndex(index: number): string {
@@ -244,7 +265,7 @@ export function ComposerModelExperience({
             className={selected ? "selected" : undefined}
             disabled={saving === "model"}
             key={`${model.source}:${model.id}`}
-            onClick={() => void selectModel(model.model)}
+            onClick={() => void selectModel(model)}
             role="option"
             type="button"
           >

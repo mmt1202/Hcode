@@ -61,6 +61,7 @@ export function ComposerModelExperience({
     ?? models.find((model) => model.isDefault)
     ?? models[0]
     ?? null;
+  const selectedModelLabel = selectedModel?.displayName || configuredModel || "当前模型";
   const supportedEfforts = selectedModel?.supportedReasoningEfforts.length
     ? selectedModel.supportedReasoningEfforts
     : ["low", "medium", "high"];
@@ -193,9 +194,13 @@ export function ComposerModelExperience({
     if (await writeRuntimeSetting("model", model)) setOpenPanel(null);
   }
 
-  async function commitReasoning(value = draftEffort) {
+  async function commitReasoning(value: string) {
     if (!value || value === configuredEffort) return;
     await writeRuntimeSetting("model_reasoning_effort", value);
+  }
+
+  function effortAtIndex(index: number): string {
+    return effortChoices[Math.max(0, Math.min(index, effortChoices.length - 1))]?.value ?? configuredEffort;
   }
 
   function changeMode(mode: ReasoningDisplayMode) {
@@ -267,7 +272,7 @@ export function ComposerModelExperience({
       style={{ bottom: position.bottom, left: position.left, width: position.width }}
     >
       <header className="composer-experience-heading">
-        <div><span>推理强度</span><small>{selectedModel?.displayName ?? configuredModel || "当前模型"}</small></div>
+        <div><span>推理强度</span><small>{selectedModelLabel}</small></div>
         <Brain size={13} />
       </header>
       <div className="composer-reasoning-mode" role="group" aria-label="推理强度显示模式">
@@ -285,12 +290,14 @@ export function ComposerModelExperience({
           disabled={saving === "model_reasoning_effort" || effortChoices.length <= 1}
           max={Math.max(0, effortChoices.length - 1)}
           min={0}
-          onBlur={() => void commitReasoning()}
-          onChange={(event) => setDraftEffort(effortChoices[Number(event.target.value)]?.value ?? configuredEffort)}
+          onBlur={(event) => void commitReasoning(effortAtIndex(Number(event.currentTarget.value)))}
+          onChange={(event) => setDraftEffort(effortAtIndex(Number(event.target.value)))}
           onKeyUp={(event) => {
-            if (["ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(event.key)) void commitReasoning();
+            if (["ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(event.key)) {
+              void commitReasoning(effortAtIndex(Number(event.currentTarget.value)));
+            }
           }}
-          onPointerUp={() => void commitReasoning()}
+          onPointerUp={(event) => void commitReasoning(effortAtIndex(Number(event.currentTarget.value)))}
           step={1}
           type="range"
           value={draftIndex}

@@ -10,6 +10,7 @@ describe("findComposerTrigger", () => {
     { cursor: 5, query: "", trigger: "/", value: "先做/" },
     { cursor: 7, query: "fil", trigger: "@", value: "先做@fil" },
     { cursor: 9, query: "skill", trigger: "$", value: "修复-$skill" },
+    { cursor: 9, query: "登录问题", trigger: "#", value: "参考#登录问题继续" },
   ])("detects $trigger in '$value'", ({ value, cursor, trigger, query }) => {
     expect(findComposerTrigger(value, cursor)).toMatchObject({ trigger, query });
   });

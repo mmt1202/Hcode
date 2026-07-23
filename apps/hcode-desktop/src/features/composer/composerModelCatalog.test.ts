@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { buildComposerModelCatalog } from "./composerModelCatalog";
+
+describe("buildComposerModelCatalog", () => {
+  it("includes the configured DeepSeek model when Runtime only returns GPT models", () => {
+    const catalog = buildComposerModelCatalog({
+      configuredModel: "deepseek-v4-pro",
+      providers: [{ id: "deepseek", name: "DeepSeek", defaultModel: "deepseek-v4-pro" }],
+      runtimeModels: [{
+        id: "gpt-5.4",
+        model: "gpt-5.4",
+        displayName: "GPT-5.4",
+        description: "Runtime GPT model",
+        isDefault: true,
+        supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "high" }],
+      }],
+      userModels: [],
+    });
+
+    expect(catalog.map((model) => model.model)).toEqual(expect.arrayContaining(["deepseek-v4-pro", "gpt-5.4"]));
+    expect(catalog[0]?.model).toBe("deepseek-v4-pro");
+  });
+
+  it("adds user models and preserves their custom reasoning levels", () => {
+    const catalog = buildComposerModelCatalog({
+      configuredModel: "",
+      providers: [],
+      runtimeModels: [],
+      userModels: [{
+        id: "user:deepseek-reasoner",
+        model: "deepseek-reasoner",
+        displayName: "DeepSeek Reasoner",
+        description: "Custom DeepSeek model",
+        reasoningEfforts: ["minimal", "low", "medium", "high", "xhigh"],
+      }],
+    });
+
+    expect(catalog).toHaveLength(1);
+    expect(catalog[0]).toMatchObject({
+      model: "deepseek-reasoner",
+      source: "user",
+      supportedReasoningEfforts: ["minimal", "low", "medium", "high", "xhigh"],
+    });
+  });
+
+  it("deduplicates models case-insensitively and prefers Runtime metadata", () => {
+    const catalog = buildComposerModelCatalog({
+      configuredModel: "DeepSeek-Chat",
+      providers: [{ id: "deepseek", name: "DeepSeek", defaultModel: "deepseek-chat" }],
+      userModels: [{
+        id: "user:deepseek-chat",
+        model: "DEEPSEEK-CHAT",
+        displayName: "User DeepSeek",
+        description: "User metadata",
+        reasoningEfforts: ["low", "medium", "high"],
+      }],
+      runtimeModels: [{
+        id: "runtime-deepseek-chat",
+        model: "deepseek-chat",
+        displayName: "DeepSeek Chat",
+        description: "Runtime metadata",
+        isDefault: false,
+        supportedReasoningEfforts: [{ reasoningEffort: "medium" }],
+      }],
+    });
+
+    expect(catalog).toHaveLength(1);
+    expect(catalog[0]).toMatchObject({ displayName: "DeepSeek Chat", source: "runtime" });
+  });
+});

@@ -3,7 +3,6 @@ import { parseHCodeDeepLink } from "./app-server/deepLinks";
 import { useAppServerRuntime } from "./app-server/useAppServerRuntime";
 import { useBotGatewayRuntime } from "./features/bots/useBotGatewayRuntime";
 import { ComposerModelExperience } from "./features/composer/ComposerModelExperience";
-import { ComposerSkillsEnhancer } from "./features/composer/ComposerSkillsEnhancer";
 import { AppShell } from "./features/layout/AppShell";
 import {
   readRecentWorkspace,
@@ -72,6 +71,16 @@ export default function App() {
   }, [deepLinkTarget?.type, latestDeepLink]);
 
   useEffect(() => {
+    const openSettings = (event: Event) => {
+      const page = (event as CustomEvent<string | null>).detail;
+      setSettingsPageOverride(typeof page === "string" && page.trim() ? page : null);
+      setView("settings");
+    };
+    window.addEventListener("hcode:openSettings", openSettings);
+    return () => window.removeEventListener("hcode:openSettings", openSettings);
+  }, []);
+
+  useEffect(() => {
     return window.hcodeDesktop?.onMenuCommand?.((command) => {
       if (command === "openSettings") {
         setView("settings");
@@ -138,16 +147,13 @@ export default function App() {
       setSettingsPageOverride("updates");
       setView("settings");
     }} />
-    {view === "workspace" ? <>
-      <ComposerSkillsEnhancer />
-      <ComposerModelExperience
-        runtime={runtime}
-        onOpenModelSettings={() => {
-          setSettingsPageOverride("models");
-          setView("settings");
-        }}
-      />
-    </> : null}
+    {view === "workspace" ? <ComposerModelExperience
+      runtime={runtime}
+      onOpenModelSettings={() => {
+        setSettingsPageOverride("models");
+        setView("settings");
+      }}
+    /> : null}
     {view === "workspace" ? (
       <AppShell
         initialView={workspaceViewOverride ?? workspaceViewFromDeepLink}

@@ -82,7 +82,13 @@ export function buildComposerModelCatalog({
   }
 
   for (const model of userModels) {
-    const existing = catalog.get(model.model.trim().toLocaleLowerCase());
+    const key = model.model.trim().toLocaleLowerCase();
+    const existing = catalog.get(key);
+    const inferredProviderId = providers.find((provider) => {
+      const id = provider.id.trim().toLocaleLowerCase();
+      const name = provider.name.trim().toLocaleLowerCase();
+      return (id && key.includes(id)) || (name && key.includes(name));
+    })?.id ?? null;
     put({
       id: model.id,
       model: model.model,
@@ -91,7 +97,7 @@ export function buildComposerModelCatalog({
       isDefault: false,
       defaultReasoningEffort: model.reasoningEfforts.includes("medium") ? "medium" : model.reasoningEfforts[0] ?? "medium",
       supportedReasoningEfforts: model.reasoningEfforts.length ? [...model.reasoningEfforts] : ["low", "medium", "high"],
-      providerId: existing?.providerId ?? activeProviderId,
+      providerId: existing?.providerId ?? inferredProviderId ?? activeProviderId,
       source: "user",
     });
   }

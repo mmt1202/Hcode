@@ -3,10 +3,12 @@ export type UserModelDefinition = {
   displayName: string;
   id: string;
   model: string;
+  reasoningEfforts: string[];
 };
 
 const STORAGE_KEY = "hcode:user-models";
 const CHANGE_EVENT = "hcode:user-models-changed";
+const DEFAULT_REASONING_EFFORTS = ["low", "medium", "high"];
 
 export function readUserModels(): UserModelDefinition[] {
   if (typeof window === "undefined") return [];
@@ -47,6 +49,10 @@ export function removeUserModel(models: readonly UserModelDefinition[], id: stri
   return normalizeUserModels(models.filter((model) => model.id !== id));
 }
 
+export function parseReasoningEfforts(value: string): string[] {
+  return normalizeReasoningEfforts(value.split(/[，,\s]+/g));
+}
+
 export function normalizeUserModels(value: unknown): UserModelDefinition[] {
   if (!Array.isArray(value)) return [];
   const output: UserModelDefinition[] = [];
@@ -73,7 +79,18 @@ function normalizeUserModel(value: unknown): UserModelDefinition | null {
     model,
     displayName: clean(candidate.displayName, 120) || model,
     description: clean(candidate.description, 280) || "用户添加的兼容模型",
+    reasoningEfforts: normalizeReasoningEfforts(candidate.reasoningEfforts),
   };
+}
+
+function normalizeReasoningEfforts(value: unknown): string[] {
+  if (!Array.isArray(value)) return [...DEFAULT_REASONING_EFFORTS];
+  const normalized = [...new Set(value
+    .filter((entry): entry is string => typeof entry === "string")
+    .map((entry) => clean(entry, 40))
+    .filter(Boolean))]
+    .slice(0, 12);
+  return normalized.length ? normalized : [...DEFAULT_REASONING_EFFORTS];
 }
 
 function clean(value: unknown, limit: number): string {

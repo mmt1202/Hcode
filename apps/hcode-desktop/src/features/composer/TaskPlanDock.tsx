@@ -20,17 +20,21 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { HCodeSelect, type HCodeSelectOption } from "../../ui/select";
+import { onTaskModeChanged, readTaskMode } from "./composerOrchestration";
 
 export function TaskPlanDock({ runtime }: { runtime: AppServerRuntimeController }) {
   const threadId = runtime.selectedThreadId;
   const livePlan = runtime.selectedThread?.activePlan;
   const history = runtime.selectedThread?.planHistory ?? [];
+  const [taskMode, setTaskMode] = useState(() => readTaskMode(threadId));
   const [expanded, setExpanded] = useState(() => localStorage.getItem(`hcode:plan-dock:expanded:${threadId ?? "new"}`) !== "false");
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [actionStatus, setActionStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const plan = historyIndex >= 0 ? history[historyIndex] ?? livePlan : livePlan;
 
+  useEffect(() => onTaskModeChanged(threadId, setTaskMode), [threadId]);
+  useEffect(() => setTaskMode(readTaskMode(threadId)), [threadId]);
   useEffect(() => {
     if (livePlan?.turnId) { setExpanded(true); setHistoryIndex(-1); }
   }, [livePlan?.turnId]);
@@ -43,7 +47,7 @@ export function TaskPlanDock({ runtime }: { runtime: AppServerRuntimeController 
     return JSON.stringify(history.at(-2)?.steps) !== JSON.stringify(livePlan.steps);
   }, [history, livePlan]);
 
-  if (!plan?.steps.length) return null;
+  if (taskMode === "goal" || !plan?.steps.length) return null;
   const completed = plan.steps.filter((step) => step.status === "completed").length;
   const activeStep = plan.steps.find((step) => step.status === "inProgress");
   const failed = Boolean(runtime.selectedThread?.lastTurnError) || runtime.selectedThread?.status === "systemError";

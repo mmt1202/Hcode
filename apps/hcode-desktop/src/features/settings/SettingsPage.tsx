@@ -1,8 +1,14 @@
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { useT } from "../i18n/i18n";
 import { settingsPageDescription, settingsPageLabel } from "./settingsCatalogI18n";
+import {
+  SETTINGS_RESTART_LABELS,
+  SETTINGS_SCOPE_LABELS,
+  type SettingsFieldDefinition,
+} from "./settingsSchema";
 import type { SettingsPageDefinition } from "./settingsTypes";
 import { SettingsPageIcon, settingsToneForPage } from "./settingsVisuals";
+import { useSettingsWorkbench } from "./SettingsWorkbench";
 import { ModelProviderSettings } from "./pages/ModelProviderSettings";
 import { ProviderModelIntelligence } from "./pages/ProviderModelIntelligence";
 import { ProviderRuntimeRestartCard } from "./pages/ProviderRuntimeRestartCard";
@@ -36,12 +42,15 @@ export function SettingsPage({
   onOpenWorkspace,
   page,
   runtime,
+  selectedField,
 }: {
   onOpenWorkspace: (cwd: string | null, view?: string) => void;
   page: SettingsPageDefinition;
   runtime: AppServerRuntimeController;
+  selectedField?: SettingsFieldDefinition | null;
 }) {
   const t = useT();
+  const { advancedMode, activeScope } = useSettingsWorkbench();
   const content = (() => {
     switch (page.id) {
       case "general":
@@ -96,6 +105,10 @@ export function SettingsPage({
     }
   })();
 
+  const restartLabel = selectedField?.restart && selectedField.restart !== "none"
+    ? SETTINGS_RESTART_LABELS[selectedField.restart]
+    : null;
+
   return (
     <article className="settings-page" data-settings-tone={settingsToneForPage(page.id)}>
       <header className="settings-page-hero">
@@ -108,7 +121,29 @@ export function SettingsPage({
           <p>{settingsPageDescription(page, t)}</p>
         </div>
       </header>
-      <div className="settings-page-body">{content}</div>
+      <div className="settings-page-body">
+        {selectedField ? (
+          <section
+            className="settings-field-location"
+            data-setting-id={selectedField.id}
+            tabIndex={-1}
+            aria-label={`已定位到 ${selectedField.label}`}
+          >
+            <div>
+              <span>搜索定位</span>
+              <strong>{selectedField.label}</strong>
+              <p>{selectedField.description}</p>
+            </div>
+            <div className="settings-field-location-meta">
+              <span>当前查看：{SETTINGS_SCOPE_LABELS[activeScope]}</span>
+              {selectedField.advanced ? <span>高级设置</span> : null}
+              {restartLabel ? <span>{restartLabel}</span> : null}
+              {advancedMode && selectedField.configKeys?.length ? <code>{selectedField.configKeys.join(" · ")}</code> : null}
+            </div>
+          </section>
+        ) : null}
+        {content}
+      </div>
     </article>
   );
 }

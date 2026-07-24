@@ -5,10 +5,11 @@
 incremental = false
 
 [alias]
-# Public HCode commands. Internal package names stay an implementation detail.
+# Public HCode commands. Internal package and binary names stay implementation details.
 hcode = "run --bin hcode --"
-hcode-build = "build --bin hcode"
-hcode-check = "check --bin hcode"
+hcode-build = "build --bin hcode --bin codex"
+hcode-release = "build --release --bin hcode --bin codex"
+hcode-check = "check --bin hcode --bin codex"
 hcode-test = "test --manifest-path hcode-cli/Cargo.toml"
 
 [target.'cfg(all(windows, target_env = "msvc"))']

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Bot, CheckCircle2, KeyRound, Network, RefreshCw, Save, ShieldCheck, Users } from "lucide-react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import { botPlatformProfiles, botSecretRef, readinessLabel } from "../../bots/botIntegrationModels";
-import { useT } from "../../i18n/i18n";
 import { InlineConfirmButton } from "../components/InlineConfirmButton";
 import { useSettingsWorkbench } from "../SettingsWorkbench";
 import { useSettingsMutation } from "../useSettingsMutation";
@@ -125,7 +124,6 @@ admins = []
 `;
 
 export function BotManagementSettings({ runtime }: { runtime: AppServerRuntimeController }) {
-  const t = useT();
   const { advancedMode } = useSettingsWorkbench();
   const initial = runtime.botConfig?.configToml || fallbackConfig;
   const [configToml, setConfigToml] = useState(initial);
@@ -209,7 +207,7 @@ export function BotManagementSettings({ runtime }: { runtime: AppServerRuntimeCo
     mutation.clearFeedback();
   }
 
-  return <div className="settings-form-surface settings-bot-workbench" data-setting-id="bots.connections" tabIndex={-1}>
+  return <div className="settings-form-surface settings-bot-workbench" data-setting-id="bots.gateway" tabIndex={-1}>
     <section className="settings-bot-overview">
       <div><span className="settings-bot-overview-icon"><Bot size={22} /></span><div><h2>机器人与消息渠道</h2><p>连接飞书、微信和 QQ，让任务、审批和通知进入团队消息流。</p></div></div>
       <div className="settings-bot-master-actions"><span className={masterEnabled ? "is-running" : ""}>{masterEnabled ? "Gateway 运行中" : "Gateway 已停止"}</span><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void validate(null)}><RefreshCw size={14} />校验全部</button><button type="button" disabled={mutation.busy} onClick={() => void setMasterEnabled(!masterEnabled)}>{masterEnabled ? "停用 Gateway" : "启用 Gateway"}</button></div>
@@ -266,7 +264,7 @@ export function BotManagementSettings({ runtime }: { runtime: AppServerRuntimeCo
       }) : <div className="settings-bot-empty"><Bot size={28} /><strong>尚未配置机器人连接</strong><p>选择平台并完成上方四步向导。</p></div>}</div>
     </section>
 
-    <section className="settings-bot-access" data-setting-id="bots.allowlist" tabIndex={-1}>
+    <section className="settings-bot-access" data-setting-id="bots.access" tabIndex={-1}>
       <header><div><h2>访问控制</h2><p>限制哪些用户、群组和审批者可以通过机器人调用 HCode。</p></div><button type="button" disabled={mutation.busy} onClick={() => void saveAccessControl()}><Users size={14} />保存访问控制</button></header>
       <div className="settings-bot-access-summary"><span>用户 <strong>{accessSummary.users}</strong></span><span>群组 <strong>{accessSummary.groups}</strong></span><span>审批者 <strong>{accessSummary.approvers}</strong></span><span>管理员 <strong>{accessSummary.admins}</strong></span></div>
       <div className="settings-bot-access-grid"><label><span>允许的用户</span><textarea value={access.allowedUsers} onChange={(event) => setAccess((current) => ({ ...current, allowedUsers: event.target.value }))} placeholder="每行一个用户 ID" /></label><label><span>允许的群组</span><textarea value={access.allowedGroups} onChange={(event) => setAccess((current) => ({ ...current, allowedGroups: event.target.value }))} placeholder="每行一个群组 ID" /></label><label><span>审批者</span><textarea value={access.approvers} onChange={(event) => setAccess((current) => ({ ...current, approvers: event.target.value }))} placeholder="可以处理审批的身份" /></label><label><span>管理员</span><textarea value={access.admins} onChange={(event) => setAccess((current) => ({ ...current, admins: event.target.value }))} placeholder="可以管理机器人配置的身份" /></label></div>

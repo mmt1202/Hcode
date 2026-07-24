@@ -32,6 +32,7 @@ import "./features/settings/settingsVisualPatches.css";
 import "./features/settings/settingsWorkbench.css";
 import "./features/settings/settingsSaveBar.css";
 import "./features/settings/settingsDiagnostics.css";
+import "./features/settings/settingsExecutionMode.css";
 import "./ui/select/selectCompact.css";
 
 async function startRenderer() {

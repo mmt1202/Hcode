@@ -6,6 +6,7 @@ import { HCodeBrandMark } from "../layout/HCodeBrandMark";
 import { WindowControls } from "../layout/WindowControls";
 import { settingsSections } from "./settingsCatalog";
 import { settingsPageDescription, settingsPageLabel, settingsSectionLabel } from "./settingsCatalogI18n";
+import { SettingsDiagnosticsDrawer } from "./SettingsDiagnosticsDrawer";
 import { SettingsPage } from "./SettingsPage";
 import {
   searchSettingsFields,
@@ -68,6 +69,7 @@ function SettingsCenterContent({
   const { advancedMode, requestNavigation } = useSettingsWorkbench();
   const [query, setQuery] = useState("");
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const page = findPage(activePage);
   const selectedField = selectedFieldId
     ? settingsFieldDefinitions.find((definition) => definition.id === selectedFieldId) ?? null
@@ -95,6 +97,10 @@ function SettingsCenterContent({
   }, [fieldMatches, locale, query, t]);
 
   useEffect(() => {
+    if (!advancedMode) setDiagnosticsOpen(false);
+  }, [advancedMode]);
+
+  useEffect(() => {
     if (!selectedField || selectedField.pageId !== activePage) return;
     const timer = window.setTimeout(() => {
       const escaped = selectedField.id.replace(/"/g, "\\\"");
@@ -119,6 +125,7 @@ function SettingsCenterContent({
   async function openPage(pageId: SettingsPageId) {
     if (pageId === activePage || !(await requestNavigation())) return;
     setSelectedFieldId(null);
+    setDiagnosticsOpen(false);
     setActivePage(pageId);
   }
 
@@ -230,7 +237,7 @@ function SettingsCenterContent({
           </div>
         </nav>
         <div className="settings-content" role="region" aria-label={t("settings.title")}>
-          <SettingsWorkbenchToolbar />
+          <SettingsWorkbenchToolbar onOpenDiagnostics={() => setDiagnosticsOpen(true)} />
           <SettingsPage
             onOpenWorkspace={onOpenWorkspace}
             page={page}
@@ -240,6 +247,12 @@ function SettingsCenterContent({
           <SettingsSaveBar />
         </div>
       </div>
+      <SettingsDiagnosticsDrawer
+        field={selectedField?.pageId === activePage ? selectedField : null}
+        open={diagnosticsOpen}
+        onClose={() => setDiagnosticsOpen(false)}
+        runtime={runtime}
+      />
     </section>
   );
 }

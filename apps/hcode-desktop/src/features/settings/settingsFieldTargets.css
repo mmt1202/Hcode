@@ -6,6 +6,10 @@
   animation: settings-field-target-pulse 1.8s ease-out both;
 }
 
+.settings-update-policy-grid.is-basic {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @keyframes settings-field-target-pulse {
   0% {
     outline-color: color-mix(in srgb, var(--accent) 92%, transparent);

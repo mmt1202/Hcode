@@ -7,6 +7,7 @@ import { WindowControls } from "../layout/WindowControls";
 import { settingsSections } from "./settingsCatalog";
 import { settingsPageDescription, settingsPageLabel, settingsSectionLabel } from "./settingsCatalogI18n";
 import { SettingsDiagnosticsDrawer } from "./SettingsDiagnosticsDrawer";
+import { settingsFieldTargetSelector } from "./settingsFieldTargets";
 import { SettingsPage } from "./SettingsPage";
 import {
   searchSettingsFields,
@@ -21,6 +22,7 @@ import {
   SettingsWorkbenchToolbar,
   useSettingsWorkbench,
 } from "./SettingsWorkbench";
+import "./settingsFieldTargets.css";
 
 function findPage(pageId: SettingsPageId): SettingsPageDefinition {
   const page = settingsSections.flatMap((section) => section.pages).find((item) => item.id === pageId);
@@ -102,17 +104,33 @@ function SettingsCenterContent({
 
   useEffect(() => {
     if (!selectedField || selectedField.pageId !== activePage) return;
+    let highlightedTarget: HTMLElement | null = null;
+    let highlightTimer: number | null = null;
     const timer = window.setTimeout(() => {
+      const mappedSelector = settingsFieldTargetSelector(selectedField.id);
+      const mappedTarget = mappedSelector ? document.querySelector<HTMLElement>(mappedSelector) : null;
       const escaped = selectedField.id.replace(/"/g, "\\\"");
-      const target = document.querySelector<HTMLElement>(`[data-setting-id="${escaped}"]`);
+      const directTarget = document.querySelector<HTMLElement>(`[data-setting-id="${escaped}"]`);
+      const target = mappedTarget ?? directTarget;
       if (target) {
+        if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+        highlightedTarget = target;
+        target.classList.add("settings-field-target-active");
         target.scrollIntoView({ behavior: "smooth", block: "center" });
         target.focus({ preventScroll: true });
+        highlightTimer = window.setTimeout(() => {
+          target.classList.remove("settings-field-target-active");
+          highlightedTarget = null;
+        }, 1900);
       } else {
         document.querySelector<HTMLElement>(".settings-page-body")?.scrollIntoView({ block: "start" });
       }
     }, 60);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      if (highlightTimer !== null) window.clearTimeout(highlightTimer);
+      highlightedTarget?.classList.remove("settings-field-target-active");
+    };
   }, [activePage, selectedField]);
 
   const runtimeState = runtime.connection.status;

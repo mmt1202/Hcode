@@ -7,7 +7,7 @@ function threadLabel(name: string | null | undefined, preview: string | null | u
   return name?.trim() || preview?.trim().slice(0, 80) || "HCode 任务";
 }
 
-function approvalEvent(request: ApprovalRequestState) {
+export function approvalNotificationEvent(request: ApprovalRequestState) {
   return request.kind === "toolUserInput"
     || request.kind === "mcpElicitation"
     || request.kind === "dynamicToolInput"
@@ -19,18 +19,16 @@ export function useRuntimeNotifications(runtime: AppServerRuntimeController) {
   const selectedTurnStatus = runtime.selectedThread?.lastTurnStatus ?? null;
   const selectedThreadId = runtime.selectedThreadId;
   const selectedThreadTitle = runtime.selectedThread?.title || "当前任务";
-  const previousSelectedStatusRef = useRef<typeof selectedTurnStatus>(null);
-  const selectedInitializedRef = useRef(false);
+  const previousSelectedRef = useRef<{ threadId: string | null; status: typeof selectedTurnStatus }>({
+    threadId: selectedThreadId,
+    status: selectedTurnStatus,
+  });
 
   useEffect(() => {
-    if (!selectedInitializedRef.current) {
-      selectedInitializedRef.current = true;
-      previousSelectedStatusRef.current = selectedTurnStatus;
-      return;
-    }
-    const previous = previousSelectedStatusRef.current;
-    previousSelectedStatusRef.current = selectedTurnStatus;
-    if (previous !== "inProgress" || selectedTurnStatus === previous) return;
+    const previous = previousSelectedRef.current;
+    previousSelectedRef.current = { threadId: selectedThreadId, status: selectedTurnStatus };
+    if (previous.threadId !== selectedThreadId) return;
+    if (previous.status !== "inProgress" || selectedTurnStatus === previous.status) return;
     if (selectedTurnStatus === "completed") {
       void sendHCodeNotification("taskCompleted", {
         title: "任务已完成",
@@ -74,7 +72,7 @@ export function useRuntimeNotifications(runtime: AppServerRuntimeController) {
       }
     }
     previousThreadStatusesRef.current = next;
-  }, [selectedThreadId, threadStatusSignature, threadStatuses]);
+  }, [selectedThreadId, threadStatusSignature]);
 
   const pendingApprovals = runtime.pendingApprovals.filter((request) => request.status === "pending");
   const pendingSignature = pendingApprovals.map((request) => `${request.id}:${request.status}`).join("|");
@@ -91,28 +89,26 @@ export function useRuntimeNotifications(runtime: AppServerRuntimeController) {
     for (const request of pendingApprovals) {
       const id = String(request.id);
       if (knownApprovalIdsRef.current.has(id)) continue;
-      const event = approvalEvent(request);
+      const event = approvalNotificationEvent(request);
       void sendHCodeNotification(event, {
         title: event === "inputRequired" ? "任务等待你的输入" : "任务等待审批",
         body: request.title || request.description || "打开 HCode 处理当前请求。",
       });
     }
     knownApprovalIdsRef.current = nextIds;
-  }, [pendingApprovals, pendingSignature]);
+  }, [pendingSignature]);
 
   const goal = runtime.selectedThreadGoal;
   const goalSignature = goal ? `${goal.threadId}:${goal.status}:${goal.updatedAt}` : "";
-  const previousGoalSignatureRef = useRef<string | null>(null);
-  const goalInitializedRef = useRef(false);
+  const previousGoalRef = useRef<{ threadId: string | null; signature: string }>({
+    threadId: goal?.threadId ?? null,
+    signature: goalSignature,
+  });
 
   useEffect(() => {
-    if (!goalInitializedRef.current) {
-      goalInitializedRef.current = true;
-      previousGoalSignatureRef.current = goalSignature;
-      return;
-    }
-    if (!goal || previousGoalSignatureRef.current === goalSignature) return;
-    previousGoalSignatureRef.current = goalSignature;
+    const previous = previousGoalRef.current;
+    previousGoalRef.current = { threadId: goal?.threadId ?? null, signature: goalSignature };
+    if (!goal || previous.threadId !== goal.threadId || previous.signature === goalSignature) return;
     const statusLabels = {
       active: "目标正在执行",
       paused: "目标已暂停",
@@ -125,7 +121,7 @@ export function useRuntimeNotifications(runtime: AppServerRuntimeController) {
       title: statusLabels[goal.status],
       body: goal.objective,
     });
-  }, [goal, goalSignature]);
+  }, [goalSignature]);
 
   const runtimeErrors = runtime.errors ?? {};
   const errorSignature = Object.entries(runtimeErrors).sort(([left], [right]) => left.localeCompare(right)).map(([key, value]) => `${key}:${value}`).join("|");
@@ -147,5 +143,5 @@ export function useRuntimeNotifications(runtime: AppServerRuntimeController) {
       });
     }
     previousErrorsRef.current = next;
-  }, [errorSignature, runtimeErrors]);
+  }, [errorSignature]);
 }

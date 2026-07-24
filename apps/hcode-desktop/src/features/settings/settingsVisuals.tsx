@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  Bell,
   Bot,
   Boxes,
   Braces,
@@ -62,6 +63,7 @@ const PAGE_ICONS: Partial<Record<SettingsPageId, LucideIcon>> = {
   memory: BrainCircuit,
   migration: RefreshCw,
   models: Sparkles,
+  notifications: Bell,
   openharmonyDocs: Library,
   permissions: ShieldCheck,
   personalization: CircleUser,
@@ -86,6 +88,7 @@ const PAGE_TONES: Partial<Record<SettingsPageId, SettingsVisualTone>> = {
   licenses: "cyan",
   mcp: "violet",
   models: "blue",
+  notifications: "cyan",
   openharmonyDocs: "emerald",
   permissions: "orange",
   plugins: "violet",

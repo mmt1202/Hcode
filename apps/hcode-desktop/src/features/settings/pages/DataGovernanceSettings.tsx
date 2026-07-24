@@ -5,6 +5,7 @@ import { MemoryRuntime } from "../../memory/memoryRuntime";
 import { InlineConfirmButton } from "../components/InlineConfirmButton";
 import { readDesktopSettings } from "../desktopSettings";
 import { useSettingsMutation } from "../useSettingsMutation";
+import { redactExportPayload } from "./dataExportRedaction";
 import { availableExportDefinitions, type DataExportScope } from "./dataGovernanceModel";
 import "../settingsDataGovernance.css";
 
@@ -77,7 +78,7 @@ export function DataGovernanceSettings({ runtime }: { runtime: AppServerRuntimeC
           memoryError,
         };
       }
-      const result = await window.hcodeDesktop?.exportDataBundle?.({ filename, payload });
+      const result = await window.hcodeDesktop?.exportDataBundle?.({ filename, payload: redactExportPayload(payload) });
       if (!result) throw new Error("桌面壳未提供数据导出能力");
       return result;
     }, {
@@ -99,10 +100,10 @@ export function DataGovernanceSettings({ runtime }: { runtime: AppServerRuntimeC
     });
   }
 
-  return <div className="settings-form-surface settings-data-governance" data-setting-id="data.export" tabIndex={-1}>
+  return <div className="settings-form-surface settings-data-governance">
     <section className="settings-data-overview">
       <div><span className="settings-data-overview-icon"><HardDrive size={22} /></span><div><h2>数据治理</h2><p>查看 HCode 当前持有的数据范围，并执行脱敏导出、诊断打包和本地缓存清理。</p></div></div>
-      <span className="settings-data-privacy-pill"><ShieldCheck size={14} />Secret 真实值永不导出</span>
+      <span className="settings-data-privacy-pill"><ShieldCheck size={14} />JSON 数据包写盘前强制脱敏</span>
     </section>
 
     <section className="settings-data-metrics">
@@ -121,12 +122,12 @@ export function DataGovernanceSettings({ runtime }: { runtime: AppServerRuntimeC
         <article><span><MessageSquare size={17} /></span><div><strong>任务与对话</strong><p>{threads.length} 个已加载任务；当前任务{runtime.selectedThread ? "已加载" : "未选择"}。</p></div><em>Runtime</em></article>
         <article><span><Settings2 size={17} /></span><div><strong>设置与配置</strong><p>{runtime.config?.layers?.length ?? 0} 个配置层，Provider 与 Bot 配置仅在导出时显式包含。</p></div><em>配置</em></article>
         <article><span><Database size={17} /></span><div><strong>工作区 Memory</strong><p>{workspaceRoot ? "可通过 Memory Runtime 查询和导出当前工作区。" : "选择工作区后才能读取或导出。"}</p></div><em>工作区</em></article>
-        <article><span><ShieldCheck size={17} /></span><div><strong>Secret</strong><p>只展示 {secretReferenceCount} 个引用及状态，不读取或导出凭据真实值。</p></div><em>受保护</em></article>
+        <article><span><ShieldCheck size={17} /></span><div><strong>Secret</strong><p>只展示 {secretReferenceCount} 个引用及状态，不读取 Secret Store 中的凭据真实值。</p></div><em>受保护</em></article>
       </div>
     </section>
 
     <section className="settings-data-exports">
-      <header><div><h2>导出数据包</h2><p>所有 JSON 导出都通过系统保存对话框写入，Memory 导出会再次执行敏感字段脱敏。</p></div><Download size={18} /></header>
+      <header><div><h2>导出数据包</h2><p>所有 JSON 导出都通过系统保存对话框写入，并在写盘前递归清除敏感键、Bearer Token、密钥格式和配置文本中的敏感赋值。</p></div><Download size={18} /></header>
       <div>{definitions.map((definition) => <article key={definition.id} className={definition.available ? "" : "is-disabled"}>
         <span className="settings-data-export-icon">{exportIcon(definition.id)}</span>
         <div><strong>{definition.label}</strong><p>{definition.description}</p><div className="settings-data-export-boundary"><span>包含：{definition.includes.join("、")}</span><span>排除：{definition.excludes.join("、")}</span></div></div>
@@ -134,7 +135,7 @@ export function DataGovernanceSettings({ runtime }: { runtime: AppServerRuntimeC
       </article>)}</div>
     </section>
 
-    <section className="settings-data-retention" data-setting-id="data.retention" tabIndex={-1}>
+    <section className="settings-data-retention" data-setting-id="data.cache" tabIndex={-1}>
       <header><div><h2>本地缓存与保留</h2><p>清理动作只作用于桌面 Renderer 缓存；任务、Memory 和配置不会被静默删除。</p></div><Eraser size={18} /></header>
       <div>
         <article><div><strong>网络缓存</strong><p>清理 HTTP 缓存和 Service Worker，不删除桌面设置与最近工作区。</p></div><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void clearCache(false)}>清理缓存</button></article>

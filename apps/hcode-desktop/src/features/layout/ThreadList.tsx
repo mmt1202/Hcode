@@ -69,7 +69,7 @@ export function ThreadList({
   const { show: showContextMenu, showAt: showContextMenuAt, close: closeContextMenu, menu: contextMenu } = useContextMenu();
 
   const allSessions = showArchived ? archivedSessions : runtime.threadList?.data ?? [];
-  const workspaceRoot = runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? null;
+  const workspaceRoot = runtime.connection.workspaceRoot ?? runtime.selectedThread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? null;
 
   const projects = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -127,13 +127,13 @@ export function ThreadList({
     }
   }
 
-  async function handleCreateThread(projectCwd: string) {
+  async function handleCreateThread(projectCwd?: string) {
     closeContextMenu();
     setOperationState("正在创建会话…");
     onSelectView("transcript");
     try {
       await runtime.startThread(projectCwd);
-      setOperationState(`已在 ${projectDisplayName(projectCwd)} 新建会话`);
+      setOperationState(projectCwd ? `已在 ${projectDisplayName(projectCwd)} 新建会话` : "会话已创建");
     } catch (error) {
       setOperationState(error instanceof Error ? error.message : "创建会话失败");
     }
@@ -307,7 +307,7 @@ export function ThreadList({
         <button type="button" aria-label="全局搜索" title="全局搜索" onClick={() => onSelectView("search")}><Search size={18} /></button>
       </header>
       <nav className="project-sidebar-nav" aria-label="全局导航">
-        <button type="button" onClick={() => workspaceRoot ? void handleCreateThread(workspaceRoot) : void chooseAndOpenFolder()}><MessageCirclePlus size={17} />新建任务</button>
+        <button type="button" onClick={() => workspaceRoot ? void handleCreateThread() : void chooseAndOpenFolder()}><MessageCirclePlus size={17} />新建任务</button>
         <button type="button" aria-pressed={activeView === "scheduled"} onClick={() => onSelectView("scheduled")}><Clock3 size={17} />已安排</button>
         <button type="button" aria-pressed={activeView === "extensions"} onClick={() => onSelectView("extensions")}><Plug size={17} />插件</button>
         <button type="button" aria-pressed={activeView === "pullRequests"} onClick={() => onSelectView("pullRequests")}><GitPullRequestArrow size={17} />拉取请求</button>

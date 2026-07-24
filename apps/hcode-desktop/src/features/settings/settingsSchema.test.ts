@@ -14,6 +14,8 @@ describe("settingsSchema", () => {
       "appearance.fontFamily",
       "appearance.monoFontFamily",
     ]));
+    expect(searchSettingsFields("勿扰")[0]?.id).toBe("notifications.quietHours");
+    expect(searchSettingsFields("任务完成").map((item) => item.id)).toContain("notifications.events");
   });
 
   it("普通模式隐藏高级设置，高级模式可以搜索", () => {
@@ -23,6 +25,7 @@ describe("settingsSchema", () => {
 
   it("汇总页面支持的作用域并返回默认作用域", () => {
     expect(supportedScopesForPage("appearance")).toEqual(["user"]);
+    expect(supportedScopesForPage("notifications")).toEqual(["user", "local"]);
     expect(supportedScopesForPage("hooks")).toEqual(["workspace", "managed"]);
     expect(defaultScopeForPage("hooks")).toBe("workspace");
   });

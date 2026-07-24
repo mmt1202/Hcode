@@ -12,6 +12,7 @@ const cargoCommands = {
   build: ["hcode-build"],
   check: ["hcode-check"],
   clean: ["clean"],
+  "hooks-schema": ["run", "-p", "codex-hooks", "--bin", "write_hooks_schema_fixtures"],
   run: ["hcode"],
   test: ["hcode-test"],
 };

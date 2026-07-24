@@ -10,7 +10,6 @@ import {
   Search,
   ShieldCheck,
   Store,
-  Trash2,
   X,
 } from "lucide-react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
@@ -20,9 +19,12 @@ import type { PluginSummary } from "../../../generated/app-server/v2/PluginSumma
 import { InlineConfirmButton } from "../components/InlineConfirmButton";
 import {
   filterPluginEntries,
+  pluginAuthPolicyLabel,
+  pluginCanInstall,
   pluginDescription,
   pluginDisplayName,
   pluginHasUpdate,
+  pluginInstallPolicyLabel,
   pluginPermissionPreview,
   type PluginWorkbenchEntry,
   type PluginWorkbenchFilter,
@@ -147,7 +149,20 @@ export function PluginsSettings({ runtime }: { runtime: AppServerRuntimeControll
     }
   }
 
+  function requestInstall(entry: PluginWorkbenchEntry) {
+    if (!pluginCanInstall(entry.plugin)) {
+      setOperationState(`${pluginDisplayName(entry.plugin)} 无法安装：${pluginInstallPolicyLabel(entry.plugin)}`);
+      return;
+    }
+    setPendingInstall(entry);
+  }
+
   async function installPlugin(entry: PluginWorkbenchEntry) {
+    if (!pluginCanInstall(entry.plugin)) {
+      setPendingInstall(null);
+      setOperationState(`${pluginDisplayName(entry.plugin)} 无法安装：${pluginInstallPolicyLabel(entry.plugin)}`);
+      return;
+    }
     const key = `plugin:${entry.plugin.id}`;
     setBusyKey(key);
     try {
@@ -224,15 +239,16 @@ export function PluginsSettings({ runtime }: { runtime: AppServerRuntimeControll
             {visibleEntries.length ? visibleEntries.map((entry) => {
               const key = `${entry.marketplaceName}:${entry.plugin.id}`;
               const selected = key === selectedKey;
+              const canInstall = pluginCanInstall(entry.plugin);
               return (
                 <button key={key} type="button" role="listitem" className={`settings-plugin-card${selected ? " is-selected" : ""}`} onClick={() => void selectPlugin(entry)}>
                   <span className="settings-plugin-card-icon"><Package size={18} /></span>
                   <span className="settings-plugin-card-copy">
                     <span><strong>{pluginDisplayName(entry.plugin)}</strong>{featuredIds.has(entry.plugin.id) ? <em>推荐</em> : null}</span>
                     <small>{pluginDescription(entry.plugin)}</small>
-                    <span className="settings-plugin-card-meta"><span>{entry.marketplaceName}</span><span>{pluginVersion(entry.plugin)}</span><span>{entry.plugin.installed ? (entry.plugin.enabled ? "已启用" : "已安装") : "未安装"}</span></span>
+                    <span className="settings-plugin-card-meta"><span>{entry.marketplaceName}</span><span>{pluginVersion(entry.plugin)}</span><span>{entry.plugin.installed ? (entry.plugin.enabled ? "已启用" : "已安装") : pluginInstallPolicyLabel(entry.plugin)}</span></span>
                   </span>
-                  {pluginHasUpdate(entry.plugin) ? <ArrowUpCircle size={17} className="settings-plugin-update-icon" /> : entry.plugin.installed ? <CheckCircle2 size={17} /> : <Download size={17} />}
+                  {pluginHasUpdate(entry.plugin) ? <ArrowUpCircle size={17} className="settings-plugin-update-icon" /> : entry.plugin.installed ? <CheckCircle2 size={17} /> : canInstall ? <Download size={17} /> : <AlertTriangle size={17} />}
                 </button>
               );
             }) : <div className="settings-plugin-empty"><Store size={28} /><strong>没有匹配的插件</strong><p>切换分类、清除搜索，或添加新的 Marketplace 来源。</p></div>}
@@ -245,16 +261,19 @@ export function PluginsSettings({ runtime }: { runtime: AppServerRuntimeControll
                 <dl>
                   <div><dt>版本</dt><dd>{pluginVersion(selectedEntry.plugin)}</dd></div>
                   <div><dt>来源</dt><dd>{pluginSourceLabel(selectedEntry.plugin.source)}</dd></div>
-                  <div><dt>安装策略</dt><dd>{selectedEntry.plugin.installPolicy}</dd></div>
-                  <div><dt>认证策略</dt><dd>{selectedEntry.plugin.authPolicy}</dd></div>
+                  <div><dt>安装策略</dt><dd>{pluginInstallPolicyLabel(selectedEntry.plugin)}</dd></div>
+                  <div><dt>认证策略</dt><dd>{pluginAuthPolicyLabel(selectedEntry.plugin.authPolicy)}</dd></div>
                 </dl>
                 <div className="settings-plugin-capabilities">
                   {(selectedEntry.plugin.interface?.capabilities ?? []).map((capability) => <span key={capability}>{capability}</span>)}
                   {pluginDetail ? <><span>{pluginDetail.skills.length} Skills</span><span>{pluginDetail.hooks.length} Hooks</span><span>{pluginDetail.mcpServers.length} MCP</span><span>{pluginDetail.apps.length} Apps</span></> : null}
                 </div>
                 {busyKey === `detail:${selectedKey}` ? <p className="settings-plugin-loading">正在读取完整清单…</p> : null}
+                {!pluginCanInstall(selectedEntry.plugin) ? <p className="settings-plugin-install-warning"><AlertTriangle size={15} />{pluginInstallPolicyLabel(selectedEntry.plugin)}，当前不能安装、更新或重新安装。</p> : null}
                 <div className="settings-plugin-detail-actions">
-                  {selectedEntry.plugin.installed ? <InlineConfirmButton label={pluginHasUpdate(selectedEntry.plugin) ? "更新" : "重新安装"} confirmLabel="确认安装" disabled={busyKey !== null} onConfirm={() => setPendingInstall(selectedEntry)} /> : <button type="button" disabled={busyKey !== null} onClick={() => setPendingInstall(selectedEntry)}><Download size={15} />安装</button>}
+                  {selectedEntry.plugin.installed
+                    ? <InlineConfirmButton label={pluginHasUpdate(selectedEntry.plugin) ? "更新" : "重新安装"} confirmLabel="确认安装" disabled={busyKey !== null || !pluginCanInstall(selectedEntry.plugin)} onConfirm={() => requestInstall(selectedEntry)} />
+                    : <button type="button" disabled={busyKey !== null || !pluginCanInstall(selectedEntry.plugin)} onClick={() => requestInstall(selectedEntry)}><Download size={15} />{pluginCanInstall(selectedEntry.plugin) ? "安装" : pluginInstallPolicyLabel(selectedEntry.plugin)}</button>}
                   {selectedEntry.plugin.installed ? <InlineConfirmButton label="卸载" confirmLabel="确认卸载" disabled={busyKey !== null} onConfirm={() => void uninstallPlugin(selectedEntry.plugin)} /> : null}
                 </div>
               </>
@@ -275,17 +294,17 @@ export function PluginsSettings({ runtime }: { runtime: AppServerRuntimeControll
         </div>
       </section>
 
-      {operationState ? <p className={`settings-plugin-feedback${/失败|错误|不能为空/.test(operationState) ? " is-error" : ""}`}>{/失败|错误|不能为空/.test(operationState) ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />}{operationState}</p> : null}
+      {operationState ? <p className={`settings-plugin-feedback${/失败|错误|不能为空|无法安装|不可安装|禁用/.test(operationState) ? " is-error" : ""}`}>{/失败|错误|不能为空|无法安装|不可安装|禁用/.test(operationState) ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />}{operationState}</p> : null}
       {runtime.errors["plugin/list"] ? <p className="settings-plugin-feedback is-error"><AlertTriangle size={15} />{runtime.errors["plugin/list"]}</p> : null}
 
       {pendingInstall && permissionPreview ? <div className="settings-plugin-install-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setPendingInstall(null); }}><section className="settings-plugin-install-dialog" role="dialog" aria-modal="true" aria-label="插件安装确认">
         <header><span><ShieldCheck size={20} /></span><div><small>安装前检查</small><h2>{pluginDisplayName(pendingInstall.plugin)}</h2><p>确认插件来源、能力和需要注册的运行时组件。</p></div><button type="button" aria-label="关闭" onClick={() => setPendingInstall(null)}><X size={17} /></button></header>
-        <div className="settings-plugin-install-source"><span>来源</span><strong>{pluginSourceLabel(pendingInstall.plugin.source)}</strong><span>认证</span><strong>{permissionPreview.authRequired ? permissionPreview.authPolicy : "不需要额外认证"}</strong></div>
+        <div className="settings-plugin-install-source"><span>来源</span><strong>{pluginSourceLabel(pendingInstall.plugin.source)}</strong><span>认证</span><strong>{permissionPreview.authLabel}</strong></div>
         <div className="settings-plugin-install-impact">
           <div><strong>{permissionPreview.skills}</strong><span>Skills</span></div><div><strong>{permissionPreview.hooks}</strong><span>Hooks</span></div><div><strong>{permissionPreview.mcpServers}</strong><span>MCP</span></div><div><strong>{permissionPreview.apps}</strong><span>Apps</span></div>
         </div>
-        {permissionPreview.authRequired ? <p className="settings-plugin-install-warning"><AlertTriangle size={15} />安装后仍需完成应用认证，相关能力才会可用。</p> : null}
-        <footer><button type="button" className="settings-secondary-action" onClick={() => setPendingInstall(null)}>取消</button><button type="button" disabled={busyKey !== null} onClick={() => void installPlugin(pendingInstall)}><Download size={15} />确认安装</button></footer>
+        <p className="settings-plugin-install-warning"><AlertTriangle size={15} />{permissionPreview.authPolicy === "ON_INSTALL" ? "安装流程可能要求完成应用认证。" : "插件可先安装，首次使用相关应用时需要完成认证。"}</p>
+        <footer><button type="button" className="settings-secondary-action" onClick={() => setPendingInstall(null)}>取消</button><button type="button" disabled={busyKey !== null || !pluginCanInstall(pendingInstall.plugin)} onClick={() => void installPlugin(pendingInstall)}><Download size={15} />确认安装</button></footer>
       </section></div> : null}
     </div>
   );

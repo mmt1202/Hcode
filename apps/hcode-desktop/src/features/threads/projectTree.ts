@@ -25,8 +25,8 @@ function projectName(cwd: string) {
   return cwd.split(/[\\/]/).filter(Boolean).pop() ?? cwd;
 }
 
-function sessionTitle(thread: Thread) {
-  return (thread.name ?? thread.preview).trim() || null;
+export function sessionTitle(thread: Thread) {
+  return thread.name?.trim() || thread.preview.trim() || "新对话";
 }
 
 export function groupThreadsByProject(
@@ -61,10 +61,6 @@ export function groupThreadsByProject(
 
   for (const thread of threads) {
     const title = sessionTitle(thread);
-    if (!title) {
-      continue;
-    }
-
     const project = ensureProject(thread.cwd);
     const updatedAt = thread.recencyAt ?? thread.updatedAt;
     project.sessions.push({

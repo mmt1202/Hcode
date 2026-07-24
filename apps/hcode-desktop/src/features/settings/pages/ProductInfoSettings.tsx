@@ -3,7 +3,9 @@ import { AlertTriangle, Boxes, CheckCircle2, ClipboardList, FileDown, FolderOpen
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import { SegmentedControl } from "../../../ui/select";
 import { InlineConfirmButton } from "../components/InlineConfirmButton";
+import { useSettingsWorkbench } from "../SettingsWorkbench";
 import { useSettingsMutation } from "../useSettingsMutation";
+import { redactExportPayload } from "./dataExportRedaction";
 import { desktopRuntimeMode } from "./productSettingsShared";
 import { filterProductInventory, inventorySummary, runtimeIntegrityLabel, type ProductComponentInventoryItem, type ProductComponentKind } from "./productInfoModel";
 import "../settingsProductInfoWorkbench.css";
@@ -68,20 +70,20 @@ export function LicenseInventorySettings({ runtime }: { runtime: AppServerRuntim
     await mutation.mutate(async () => {
       const result = await window.hcodeDesktop?.exportDataBundle?.({
         filename: `hcode-third-party-inventory-${new Date().toISOString().slice(0, 10)}.json`,
-        payload: {
+        payload: redactExportPayload({
           generatedAt: new Date().toISOString(),
           desktopVersion: runtime.connection.desktopRuntime?.appVersion ?? null,
           appServer: runtime.connection.userAgent,
           components: inventory,
           notice: "许可证正文未由当前 Runtime 提供；missing 表示需要分发清单补充。",
-        },
+        }),
       });
       if (!result) throw new Error("桌面壳未提供清单导出能力");
       return result;
     }, { success: (result) => result.exported ? `组件清单已导出到 ${result.path}` : (result.reason ?? "已取消导出"), reload: false });
   }
 
-  return <div className="settings-form-surface settings-license-workbench" data-setting-id="licenses.inventory" tabIndex={-1}>
+  return <div className="settings-form-surface settings-license-workbench">
     <section className="settings-license-overview">
       <div><span className="settings-license-overview-icon"><ClipboardList size={22} /></span><div><h2>许可证与第三方组件</h2><p>汇总插件、Apps、MCP 和打包 Runtime 的真实版本与来源，供发布审查和合规盘点使用。</p></div></div>
       <button type="button" disabled={mutation.busy} onClick={() => void exportInventory()}><FileDown size={14} />导出组件清单</button>
@@ -118,6 +120,7 @@ export function LicenseInventorySettings({ runtime }: { runtime: AppServerRuntim
 }
 
 export function VersionDiagnosticsSettings({ runtime }: { runtime: AppServerRuntimeController }) {
+  const { advancedMode } = useSettingsWorkbench();
   const mutation = useSettingsMutation({ reload: runtime.refreshCapabilityState });
   const [integrity, setIntegrity] = useState<IntegrityResult | null>(null);
   const [snapshot, setSnapshot] = useState<Record<string, unknown> | null>(null);
@@ -147,9 +150,11 @@ export function VersionDiagnosticsSettings({ runtime }: { runtime: AppServerRunt
     await mutation.mutate(async () => {
       const result = await window.hcodeDesktop?.getDiagnosticSnapshot?.();
       if (!result) throw new Error("桌面壳未提供诊断快照能力");
-      setSnapshot(result);
-      return result;
-    }, { success: "诊断快照已刷新", reload: false });
+      const redacted = redactExportPayload(result);
+      if (!redacted || typeof redacted !== "object" || Array.isArray(redacted)) throw new Error("诊断快照格式无效");
+      setSnapshot(redacted as Record<string, unknown>);
+      return redacted;
+    }, { success: "脱敏诊断快照已刷新", reload: false });
   }
 
   async function exportDiagnostics() {
@@ -178,7 +183,7 @@ export function VersionDiagnosticsSettings({ runtime }: { runtime: AppServerRunt
     }, { success: "已打开日志目录", reload: false });
   }
 
-  return <div className="settings-form-surface settings-version-workbench" data-setting-id="version.client" tabIndex={-1}>
+  return <div className="settings-form-surface settings-version-workbench">
     <section className="settings-version-overview">
       <div><span className="settings-version-overview-icon"><Info size={22} /></span><div><h2>版本与运行诊断</h2><p>核对桌面壳、app-server、打包 Runtime 和核心能力版本，并执行完整性校验与诊断导出。</p></div></div>
       <div><span className={`is-${integrityStatus.state}`}>{integrityStatus.label}</span><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void runtime.refreshCapabilityState()}><RefreshCw size={14} />刷新状态</button></div>
@@ -196,19 +201,19 @@ export function VersionDiagnosticsSettings({ runtime }: { runtime: AppServerRunt
 
     <section className="settings-version-build">
       <header><div><h2>桌面构建</h2><p>信息来自 Electron 桌面桥接与 app-server 握手。</p></div><Wrench size={18} /></header>
-      {desktop ? <dl><div><dt>应用</dt><dd>{desktop.appName} · {desktop.appVersion}</dd></div><div><dt>App ID</dt><dd><code>{desktop.appId}</code></dd></div><div><dt>运行模式</dt><dd>{desktopRuntimeMode(runtime)}</dd></div><div><dt>平台</dt><dd>{desktop.platform} · {runtime.connection.platformOs ?? "OS 未返回"}</dd></div><div><dt>Renderer</dt><dd>{desktop.rendererMode}</dd></div><div><dt>协议</dt><dd>{desktop.protocol} · {desktop.protocolRegistered ? "已注册" : "未注册"}</dd></div><div><dt>App-server</dt><dd>{runtime.connection.userAgent ?? "未返回"}</dd></div><div><dt>WebSocket</dt><dd><code>{desktop.appServerWsUrl}</code></dd></div></dl> : <div className="settings-version-empty"><Info size={28} /><strong>未检测到桌面 Runtime</strong><p>当前可能运行在纯浏览器模式，无法读取桌面构建信息。</p></div>}
+      {desktop ? <dl><div><dt>应用</dt><dd>{desktop.appName} · {desktop.appVersion}</dd></div><div><dt>App ID</dt><dd><code>{desktop.appId}</code></dd></div><div><dt>运行模式</dt><dd>{desktopRuntimeMode(runtime)}</dd></div><div><dt>平台</dt><dd>{desktop.platform} · {runtime.connection.platformOs ?? "OS 未返回"}</dd></div><div><dt>Renderer</dt><dd>{desktop.rendererMode}</dd></div><div><dt>协议</dt><dd>{desktop.protocol} · {desktop.protocolRegistered ? "已注册" : "未注册"}</dd></div><div><dt>App-server</dt><dd>{runtime.connection.userAgent ?? "未返回"}</dd></div>{advancedMode ? <div><dt>WebSocket</dt><dd><code>{desktop.appServerWsUrl}</code></dd></div> : null}</dl> : <div className="settings-version-empty"><Info size={28} /><strong>未检测到桌面 Runtime</strong><p>当前可能运行在纯浏览器模式，无法读取桌面构建信息。</p></div>}
     </section>
 
     <section className="settings-version-runtime">
       <header><div><h2>Runtime 完整性</h2><p>校验目标平台二进制、manifest 和 SHA-256，不通过时不应继续发布。</p></div><button type="button" disabled={mutation.busy || !desktop?.runtimeManifest} onClick={() => void verifyIntegrity()}><ShieldCheck size={14} />校验 Runtime</button></header>
-      {desktop ? <div className="settings-version-runtime-grid"><article><span>Runtime 文件</span><strong>{desktop.runtimeExists ? "存在" : "缺失"}</strong><code>{desktop.expectedRuntimePath}</code></article><article><span>Manifest</span><strong>{desktop.runtimeManifest ? `${desktop.runtimeManifest.profile} · ${desktop.runtimeManifest.platform}/${desktop.runtimeManifest.arch}` : "未读取"}</strong><code>{desktop.runtimeManifestPath}</code></article><article className={`is-${integrityStatus.state}`}><span>校验状态</span><strong>{integrityStatus.label}</strong><code>{integrity?.sha256 ?? "尚未生成 SHA-256"}</code></article></div> : null}
+      {desktop ? <div className="settings-version-runtime-grid"><article><span>Runtime 文件</span><strong>{desktop.runtimeExists ? "存在" : "缺失"}</strong>{advancedMode ? <code>{desktop.expectedRuntimePath}</code> : null}</article><article><span>Manifest</span><strong>{desktop.runtimeManifest ? `${desktop.runtimeManifest.profile} · ${desktop.runtimeManifest.platform}/${desktop.runtimeManifest.arch}` : "未读取"}</strong>{advancedMode ? <code>{desktop.runtimeManifestPath}</code> : null}</article><article className={`is-${integrityStatus.state}`}><span>校验状态</span><strong>{integrityStatus.label}</strong>{advancedMode ? <code>{integrity?.sha256 ?? "尚未生成 SHA-256"}</code> : null}</article></div> : null}
       {integrity?.issues.length ? <div className="settings-version-issues">{integrity.issues.map((issue) => <p key={issue}><AlertTriangle size={14} />{issue}</p>)}</div> : null}
     </section>
 
     <section className="settings-version-actions">
-      <header><div><h2>诊断与恢复</h2><p>这些操作全部通过桌面桥接执行，并返回真实结果。</p></div><Stethoscope size={18} /></header>
-      <div><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void readSnapshot()}><Stethoscope size={14} />读取诊断快照</button><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void exportDiagnostics()}><FileDown size={14} />导出诊断包</button><button type="button" className="settings-secondary-action" disabled={mutation.busy || !desktop?.logsPath} onClick={() => void openLogs()}><FolderOpen size={14} />打开日志目录</button><InlineConfirmButton className="settings-danger-button" disabled={mutation.busy} confirmLabel="确认重启 Runtime" onConfirm={restartRuntime}><RotateCcw size={14} />重启 Runtime</InlineConfirmButton></div>
-      {snapshot ? <pre>{JSON.stringify(snapshot, null, 2).slice(0, 12000)}</pre> : <div className="settings-version-empty"><Stethoscope size={28} /><strong>尚未读取诊断快照</strong><p>快照会展示桌面桥接返回的环境与恢复状态，不包含前端推测值。</p></div>}
+      <header><div><h2>诊断与恢复</h2><p>这些操作全部通过桌面桥接执行，并返回真实结果。高级模式可读取脱敏诊断快照。</p></div><Stethoscope size={18} /></header>
+      <div>{advancedMode ? <button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void readSnapshot()}><Stethoscope size={14} />读取脱敏快照</button> : null}<button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void exportDiagnostics()}><FileDown size={14} />导出诊断包</button><button type="button" className="settings-secondary-action" disabled={mutation.busy || !desktop?.logsPath} onClick={() => void openLogs()}><FolderOpen size={14} />打开日志目录</button><InlineConfirmButton className="settings-danger-button" disabled={mutation.busy} confirmLabel="确认重启 Runtime" onConfirm={restartRuntime}><RotateCcw size={14} />重启 Runtime</InlineConfirmButton></div>
+      {advancedMode ? (snapshot ? <pre>{JSON.stringify(snapshot, null, 2).slice(0, 12000)}</pre> : <div className="settings-version-empty"><Stethoscope size={28} /><strong>尚未读取诊断快照</strong><p>快照会先经过敏感键和敏感文本脱敏，再显示桌面桥接返回的环境与恢复状态。</p></div>) : <div className="settings-version-empty"><ShieldCheck size={28} /><strong>诊断快照仅在高级模式显示</strong><p>普通模式仍可导出支持包、打开日志目录和重启 Runtime。</p></div>}
     </section>
 
     <section className="settings-version-surface">

@@ -13,6 +13,7 @@ const cargoCommands = {
   check: ["hcode-check"],
   clean: ["clean"],
   "hooks-schema": ["run", "-p", "codex-hooks", "--bin", "write_hooks_schema_fixtures"],
+  release: ["hcode-release"],
   run: ["hcode"],
   test: ["hcode-test"],
 };
@@ -58,7 +59,7 @@ if (action === "doctor") {
 const cargoArgs = cargoCommands[action];
 if (!cargoArgs) {
   console.error(`[hcode] unknown action: ${action}`);
-  console.error("[hcode] supported actions: build, run, check, test, clean, doctor");
+  console.error("[hcode] supported actions: build, release, run, check, test, clean, doctor");
   process.exit(2);
 }
 

@@ -207,7 +207,9 @@ export function useRegisterSettingsPageState(controller: SettingsPageController)
   }, [controller.dirty, controller.restart, controller.saving, notifyPageState, validationSignature]);
 }
 
-export function SettingsWorkbenchToolbar() {
+export function SettingsWorkbenchToolbar({ onOpenDiagnostics }: {
+  onOpenDiagnostics?: () => void;
+}) {
   const {
     activeScope,
     advancedMode,
@@ -233,9 +235,14 @@ export function SettingsWorkbenchToolbar() {
           ))}
         </div>
       </div>
-      <div className="settings-workbench-mode" role="group" aria-label="设置显示模式">
-        <button aria-pressed={!advancedMode} type="button" onClick={() => setAdvancedMode(false)}>普通</button>
-        <button aria-pressed={advancedMode} type="button" onClick={() => setAdvancedMode(true)}>高级</button>
+      <div className="settings-workbench-toolbar-actions">
+        {advancedMode && onOpenDiagnostics ? (
+          <button className="settings-diagnostics-trigger" type="button" onClick={onOpenDiagnostics}>诊断</button>
+        ) : null}
+        <div className="settings-workbench-mode" role="group" aria-label="设置显示模式">
+          <button aria-pressed={!advancedMode} type="button" onClick={() => setAdvancedMode(false)}>普通</button>
+          <button aria-pressed={advancedMode} type="button" onClick={() => setAdvancedMode(true)}>高级</button>
+        </div>
       </div>
     </div>
   );

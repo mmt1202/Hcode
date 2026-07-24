@@ -19,8 +19,8 @@ export type DiagnosticRuntimeSupervisorSummary = {
   phase: RuntimeDiagnosticState["phase"];
   endpoint: { protocol: string; scope: "loopback" | "external" | "invalid" } | null;
   pid: number | null;
-  runtimeAvailable: boolean;
-  manifestAvailable: boolean;
+  runtimeConfigured: boolean;
+  manifestConfigured: boolean;
   restartCountInWindow: number;
   lastError: string | null;
   lastExit: RuntimeDiagnosticState["lastExit"];
@@ -69,8 +69,8 @@ export function diagnosticRuntimeSupervisorSummary(
     phase: state.phase,
     endpoint: endpointSummary(state.wsUrl),
     pid: state.pid,
-    runtimeAvailable: Boolean(state.runtimePath),
-    manifestAvailable: Boolean(state.manifestPath),
+    runtimeConfigured: Boolean(state.runtimePath),
+    manifestConfigured: Boolean(state.manifestPath),
     restartCountInWindow: state.restartCountInWindow,
     lastError: sanitizeRuntimeDiagnosticText(state.lastError, state),
     lastExit: state.lastExit ? { ...state.lastExit } : null,

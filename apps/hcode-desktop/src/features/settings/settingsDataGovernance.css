@@ -1,0 +1,277 @@
+.settings-data-governance {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-data-overview,
+.settings-data-inventory,
+.settings-data-exports,
+.settings-data-retention {
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: var(--surface-raised);
+  box-shadow: 0 12px 36px color-mix(in srgb, #000 7%, transparent);
+}
+
+.settings-data-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.settings-data-overview > div {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.settings-data-overview-icon,
+.settings-data-export-icon,
+.settings-data-inventory article > span {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+  color: var(--accent);
+}
+
+.settings-data-overview-icon {
+  width: 42px;
+  height: 42px;
+}
+
+.settings-data-overview h2,
+.settings-data-inventory h2,
+.settings-data-exports h2,
+.settings-data-retention h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.settings-data-overview p,
+.settings-data-inventory p,
+.settings-data-exports p,
+.settings-data-retention p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.settings-data-privacy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.settings-data-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-data-metrics > div {
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-muted) 82%, var(--surface-raised));
+}
+
+.settings-data-metrics span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.settings-data-metrics strong {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 18px;
+  letter-spacing: -.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-data-feedback {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--success) 24%, var(--border-subtle));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--success) 6%, var(--surface-raised));
+  color: var(--success);
+  font-size: 9px;
+}
+
+.settings-data-feedback.is-error {
+  border-color: color-mix(in srgb, var(--danger) 24%, var(--border-subtle));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface-raised));
+  color: var(--danger);
+}
+
+.settings-data-inventory,
+.settings-data-exports,
+.settings-data-retention {
+  padding: 16px;
+}
+
+.settings-data-inventory > header,
+.settings-data-exports > header,
+.settings-data-retention > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-data-inventory > header > svg,
+.settings-data-exports > header > svg,
+.settings-data-retention > header > svg {
+  color: var(--accent);
+}
+
+.settings-data-inventory > div,
+.settings-data-exports > div,
+.settings-data-retention > div {
+  display: grid;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.settings-data-inventory article {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.settings-data-inventory article > span {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.settings-data-inventory article strong,
+.settings-data-exports article strong,
+.settings-data-retention article strong {
+  font-size: 10px;
+}
+
+.settings-data-inventory article em {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 8px;
+  font-style: normal;
+}
+
+.settings-data-exports article {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 13px;
+  background: var(--surface-muted);
+}
+
+.settings-data-exports article.is-disabled {
+  opacity: .55;
+}
+
+.settings-data-export-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.settings-data-export-boundary {
+  display: grid;
+  gap: 4px;
+  margin-top: 7px;
+  color: var(--text-tertiary);
+  font-size: 8px;
+}
+
+.settings-data-exports button,
+.settings-data-retention button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.settings-data-retention article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.settings-data-retention article.is-danger {
+  border-color: color-mix(in srgb, var(--danger) 24%, var(--border-subtle));
+}
+
+.settings-data-boundary-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 12px !important;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warning) 7%, var(--surface-muted));
+  color: var(--warning) !important;
+  font-size: 9px !important;
+}
+
+@media (max-width: 880px) {
+  .settings-data-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 680px) {
+  .settings-data-overview,
+  .settings-data-inventory > header,
+  .settings-data-exports > header,
+  .settings-data-retention > header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .settings-data-inventory article,
+  .settings-data-exports article,
+  .settings-data-retention article { grid-template-columns: 36px minmax(0, 1fr); }
+  .settings-data-inventory article em,
+  .settings-data-exports article button,
+  .settings-data-retention article button { grid-column: 1 / -1; }
+}

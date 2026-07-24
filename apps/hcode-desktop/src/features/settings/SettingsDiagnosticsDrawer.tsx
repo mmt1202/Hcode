@@ -2,6 +2,11 @@ import { AlertTriangle, CheckCircle2, Copy, RefreshCw, X } from "lucide-react";
 import { useState } from "react";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import type { ConfigLayerSource } from "../../generated/app-server/v2/ConfigLayerSource";
+import {
+  configLayerSourceLabel,
+  isManagedConfigLayer,
+  originMetadataForKey,
+} from "./settingsOrigin";
 import type { SettingsFieldDefinition } from "./settingsSchema";
 import { SETTINGS_SCOPE_LABELS } from "./settingsSchema";
 import { useSettingsWorkbench } from "./SettingsWorkbench";
@@ -27,27 +32,6 @@ function configLayerKey(source: ConfigLayerSource): string {
   }
 }
 
-function configLayerLabel(source: ConfigLayerSource): string {
-  switch (source.type) {
-    case "mdm":
-      return `MDM · ${source.domain}/${source.key}`;
-    case "system":
-      return `系统配置 · ${source.file}`;
-    case "enterpriseManaged":
-      return `企业托管 · ${source.name}`;
-    case "user":
-      return source.profile ? `用户配置 · ${source.profile}` : "用户配置";
-    case "project":
-      return `项目配置 · ${source.dotCodexFolder}`;
-    case "sessionFlags":
-      return "当前会话参数";
-    case "legacyManagedConfigTomlFromFile":
-      return `旧版托管配置 · ${source.file}`;
-    case "legacyManagedConfigTomlFromMdm":
-      return "旧版 MDM 托管配置";
-  }
-}
-
 export function SettingsDiagnosticsDrawer({
   field,
   open,
@@ -65,7 +49,7 @@ export function SettingsDiagnosticsDrawer({
   const origins = runtime.config?.origins ?? {};
   const layers = runtime.config?.layers ?? [];
   const errorEntries = Object.entries(runtime.errors ?? {});
-  const keyOrigins = configKeys.map((key) => ({ key, origin: origins[key] ?? null }));
+  const keyOrigins = configKeys.map((key) => ({ key, origin: originMetadataForKey(key, origins) }));
   const relevantLayerKeys = new Set(keyOrigins.flatMap(({ origin }) => origin ? [configLayerKey(origin.name)] : []));
   const relevantLayers = layers.filter((layer) => !relevantLayerKeys.size || relevantLayerKeys.has(configLayerKey(layer.name)));
 
@@ -85,13 +69,15 @@ export function SettingsDiagnosticsDrawer({
       key,
       origin: origin ? {
         source: origin.name,
-        label: configLayerLabel(origin.name),
+        label: configLayerSourceLabel(origin.name),
+        managed: isManagedConfigLayer(origin.name),
         version: origin.version,
       } : null,
     })),
     layers: relevantLayers.map((layer) => ({
       source: layer.name,
-      label: configLayerLabel(layer.name),
+      label: configLayerSourceLabel(layer.name),
+      managed: isManagedConfigLayer(layer.name),
       version: layer.version,
       disabledReason: layer.disabledReason,
     })),
@@ -142,14 +128,14 @@ export function SettingsDiagnosticsDrawer({
 
         <section>
           <header className="settings-diagnostics-section-header">
-            <div><h3>配置键与值来源</h3><p>来源由 app-server 的 `config/read` 返回。</p></div>
+            <div><h3>配置键与值来源</h3><p>来源由 app-server 的 `config/read` 返回，并按嵌套键匹配。</p></div>
           </header>
           {configKeys.length ? (
             <div className="settings-diagnostics-list">
               {keyOrigins.map(({ key, origin }) => (
-                <article key={key}>
+                <article className={origin && isManagedConfigLayer(origin.name) ? "is-managed" : undefined} key={key}>
                   <code>{key}</code>
-                  {origin ? <span>{configLayerLabel(origin.name)} · {origin.version}</span> : <span>Runtime 未返回来源</span>}
+                  {origin ? <span>{configLayerSourceLabel(origin.name)} · {origin.version}{isManagedConfigLayer(origin.name) ? " · 已锁定" : ""}</span> : <span>Runtime 未返回来源</span>}
                 </article>
               ))}
             </div>
@@ -158,19 +144,20 @@ export function SettingsDiagnosticsDrawer({
 
         <section>
           <header className="settings-diagnostics-section-header">
-            <div><h3>配置层</h3><p>禁用原因和版本保持 Runtime 原始含义。</p></div>
+            <div><h3>配置层</h3><p>禁用原因、托管状态和版本保持 Runtime 原始含义。</p></div>
           </header>
           {relevantLayers.length ? (
             <div className="settings-diagnostics-list">
-              {relevantLayers.map((layer, index) => (
-                <article key={`${configLayerKey(layer.name)}-${layer.version}-${index}`}>
+              {relevantLayers.map((layer, index) => {
+                const managed = isManagedConfigLayer(layer.name);
+                return <article className={managed ? "is-managed" : undefined} key={`${configLayerKey(layer.name)}-${layer.version}-${index}`}>
                   <div>
-                    {layer.disabledReason ? <AlertTriangle size={13} /> : <CheckCircle2 size={13} />}
-                    <strong>{configLayerLabel(layer.name)}</strong>
+                    {layer.disabledReason || managed ? <AlertTriangle size={13} /> : <CheckCircle2 size={13} />}
+                    <strong>{configLayerSourceLabel(layer.name)}</strong>
                   </div>
-                  <span>{layer.disabledReason || `version ${layer.version}`}</span>
-                </article>
-              ))}
+                  <span>{layer.disabledReason || `${managed ? "托管锁定" : "有效"} · version ${layer.version}`}</span>
+                </article>;
+              })}
             </div>
           ) : <p className="settings-diagnostics-empty">Runtime 尚未返回配置层。</p>}
         </section>

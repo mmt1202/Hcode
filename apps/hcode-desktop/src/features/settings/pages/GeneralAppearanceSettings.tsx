@@ -6,6 +6,7 @@ import { HCodeSelect, SegmentedControl, type HCodeSelectOption } from "../../../
 import { CONVERSATION_WIDTHS } from "../../appearance/conversationWidth";
 import { STATUS_BAR_ITEM_IDS, type StatusBarItemId } from "../../appearance/statusBarItems";
 import { THEME_STYLES, type ThemePreference, type ThemeStyle } from "../../appearance/theme";
+import { resolveExecutionMode } from "../../composer/composerOrchestration";
 import { useI18n, useT, type LocalePreference } from "../../i18n/i18n";
 import {
   applyDesktopSettings,
@@ -19,6 +20,10 @@ import {
   ExecutionModePicker,
   executionModeFromGeneral,
 } from "../ExecutionModeSettings";
+import {
+  areAnyConfigKeysManaged,
+  isConfigKeyManaged,
+} from "../settingsOrigin";
 import { useRegisterSettingsPageState } from "../SettingsWorkbench";
 import { useSettingsMutation } from "../useSettingsMutation";
 
@@ -44,6 +49,10 @@ const shellOptions: HCodeSelectOption<string>[] = [
   { value: "bash", label: "Bash", description: "macOS、Linux、Git Bash 或 WSL" },
   { value: "zsh", label: "Zsh", description: "macOS 和 Unix 常用 Shell" },
 ];
+
+function normalizeWebSearch(value: unknown, fallback: DesktopUserSettings["general"]["webSearch"]): DesktopUserSettings["general"]["webSearch"] {
+  return value === "disabled" || value === "cached" || value === "indexed" || value === "live" ? value : fallback;
+}
 
 function useDesktopSettingsDraft() {
   const defaults = cloneDesktopSettingsDefaults();
@@ -77,7 +86,15 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
   const { loaded, savedSettings, setSavedSettings, settings, setSettings } = useDesktopSettingsDraft();
   const mutation = useSettingsMutation({ reload: runtime.refreshCapabilityState, defaultError: t("settings.mutation.failed") });
   const dirty = loaded && JSON.stringify(settings.general) !== JSON.stringify(savedSettings.general);
-  const executionMode = executionModeFromGeneral(settings.general);
+  const origins = runtime.config?.origins;
+  const modeLocked = areAnyConfigKeysManaged(["approval_policy", "sandbox_mode"], origins);
+  const webSearchLocked = isConfigKeyManaged("web_search", origins);
+  const executionMode = modeLocked
+    ? resolveExecutionMode(runtime.config?.config.approval_policy, runtime.config?.config.sandbox_mode)
+    : executionModeFromGeneral(settings.general);
+  const webSearchValue = webSearchLocked
+    ? normalizeWebSearch(runtime.config?.config.web_search, settings.general.webSearch)
+    : settings.general.webSearch;
   const languageOptions: HCodeSelectOption<LocalePreference>[] = [
     { value: "system", label: t("settings.general.language.system"), description: "跟随当前操作系统语言" },
     { value: "zh-CN", label: "简体中文", description: "中国大陆简体中文" },
@@ -93,11 +110,15 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
   async function save(): Promise<boolean> {
     const saved = await mutation.mutate(async () => {
       const next = await writeDesktopSettings(settings);
-      await Promise.all([
-        writeRuntimePreference(runtime, "approval_policy", next.general.approvalPolicy),
-        writeRuntimePreference(runtime, "sandbox_mode", next.general.sandboxMode),
-        writeRuntimePreference(runtime, "web_search", next.general.webSearch),
-      ]);
+      const writes: Array<Promise<unknown>> = [];
+      if (!modeLocked) {
+        writes.push(
+          writeRuntimePreference(runtime, "approval_policy", next.general.approvalPolicy),
+          writeRuntimePreference(runtime, "sandbox_mode", next.general.sandboxMode),
+        );
+      }
+      if (!webSearchLocked) writes.push(writeRuntimePreference(runtime, "web_search", next.general.webSearch));
+      await Promise.all(writes);
       i18n.setPreference(next.general.language);
       return next;
     }, { success: t("settings.general.saved") });
@@ -147,18 +168,21 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
     </section>
 
     <section className="settings-field-group" data-setting-id="general.executionDefaults" tabIndex={-1}>
-      <header className="settings-card-header"><div><h2>默认执行模式</h2><p>用一个模式同时控制新任务的审批行为和文件访问边界；更细的网络与目录规则在“权限与审批”中配置。</p></div><span className="settings-card-symbol"><ShieldCheck size={18} /></span></header>
+      <header className="settings-card-header"><div><h2>默认执行模式</h2><p>用一个模式同时控制新任务的审批行为和文件访问边界；更细的网络与目录规则在“权限与审批”中配置。</p></div><span className="settings-state-pill">{modeLocked ? "企业策略" : "默认策略"}</span></header>
       <ExecutionModePicker
         ariaLabel="默认执行模式"
+        disabled={modeLocked}
         value={executionMode}
         onChange={(mode) => setSettings((current) => ({
           ...current,
           general: applyExecutionModeToGeneral(current.general, mode),
         }))}
       />
+      {modeLocked ? <p className="settings-warning-note">审批和文件访问边界由企业托管配置决定。</p> : null}
       <div className="settings-control-grid settings-advanced-only" data-setting-id="permissions.network" tabIndex={-1}>
-        <div className="settings-control-field settings-wide-control"><span>{t("settings.general.webSearch")}</span><HCodeSelect value={settings.general.webSearch} options={webSearchOptions} onChange={(webSearch) => setSettings((current) => ({ ...current, general: { ...current.general, webSearch } }))} /></div>
+        <div className="settings-control-field settings-wide-control"><span>{t("settings.general.webSearch")}</span><HCodeSelect disabled={webSearchLocked} value={webSearchValue} options={webSearchOptions} onChange={(webSearch) => setSettings((current) => ({ ...current, general: { ...current.general, webSearch } }))} /></div>
       </div>
+      {webSearchLocked ? <p className="settings-warning-note settings-advanced-only">Web Search 策略由企业托管配置决定。</p> : null}
     </section>
   </div>;
 }

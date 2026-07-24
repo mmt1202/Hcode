@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 export function InlineConfirmButton({
   children,
+  label,
   confirmLabel = "确认",
   disabled = false,
   onConfirm,
   timeoutMs = 5000,
   className = "",
 }: {
-  children: string;
+  children?: ReactNode;
+  label?: string;
   confirmLabel?: string;
   disabled?: boolean;
   onConfirm: () => void | Promise<void>;
@@ -16,6 +18,7 @@ export function InlineConfirmButton({
   className?: string;
 }) {
   const [armed, setArmed] = useState(false);
+  const idleLabel = children ?? label ?? "操作";
 
   useEffect(() => {
     if (!armed) return;
@@ -36,5 +39,5 @@ export function InlineConfirmButton({
       setArmed(false);
       void onConfirm();
     }}
-  >{armed ? confirmLabel : children}</button>;
+  >{armed ? confirmLabel : idleLabel}</button>;
 }

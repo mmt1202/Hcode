@@ -26,9 +26,9 @@ import {
 } from "./pages/GeneralAppearanceSettings";
 import {
   KeyboardPreferencesSettings,
-  PermissionsPreferencesSettings,
   ProviderSecretsSummary,
 } from "./pages/KeyboardSecuritySettings";
+import { PermissionsPreferencesSettings } from "./pages/PermissionsPreferencesSettings";
 import { McpManagementSettings } from "./pages/McpManagementSettings";
 import { BotManagementSettings } from "./pages/BotManagementSettings";
 import { HooksManagementSettings } from "./pages/HooksManagementSettings";

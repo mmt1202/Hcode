@@ -1,6 +1,7 @@
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { useT } from "../i18n/i18n";
 import { settingsPageDescription, settingsPageLabel } from "./settingsCatalogI18n";
+import { originInfoForField } from "./settingsOrigin";
 import {
   SETTINGS_RESTART_LABELS,
   SETTINGS_SCOPE_LABELS,
@@ -21,9 +22,7 @@ import {
   AppearancePreferencesSettings,
   GeneralPreferencesSettings,
 } from "./pages/GeneralAppearanceSettings";
-import {
-  KeyboardPreferencesSettings,
-} from "./pages/KeyboardSecuritySettings";
+import { KeyboardPreferencesSettings } from "./pages/KeyboardSecuritySettings";
 import { ModelSettingsWorkbench } from "./pages/ModelSettingsWorkbench";
 import { PermissionsPreferencesSettings } from "./pages/PermissionsPreferencesSettings";
 import { McpManagementSettings } from "./pages/McpManagementSettings";
@@ -48,6 +47,7 @@ export function SettingsPage({
 }) {
   const t = useT();
   const { advancedMode, activeScope } = useSettingsWorkbench();
+  const selectedOrigin = originInfoForField(selectedField, runtime.config?.origins);
   const content = (() => {
     switch (page.id) {
       case "general":
@@ -114,7 +114,7 @@ export function SettingsPage({
       <div className="settings-page-body">
         {selectedField ? (
           <section
-            className="settings-field-location"
+            className={`settings-field-location${selectedOrigin?.locked ? " is-locked" : ""}`}
             data-setting-id={selectedField.id}
             tabIndex={-1}
             aria-label={`已定位到 ${selectedField.label}`}
@@ -126,8 +126,10 @@ export function SettingsPage({
             </div>
             <div className="settings-field-location-meta">
               <span>当前查看：{SETTINGS_SCOPE_LABELS[activeScope]}</span>
+              {selectedOrigin ? <span>{selectedOrigin.locked ? "企业策略锁定" : `实际来源：${selectedOrigin.label}`}</span> : <span>实际来源：默认值或桌面设置</span>}
               {selectedField.advanced ? <span>高级设置</span> : null}
               {restartLabel ? <span>{restartLabel}</span> : null}
+              {advancedMode && selectedOrigin?.version ? <code>origin version {selectedOrigin.version}</code> : null}
               {advancedMode && selectedField.configKeys?.length ? <code>{selectedField.configKeys.join(" · ")}</code> : null}
             </div>
           </section>

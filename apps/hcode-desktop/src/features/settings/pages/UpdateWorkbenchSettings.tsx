@@ -67,7 +67,10 @@ export function UpdateWorkbenchSettings({ runtime }: { runtime: AppServerRuntime
       if (!checkpoint?.path) throw new Error("无法创建升级检查点");
       if (!(await updater.install())) throw new Error("更新安装程序启动失败");
       return checkpoint;
-    }, { success: (checkpoint) => `升级检查点已创建：${checkpoint.path}`, reload: false });
+    }, {
+      success: (checkpoint) => advancedMode ? `升级检查点已创建：${checkpoint.path}` : "升级检查点已创建，安装程序已启动",
+      reload: false,
+    });
   }
 
   return <div className="settings-form-surface settings-update-workbench" data-setting-id="updates.channel" tabIndex={-1}>

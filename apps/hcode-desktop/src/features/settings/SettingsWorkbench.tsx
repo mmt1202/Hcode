@@ -101,8 +101,18 @@ export function SettingsWorkbenchProvider({ activePage, children }: {
   }, [activeDirty]);
 
   const setActiveScope = useCallback((scope: SettingsScope) => {
-    if (scopes.includes(scope)) setActiveScopeState(scope);
-  }, [scopes]);
+    if (!scopes.includes(scope) || scope === activeScope) return;
+    void (async () => {
+      const controller = registrations.current.get(activePage)?.current;
+      if (controller?.dirty) {
+        const discard = window.confirm("当前作用域有未保存的更改。放弃这些更改并切换作用域吗？");
+        if (!discard) return;
+        await controller.reset();
+        notifyPageState();
+      }
+      setActiveScopeState(scope);
+    })();
+  }, [activePage, activeScope, notifyPageState, scopes]);
 
   const setAdvancedMode = useCallback((enabled: boolean) => {
     setAdvancedModeState(enabled);

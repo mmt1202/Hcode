@@ -7,7 +7,7 @@ import { WindowControls } from "../layout/WindowControls";
 import { settingsSections } from "./settingsCatalog";
 import { settingsPageDescription, settingsPageLabel, settingsSectionLabel } from "./settingsCatalogI18n";
 import { SettingsDiagnosticsDrawer } from "./SettingsDiagnosticsDrawer";
-import { settingsFieldTargetSelector } from "./settingsFieldTargets";
+import { findSettingsFieldTarget } from "./settingsFieldTargets";
 import { SettingsPage } from "./SettingsPage";
 import {
   searchSettingsFields,
@@ -107,11 +107,7 @@ function SettingsCenterContent({
     let highlightedTarget: HTMLElement | null = null;
     let highlightTimer: number | null = null;
     const timer = window.setTimeout(() => {
-      const mappedSelector = settingsFieldTargetSelector(selectedField.id);
-      const mappedTarget = mappedSelector ? document.querySelector<HTMLElement>(mappedSelector) : null;
-      const escaped = selectedField.id.replace(/"/g, "\\\"");
-      const directTarget = document.querySelector<HTMLElement>(`[data-setting-id="${escaped}"]`);
-      const target = mappedTarget ?? directTarget;
+      const target = findSettingsFieldTarget(selectedField.id);
       if (target) {
         if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
         highlightedTarget = target;

@@ -57,7 +57,7 @@ export function SettingsPage({
       case "keyboard":
         return <KeyboardPreferencesSettings />;
       case "models":
-        return <ModelSettingsWorkbench runtime={runtime} />;
+        return <ModelSettingsWorkbench runtime={runtime} selectedFieldId={selectedField?.id} />;
       case "permissions":
         return <PermissionsPreferencesSettings runtime={runtime} />;
       case "mcp":

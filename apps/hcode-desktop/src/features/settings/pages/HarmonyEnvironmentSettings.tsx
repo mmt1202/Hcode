@@ -95,7 +95,8 @@ export function HarmonyEnvironmentSettings({ runtime }: { runtime: AppServerRunt
       <div>{reports.length ? reports.map((report) => {
         const metadata = harmonyToolMetadata(report.tool);
         const available = report.status === "available";
-        return <article key={report.tool} className={available ? "is-ready" : "is-missing"}><span className="settings-harmony-tool-icon">{report.tool === "hvigor" ? <Hammer size={18} /> : report.tool === "ohpm" ? <PackageCheck size={18} /> : report.tool === "hdc" ? <MonitorSmartphone size={18} /> : <SquareTerminal size={18} />}</span><div><strong>{metadata.label}{metadata.required ? <em>核心</em> : null}</strong><p>{metadata.purpose}</p><code>{report.detected?.resolvedPath ?? report.candidateCommands.join(", ") || "未检测到候选命令"}</code></div><span>{available ? "可用" : report.status}</span></article>;
+        const resolved = (report.detected?.resolvedPath ?? report.candidateCommands.join(", ")) || "未检测到候选命令";
+        return <article key={report.tool} className={available ? "is-ready" : "is-missing"}><span className="settings-harmony-tool-icon">{report.tool === "hvigor" ? <Hammer size={18} /> : report.tool === "ohpm" ? <PackageCheck size={18} /> : report.tool === "hdc" ? <MonitorSmartphone size={18} /> : <SquareTerminal size={18} />}</span><div><strong>{metadata.label}{metadata.required ? <em>核心</em> : null}</strong><p>{metadata.purpose}</p><code>{resolved}</code></div><span>{available ? "可用" : report.status}</span></article>;
       }) : <div className="settings-harmony-empty"><Hammer size={28} /><strong>尚未检测工具链</strong><p>选择工作区后运行检测，查看 Hvigor、OHPM、HDC 和 HiLog 状态。</p></div>}</div>
     </section>
 

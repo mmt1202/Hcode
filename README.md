@@ -10,17 +10,20 @@ HCode 是面向本地项目、HarmonyOS/OpenHarmony 开发与迁移工作流的�
 # 检查 Rust、Cargo 与项目工具链
 pnpm hcode:doctor
 
-# 构建 HCode Rust 运行时（开发版本）
+# 构建完整 HCode Rust Runtime（开发版本）
 pnpm hcode:build
+
+# 构建完整 HCode Rust Runtime（Release 版本）
+pnpm hcode:build:release
 
 # 运行 HCode 命令行入口
 pnpm hcode:run
 
-# 检查与测试 Rust 运行时
+# 检查与测试 Rust Runtime
 pnpm hcode:check
 pnpm hcode:test
 
-# 启动 HCode 桌面客户端
+# 构建、暂存 Runtime 并启动 HCode 桌面客户端
 pnpm hcode:desktop
 
 # 打包当前平台桌面安装包
@@ -43,12 +46,13 @@ pnpm hcode:run -- app-server --listen ws://127.0.0.1:4222
 ```powershell
 cd codex-rs
 cargo hcode-build
+cargo hcode-release
 cargo hcode
 cargo hcode-check
 cargo hcode-test
 ```
 
-不要再使用内部 Cargo 包名作为开发或打包命令。`hcode.exe` 是公开入口，其他二进制只作为桌面 Runtime 的内部实现随安装包一起分发。
+不要再使用内部 Cargo 包名作为开发或打包命令。`hcode.exe` 是公开入口；完整 Runtime 所需的内部引擎会由 HCode 构建命令自动生成。
 
 ## Windows 编译器崩溃恢复
 

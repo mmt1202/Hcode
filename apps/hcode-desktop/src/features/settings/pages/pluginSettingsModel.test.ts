@@ -57,6 +57,7 @@ describe("plugin settings model", () => {
       summary,
       description: null,
       marketplaceName: "official",
+      marketplacePath: null,
       skills: [{} as never],
       hooks: [{} as never, {} as never],
       apps: [],

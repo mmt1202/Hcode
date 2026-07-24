@@ -71,6 +71,7 @@ function SettingsCenterContent({
   const { advancedMode, requestNavigation } = useSettingsWorkbench();
   const [query, setQuery] = useState("");
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
+  const [fieldNavigationRevision, setFieldNavigationRevision] = useState(0);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const page = findPage(activePage);
   const selectedField = selectedFieldId
@@ -127,7 +128,7 @@ function SettingsCenterContent({
       if (highlightTimer !== null) window.clearTimeout(highlightTimer);
       highlightedTarget?.classList.remove("settings-field-target-active");
     };
-  }, [activePage, selectedField]);
+  }, [activePage, fieldNavigationRevision, selectedField]);
 
   const runtimeState = runtime.connection.status;
   const runtimeLabel = runtimeState === "error"
@@ -147,6 +148,7 @@ function SettingsCenterContent({
     if (definition.pageId !== activePage && !(await requestNavigation())) return;
     setActivePage(definition.pageId);
     setSelectedFieldId(definition.id);
+    setFieldNavigationRevision((current) => current + 1);
     setQuery("");
   }
 

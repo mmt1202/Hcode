@@ -1,0 +1,522 @@
+.settings-bot-workbench {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-bot-overview,
+.settings-bot-platforms,
+.settings-bot-onboarding,
+.settings-bot-connections,
+.settings-bot-access,
+.settings-bot-diagnostics,
+.settings-bot-advanced {
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: var(--surface-raised);
+  box-shadow: 0 12px 36px color-mix(in srgb, #000 7%, transparent);
+}
+
+.settings-bot-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.settings-bot-overview > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.settings-bot-overview-icon,
+.settings-bot-platform-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+  color: var(--accent);
+}
+
+.settings-bot-overview-icon {
+  width: 42px;
+  height: 42px;
+}
+
+.settings-bot-overview h2,
+.settings-bot-platforms h2,
+.settings-bot-onboarding h2,
+.settings-bot-connections h2,
+.settings-bot-access h2,
+.settings-bot-diagnostics h2,
+.settings-bot-advanced h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.settings-bot-overview p,
+.settings-bot-platforms p,
+.settings-bot-onboarding p,
+.settings-bot-connections p,
+.settings-bot-access p,
+.settings-bot-diagnostics p,
+.settings-bot-advanced p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.settings-bot-master-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-bot-master-actions > span {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.settings-bot-master-actions > span.is-running {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.settings-bot-master-actions button,
+.settings-bot-platforms button,
+.settings-bot-onboarding button,
+.settings-bot-connections button,
+.settings-bot-access button,
+.settings-bot-diagnostics button,
+.settings-bot-advanced button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.settings-bot-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-bot-metrics > div {
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-muted) 82%, var(--surface-raised));
+}
+
+.settings-bot-metrics span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.settings-bot-metrics strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 18px;
+  letter-spacing: -.03em;
+}
+
+.settings-bot-platforms,
+.settings-bot-onboarding,
+.settings-bot-connections,
+.settings-bot-access,
+.settings-bot-diagnostics,
+.settings-bot-advanced {
+  padding: 16px;
+}
+
+.settings-bot-platforms > header,
+.settings-bot-connections > header,
+.settings-bot-access > header,
+.settings-bot-diagnostics > header,
+.settings-bot-advanced > header,
+.settings-bot-onboarding > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-bot-platform-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.settings-bot-platform-tabs button {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 66px;
+  padding: 10px;
+  text-align: left;
+}
+
+.settings-bot-platform-tabs button.is-active {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface-muted));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.settings-bot-platform-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.settings-bot-platform-tabs strong {
+  display: block;
+  font-size: 10px;
+}
+
+.settings-bot-platform-tabs small {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.settings-bot-platform-tabs em {
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-style: normal;
+}
+
+.settings-bot-onboarding > header > div > small {
+  color: var(--accent);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.settings-bot-onboarding > header > span {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border: 5px solid color-mix(in srgb, var(--accent) 16%, var(--surface-muted));
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.settings-bot-onboarding-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, .8fr) minmax(0, 1.5fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.settings-bot-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-bot-steps li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  background: var(--surface-muted);
+}
+
+.settings-bot-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.settings-bot-steps li.is-complete > span {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.settings-bot-steps strong {
+  font-size: 9px;
+}
+
+.settings-bot-steps p {
+  font-size: 8px;
+}
+
+.settings-bot-connection-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-muted) 68%, var(--surface-raised));
+}
+
+.settings-bot-connection-form label,
+.settings-bot-access-grid label {
+  display: grid;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.settings-bot-connection-form input,
+.settings-bot-access-grid textarea,
+.settings-bot-advanced textarea {
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 10px;
+}
+
+.settings-bot-connection-form input {
+  min-height: 32px;
+  padding: 0 10px;
+}
+
+.settings-bot-enabled,
+.settings-bot-connection-form .settings-button-row {
+  grid-column: 1 / -1;
+}
+
+.settings-bot-enabled {
+  display: flex !important;
+  align-items: center;
+  grid-template-columns: auto 1fr !important;
+}
+
+.settings-bot-feedback {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--success) 24%, var(--border-subtle));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--success) 6%, var(--surface-raised));
+  color: var(--success);
+  font-size: 9px;
+}
+
+.settings-bot-feedback.is-error,
+.settings-bot-feedback.is-warning {
+  border-color: color-mix(in srgb, var(--danger) 24%, var(--border-subtle));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface-raised));
+  color: var(--danger);
+}
+
+.settings-bot-connections > header > span {
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.settings-bot-connections > div,
+.settings-bot-diagnostics > div {
+  display: grid;
+  gap: 7px;
+  margin-top: 13px;
+}
+
+.settings-bot-connections article,
+.settings-bot-diagnostics article {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  background: var(--surface-muted);
+}
+
+.settings-bot-connections article.is-ready {
+  border-color: color-mix(in srgb, var(--success) 24%, var(--border-subtle));
+}
+
+.settings-bot-connections article strong,
+.settings-bot-diagnostics article strong {
+  font-size: 10px;
+}
+
+.settings-bot-connections article p,
+.settings-bot-diagnostics article p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 8px;
+}
+
+.settings-bot-connections article > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.settings-bot-connections ul {
+  margin: 7px 0 0;
+  padding-left: 16px;
+  color: var(--danger);
+  font-size: 8px;
+}
+
+.settings-bot-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.settings-bot-tags span {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-tertiary);
+  font-size: 8px;
+}
+
+.settings-bot-access-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.settings-bot-access-summary span {
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.settings-bot-access-summary strong {
+  margin-left: 4px;
+  color: var(--text-primary);
+}
+
+.settings-bot-access-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.settings-bot-access-grid textarea {
+  min-height: 96px;
+  padding: 9px 10px;
+  resize: vertical;
+}
+
+.settings-bot-diagnostics article > span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--surface-raised);
+  color: var(--text-tertiary);
+}
+
+.settings-bot-diagnostics article > span.is-ready {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.settings-bot-diagnostics article em {
+  color: var(--text-secondary);
+  font-size: 9px;
+  font-style: normal;
+}
+
+.settings-bot-empty {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  padding: 24px;
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+.settings-bot-empty strong {
+  margin-top: 8px;
+  color: var(--text-primary);
+  font-size: 10px;
+}
+
+.settings-bot-empty p {
+  max-width: 320px;
+  font-size: 9px;
+}
+
+.settings-bot-advanced textarea {
+  width: 100%;
+  min-height: 300px;
+  margin-top: 12px;
+  padding: 12px;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+@media (max-width: 880px) {
+  .settings-bot-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-bot-onboarding-layout { grid-template-columns: 1fr; }
+  .settings-bot-platform-tabs { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 680px) {
+  .settings-bot-overview,
+  .settings-bot-platforms > header,
+  .settings-bot-onboarding > header,
+  .settings-bot-connections > header,
+  .settings-bot-access > header,
+  .settings-bot-diagnostics > header,
+  .settings-bot-advanced > header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .settings-bot-master-actions { align-items: stretch; flex-direction: column; }
+  .settings-bot-connection-form,
+  .settings-bot-access-grid { grid-template-columns: 1fr; }
+  .settings-bot-connections article,
+  .settings-bot-diagnostics article { grid-template-columns: 34px minmax(0, 1fr); }
+  .settings-bot-connections article > div:last-child,
+  .settings-bot-diagnostics article > em { grid-column: 1 / -1; }
+}

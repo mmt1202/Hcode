@@ -22,7 +22,7 @@ export function normalizeWorkspacePath(value: string | null | undefined) {
 }
 
 function threadRecency(thread: Thread) {
-  return thread.recencyAt ?? thread.updatedAt ?? thread.createdAt;
+  return thread.recencyAt ?? thread.updatedAt;
 }
 
 export function mergeThreadCollections(...collections: Array<readonly Thread[] | null | undefined>): Thread[] {
@@ -30,9 +30,7 @@ export function mergeThreadCollections(...collections: Array<readonly Thread[] |
   for (const collection of collections) {
     for (const thread of collection ?? []) {
       const current = threads.get(thread.id);
-      if (!current || threadRecency(thread) >= threadRecency(current)) {
-        threads.set(thread.id, thread);
-      }
+      if (!current || threadRecency(thread) >= threadRecency(current)) threads.set(thread.id, thread);
     }
   }
   return [...threads.values()].sort((left, right) => threadRecency(right) - threadRecency(left));
@@ -51,8 +49,18 @@ export function mergeThreadListResponses(
   };
 }
 
+function titleSource(text: string) {
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines[0]?.startsWith("[HCode 目标模式]")) {
+    const objective = lines.find((line) => line.startsWith("持续目标："));
+    if (objective) return objective.slice("持续目标：".length).trim();
+  }
+  if (lines[0]?.startsWith("[HCode 计划模式]")) return lines.at(-1) ?? "";
+  return text.replace(/\s+/g, " ").trim();
+}
+
 export function deriveAutomaticThreadTitle(text: string, hasAttachments = false) {
-  const normalized = text.replace(/\s+/g, " ").trim();
+  const normalized = titleSource(text).replace(/\s+/g, " ").trim();
   if (!normalized) return hasAttachments ? "附件任务" : TEMPORARY_THREAD_TITLE;
   return normalized.length > 36 ? `${normalized.slice(0, 36)}…` : normalized;
 }
@@ -77,6 +85,10 @@ function isMissingThreadError(error: unknown) {
   return error instanceof Error && /thread\s+not\s+found/i.test(error.message);
 }
 
+function errorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
+}
+
 function delay(milliseconds: number) {
   return new Promise<void>((resolve) => window.setTimeout(resolve, milliseconds));
 }
@@ -95,6 +107,7 @@ export async function fetchCompleteThreadList(
   params: Omit<ThreadListParams, "cwd"> = {},
 ): Promise<ThreadListResponse> {
   const collected: Thread[] = [];
+  const seenCursors = new Set<string>();
   let cursor: string | null = null;
 
   for (let page = 0; page < MAX_THREAD_PAGES; page += 1) {
@@ -107,15 +120,14 @@ export async function fetchCompleteThreadList(
       sortKey: params.sortKey ?? "recency_at",
     });
     collected.push(...response.data);
-    if (!response.nextCursor) break;
+    if (!response.nextCursor || seenCursors.has(response.nextCursor)) break;
+    seenCursors.add(response.nextCursor);
     cursor = response.nextCursor;
   }
 
-  return {
-    backwardsCursor: null,
-    data: mergeThreadCollections(collected),
-    nextCursor: null,
-  };
+  const data = mergeThreadCollections(collected);
+  if (params.sortDirection === "asc") data.reverse();
+  return { backwardsCursor: null, data, nextCursor: null };
 }
 
 export function useWorkspaceThreadRuntime(
@@ -132,6 +144,7 @@ export function useWorkspaceThreadRuntime(
   activeWorkspaceRef.current = options.activeWorkspace;
   onOpenWorkspaceRef.current = options.onOpenWorkspace;
 
+  const initialSelectedThreadIdRef = useRef<string | null>(readSelectedThreadId());
   const indexClientRef = useRef<RuntimeClient | null>(null);
   const indexClientUrlRef = useRef<string | null>(null);
   const indexClientPromiseRef = useRef<Promise<RuntimeClient> | null>(null);
@@ -140,7 +153,13 @@ export function useWorkspaceThreadRuntime(
   const indexedThreadListRef = useRef<ThreadListResponse | null>(null);
   const restoreAttemptedRef = useRef(false);
   const [indexedThreadList, setIndexedThreadList] = useState<ThreadListResponse | null>(null);
+  const [indexError, setIndexError] = useState<string | null>(null);
   indexedThreadListRef.current = indexedThreadList;
+
+  const commitIndexedList = useCallback((list: ThreadListResponse) => {
+    indexedThreadListRef.current = list;
+    setIndexedThreadList(list);
+  }, []);
 
   const resetIndexClient = useCallback(() => {
     indexTransportCloseRef.current?.();
@@ -198,17 +217,22 @@ export function useWorkspaceThreadRuntime(
   const refreshAllThreads = useCallback(async () => {
     if (refreshPromiseRef.current) return refreshPromiseRef.current;
     const refresh = (async () => {
-      const client = await getIndexClient();
-      const response = await fetchCompleteThreadList(client, { archived: false });
-      const selected = rawRuntimeRef.current.threadRead?.thread ?? null;
-      const merged: ThreadListResponse = {
-        backwardsCursor: null,
-        data: mergeThreadCollections(response.data, rawRuntimeRef.current.threadList?.data, selected ? [selected] : null),
-        nextCursor: null,
-      };
-      indexedThreadListRef.current = merged;
-      setIndexedThreadList(merged);
-      return merged;
+      try {
+        const client = await getIndexClient();
+        const response = await fetchCompleteThreadList(client, { archived: false });
+        const selected = rawRuntimeRef.current.threadRead?.thread ?? null;
+        const merged: ThreadListResponse = {
+          backwardsCursor: null,
+          data: mergeThreadCollections(response.data, rawRuntimeRef.current.threadList?.data, selected ? [selected] : null),
+          nextCursor: null,
+        };
+        commitIndexedList(merged);
+        setIndexError(null);
+        return merged;
+      } catch (error) {
+        setIndexError(errorMessage(error, "读取全局会话列表失败"));
+        throw error;
+      }
     })();
     refreshPromiseRef.current = refresh;
     try {
@@ -216,7 +240,7 @@ export function useWorkspaceThreadRuntime(
     } finally {
       if (refreshPromiseRef.current === refresh) refreshPromiseRef.current = null;
     }
-  }, [getIndexClient]);
+  }, [commitIndexedList, getIndexClient]);
 
   const findIndexedThread = useCallback((threadId: string) => {
     return mergeThreadCollections(
@@ -265,17 +289,15 @@ export function useWorkspaceThreadRuntime(
     });
     await client.threadSetName({ name: TEMPORARY_THREAD_TITLE, threadId: response.thread.id });
     const thread: Thread = { ...response.thread, name: TEMPORARY_THREAD_TITLE };
-    const nextList: ThreadListResponse = {
+    commitIndexedList({
       backwardsCursor: null,
       data: mergeThreadCollections([thread], indexedThreadListRef.current?.data, snapshot.threadList?.data),
       nextCursor: null,
-    };
-    indexedThreadListRef.current = nextList;
-    setIndexedThreadList(nextList);
+    });
     await activateThread(thread.id, cwd);
-    void refreshAllThreads();
+    void refreshAllThreads().catch(() => undefined);
     return thread.id;
-  }, [activateThread, getIndexClient, refreshAllThreads]);
+  }, [activateThread, commitIndexedList, getIndexClient, refreshAllThreads]);
 
   const startThread = useCallback(async (cwd?: string) => {
     await createThreadInWorkspace(cwd);
@@ -292,9 +314,7 @@ export function useWorkspaceThreadRuntime(
 
     let snapshot = rawRuntimeRef.current;
     let threadId = snapshot.selectedThreadId;
-    let intendedCwd = snapshot.selectedThread?.cwd
-      || activeWorkspaceRef.current
-      || snapshot.connection.workspaceRoot;
+    let intendedCwd = snapshot.selectedThread?.cwd || activeWorkspaceRef.current || snapshot.connection.workspaceRoot;
 
     if (!threadId) {
       threadId = await createThreadInWorkspace(intendedCwd);
@@ -302,8 +322,7 @@ export function useWorkspaceThreadRuntime(
       intendedCwd = snapshot.selectedThread?.cwd || intendedCwd;
     } else {
       try {
-        const client = await getIndexClient();
-        await client.threadRead({ includeTurns: false, threadId });
+        await (await getIndexClient()).threadRead({ includeTurns: false, threadId });
       } catch (error) {
         if (!isMissingThreadError(error)) throw error;
         threadId = await createThreadInWorkspace(intendedCwd);
@@ -326,34 +345,28 @@ export function useWorkspaceThreadRuntime(
         await rawRuntimeRef.current.setSelectedThreadName(title);
         const current = indexedThreadListRef.current;
         if (current) {
-          const updated = {
+          commitIndexedList({
             ...current,
             data: current.data.map((thread) => thread.id === threadId ? { ...thread, name: title } : thread),
-          };
-          indexedThreadListRef.current = updated;
-          setIndexedThreadList(updated);
+          });
         }
       } catch {
         // Sending succeeded; title synchronization can be repaired by the next refresh.
       }
     }
-    void refreshAllThreads();
-  }, [activateThread, createThreadInWorkspace, getIndexClient, refreshAllThreads]);
+    void refreshAllThreads().catch(() => undefined);
+  }, [activateThread, commitIndexedList, createThreadInWorkspace, getIndexClient, refreshAllThreads]);
 
   const listThreads = useCallback(async (params: Omit<ThreadListParams, "cwd">) => {
-    const client = await getIndexClient();
-    return fetchCompleteThreadList(client, params);
+    return fetchCompleteThreadList(await getIndexClient(), params);
   }, [getIndexClient]);
 
   const refreshThreadList = useCallback(async () => refreshAllThreads(), [refreshAllThreads]);
   const loadMoreThreads = useCallback(async () => null, []);
 
   const archiveThread = useCallback(async (threadId: string) => {
-    const client = await getIndexClient();
-    const response = await client.threadArchive({ threadId });
-    if (rawRuntimeRef.current.selectedThreadId === threadId) {
-      await rawRuntimeRef.current.refreshThreadList();
-    }
+    const response = await (await getIndexClient()).threadArchive({ threadId });
+    if (rawRuntimeRef.current.selectedThreadId === threadId) await rawRuntimeRef.current.refreshThreadList();
     await refreshAllThreads();
     return response;
   }, [getIndexClient, refreshAllThreads]);
@@ -365,11 +378,8 @@ export function useWorkspaceThreadRuntime(
   }, [archiveThread]);
 
   const deleteThread = useCallback(async (threadId: string) => {
-    const client = await getIndexClient();
-    const response = await client.threadDelete({ threadId });
-    if (rawRuntimeRef.current.selectedThreadId === threadId) {
-      await rawRuntimeRef.current.refreshThreadList();
-    }
+    const response = await (await getIndexClient()).threadDelete({ threadId });
+    if (rawRuntimeRef.current.selectedThreadId === threadId) await rawRuntimeRef.current.refreshThreadList();
     await refreshAllThreads();
     return response;
   }, [getIndexClient, refreshAllThreads]);
@@ -381,9 +391,7 @@ export function useWorkspaceThreadRuntime(
   }, [deleteThread]);
 
   const updateThread = useCallback(async (threadId: string, updates: { cwd?: string; name?: string }) => {
-    if (updates.cwd !== undefined) {
-      throw new Error("当前 app-server 不支持修改会话工作目录，不能移动到其他项目");
-    }
+    if (updates.cwd !== undefined) throw new Error("当前 app-server 不支持修改会话工作目录，不能移动到其他项目");
     if (updates.name === undefined) return;
     const name = updates.name.trim();
     if (!name) throw new Error("会话名称不能为空");
@@ -393,32 +401,32 @@ export function useWorkspaceThreadRuntime(
       : await (await getIndexClient()).threadSetName({ name, threadId });
     const current = indexedThreadListRef.current;
     if (current) {
-      const updated = {
+      commitIndexedList({
         ...current,
         data: current.data.map((thread) => thread.id === threadId ? { ...thread, name } : thread),
-      };
-      indexedThreadListRef.current = updated;
-      setIndexedThreadList(updated);
+      });
     }
-    void refreshAllThreads();
+    void refreshAllThreads().catch(() => undefined);
     return response;
-  }, [getIndexClient, refreshAllThreads]);
+  }, [commitIndexedList, getIndexClient, refreshAllThreads]);
 
   useEffect(() => {
     const url = rawRuntime.connection.url;
-    if (indexClientUrlRef.current && indexClientUrlRef.current !== url) resetIndexClient();
+    if (indexClientUrlRef.current && indexClientUrlRef.current !== url) {
+      resetIndexClient();
+      setIndexedThreadList(null);
+    }
     if (rawRuntime.connection.status === "connected") void refreshAllThreads().catch(() => undefined);
   }, [rawRuntime.connection.status, rawRuntime.connection.url, refreshAllThreads, resetIndexClient]);
 
   useEffect(() => {
     if (rawRuntime.connection.status !== "connected") return;
-    const onFocus = () => void refreshAllThreads().catch(() => undefined);
-    const onRefresh = () => void refreshAllThreads().catch(() => undefined);
-    window.addEventListener("focus", onFocus);
-    window.addEventListener("hcode:thread-index-refresh", onRefresh);
+    const refresh = () => void refreshAllThreads().catch(() => undefined);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("hcode:thread-index-refresh", refresh);
     return () => {
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener("hcode:thread-index-refresh", onRefresh);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("hcode:thread-index-refresh", refresh);
     };
   }, [rawRuntime.connection.status, refreshAllThreads]);
 
@@ -427,7 +435,7 @@ export function useWorkspaceThreadRuntime(
   useEffect(() => {
     if (restoreAttemptedRef.current || !indexedThreadList) return;
     restoreAttemptedRef.current = true;
-    const savedThreadId = readSelectedThreadId();
+    const savedThreadId = initialSelectedThreadIdRef.current;
     if (!savedThreadId || rawRuntimeRef.current.selectedThreadId === savedThreadId) return;
     const savedThread = indexedThreadList.data.find((thread) => thread.id === savedThreadId);
     if (savedThread) void activateThread(savedThread.id, savedThread.cwd).catch(() => undefined);
@@ -445,6 +453,7 @@ export function useWorkspaceThreadRuntime(
     archiveThread,
     deleteSelectedThread,
     deleteThread,
+    errors: indexError ? { ...rawRuntime.errors, "thread/index": indexError } : rawRuntime.errors,
     listThreads,
     loadMoreThreads,
     refreshThreadList,

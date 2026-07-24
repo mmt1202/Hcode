@@ -13,13 +13,16 @@ import { useEffect, useMemo, useState } from "react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import type { HcodeProviderProfile } from "../../../generated/app-server/v2/HcodeProviderProfile";
 import { HCodeSelect, type HCodeSelectOption } from "../../../ui/select";
+import {
+  isConfigKeyManaged,
+} from "../settingsOrigin";
 import { useRegisterSettingsPageState, useSettingsWorkbench } from "../SettingsWorkbench";
 import { useSettingsMutation } from "../useSettingsMutation";
 import { ModelProviderSettings } from "./ModelProviderSettings";
 import { ProviderModelIntelligence } from "./ProviderModelIntelligence";
 import { ProviderRuntimeRestartCard } from "./ProviderRuntimeRestartCard";
 
-type ModelSettingsTab = "providers" | "models" | "routing" | "secrets" | "advanced";
+export type ModelSettingsTab = "providers" | "models" | "routing" | "secrets" | "advanced";
 
 type RouteDraft = {
   providerId: string;
@@ -34,6 +37,30 @@ const tabs: Array<{ id: ModelSettingsTab; label: string; description: string; ic
   { id: "secrets", label: "密钥", description: "本机加密凭据", icon: KeyRound },
   { id: "advanced", label: "高级配置", description: "TOML 与 Runtime 诊断", icon: Settings2 },
 ];
+
+export function modelSettingsTabForField(
+  fieldId: string | null | undefined,
+  advancedMode: boolean,
+): ModelSettingsTab | null {
+  switch (fieldId) {
+    case "models.providers":
+      return "providers";
+    case "models.modelList":
+      return "models";
+    case "models.defaultModel":
+    case "models.planningModel":
+    case "models.subagentModel":
+    case "models.reasoning":
+    case "models.routing":
+      return "routing";
+    case "models.apiKey":
+      return "secrets";
+    case "models.providerConfig":
+      return advancedMode ? "advanced" : "providers";
+    default:
+      return null;
+  }
+}
 
 function normalizeProviderId(value: unknown): string {
   const provider = String(value ?? "").trim();
@@ -50,10 +77,32 @@ function providerStatusLabel(provider: HcodeProviderProfile, configured: boolean
   return configured ? "密钥已配置" : "等待配置密钥";
 }
 
-export function ModelSettingsWorkbench({ runtime }: { runtime: AppServerRuntimeController }) {
+function addFallbackOption(
+  options: HCodeSelectOption<string>[],
+  value: string,
+  label: string,
+): HCodeSelectOption<string>[] {
+  if (!value || options.some((option) => option.value === value)) return options;
+  return [
+    { value, label, description: value, badge: "当前配置", group: "配置中的值", keywords: [value] },
+    ...options,
+  ];
+}
+
+export function ModelSettingsWorkbench({
+  runtime,
+  selectedFieldId,
+}: {
+  runtime: AppServerRuntimeController;
+  selectedFieldId?: string | null;
+}) {
   const { activeScope, advancedMode } = useSettingsWorkbench();
   const providers = runtime.providerDefaults?.data ?? [];
   const models = runtime.modelList?.data ?? [];
+  const origins = runtime.config?.origins;
+  const providerLocked = isConfigKeyManaged("model_provider", origins);
+  const modelLocked = isConfigKeyManaged("model", origins);
+  const reviewModelLocked = isConfigKeyManaged("review_model", origins);
   const configuredProviderId = normalizeProviderId(runtime.config?.config.model_provider);
   const initialProvider = providers.find((provider) => provider.id === configuredProviderId) ?? providers[0] ?? null;
   const initialRoute = useMemo<RouteDraft>(() => ({
@@ -62,7 +111,7 @@ export function ModelSettingsWorkbench({ runtime }: { runtime: AppServerRuntimeC
     reviewModel: String(runtime.config?.config.review_model ?? runtime.config?.config.model ?? initialProvider?.defaultModel ?? models[0]?.model ?? ""),
   }), [configuredProviderId, initialProvider?.defaultModel, initialProvider?.id, models, runtime.config?.config.model, runtime.config?.config.review_model]);
   const routeSignature = JSON.stringify(initialRoute);
-  const [activeTab, setActiveTab] = useState<ModelSettingsTab>("providers");
+  const [activeTab, setActiveTab] = useState<ModelSettingsTab>(() => modelSettingsTabForField(selectedFieldId, advancedMode) ?? "providers");
   const [routeDraft, setRouteDraft] = useState<RouteDraft>(initialRoute);
   const [savedRoute, setSavedRoute] = useState<RouteDraft>(initialRoute);
   const [modelQuery, setModelQuery] = useState("");
@@ -78,6 +127,9 @@ export function ModelSettingsWorkbench({ runtime }: { runtime: AppServerRuntimeC
     ...(!routeDraft.providerId.trim() ? ["请选择服务商"] : []),
     ...(!routeDraft.model.trim() ? ["请选择默认执行模型"] : []),
     ...(activeScope === "workspace" && !workspaceRoot ? ["当前没有可写入项目设置的工作区"] : []),
+    ...(providerLocked && routeDraft.providerId !== savedRoute.providerId ? ["模型服务商由企业策略锁定"] : []),
+    ...(modelLocked && routeDraft.model !== savedRoute.model ? ["默认执行模型由企业策略锁定"] : []),
+    ...(reviewModelLocked && routeDraft.reviewModel !== savedRoute.reviewModel ? ["规划与审查模型由企业策略锁定"] : []),
   ];
 
   useEffect(() => {
@@ -85,6 +137,15 @@ export function ModelSettingsWorkbench({ runtime }: { runtime: AppServerRuntimeC
     setSavedRoute(initialRoute);
     setSecretProviderId((current) => providers.some((provider) => provider.id === current) ? current : initialProvider?.id ?? "deepseek");
   }, [routeSignature]);
+
+  useEffect(() => {
+    const requestedTab = modelSettingsTabForField(selectedFieldId, advancedMode);
+    if (requestedTab) setActiveTab(requestedTab);
+  }, [advancedMode, selectedFieldId]);
+
+  useEffect(() => {
+    if (!advancedMode && activeTab === "advanced") setActiveTab("providers");
+  }, [activeTab, advancedMode]);
 
   const providerSignature = providers.map((provider) => provider.id).join("|");
   useEffect(() => {
@@ -104,21 +165,30 @@ export function ModelSettingsWorkbench({ runtime }: { runtime: AppServerRuntimeC
     return () => { cancelled = true; };
   }, [providerSignature, runtime.readSecretValueStatus]);
 
-  const providerOptions = useMemo<HCodeSelectOption<string>[]>(() => providers.map((provider) => ({
-    value: provider.id,
-    label: provider.name,
-    description: provider.defaultModel ?? provider.baseUrl ?? provider.kind,
-    badge: provider.kind,
-    keywords: [provider.id, provider.baseUrl ?? "", provider.defaultModel ?? ""],
-  })), [providers]);
+  const providerOptions = useMemo<HCodeSelectOption<string>[]>(() => addFallbackOption(
+    providers.map((provider) => ({
+      value: provider.id,
+      label: provider.name,
+      description: provider.defaultModel ?? provider.baseUrl ?? provider.kind,
+      badge: provider.kind,
+      keywords: [provider.id, provider.baseUrl ?? "", provider.defaultModel ?? ""],
+    })),
+    routeDraft.providerId,
+    routeDraft.providerId || "当前服务商",
+  ), [providers, routeDraft.providerId]);
 
-  const modelOptions = useMemo<HCodeSelectOption<string>[]>(() => models.filter((model) => !model.hidden).map((model) => ({
-    value: model.model,
-    label: model.displayName || model.model,
-    description: model.description || model.model,
-    badge: model.isDefault ? "默认" : model.supportedReasoningEfforts.length ? `${model.supportedReasoningEfforts.length} 档推理` : undefined,
-    keywords: [model.id, model.model, ...model.inputModalities],
-  })), [models]);
+  const modelOptions = useMemo<HCodeSelectOption<string>[]>(() => {
+    let options = models.filter((model) => !model.hidden).map((model) => ({
+      value: model.model,
+      label: model.displayName || model.model,
+      description: model.description || model.model,
+      badge: model.isDefault ? "默认" : model.supportedReasoningEfforts.length ? `${model.supportedReasoningEfforts.length} 档推理` : undefined,
+      keywords: [model.id, model.model, ...model.inputModalities],
+    } satisfies HCodeSelectOption<string>));
+    options = addFallbackOption(options, routeDraft.model, routeDraft.model || "当前模型");
+    options = addFallbackOption(options, routeDraft.reviewModel, routeDraft.reviewModel || "当前规划模型");
+    return options;
+  }, [models, routeDraft.model, routeDraft.reviewModel]);
 
   const visibleModels = useMemo(() => {
     const query = modelQuery.trim().toLowerCase();
@@ -136,11 +206,11 @@ export function ModelSettingsWorkbench({ runtime }: { runtime: AppServerRuntimeC
     if (validationErrors.length) return false;
     const filePath = activeScope === "workspace" ? workspaceConfigPath : null;
     const result = await mutation.mutate(async () => {
-      await Promise.all([
-        runtime.writeConfigValue({ expectedVersion: null, filePath, keyPath: "model_provider", mergeStrategy: "replace", value: `hcode:${routeDraft.providerId}` }),
-        runtime.writeConfigValue({ expectedVersion: null, filePath, keyPath: "model", mergeStrategy: "replace", value: routeDraft.model }),
-        runtime.writeConfigValue({ expectedVersion: null, filePath, keyPath: "review_model", mergeStrategy: "replace", value: routeDraft.reviewModel || routeDraft.model }),
-      ]);
+      const writes: Array<Promise<unknown>> = [];
+      if (!providerLocked) writes.push(runtime.writeConfigValue({ expectedVersion: null, filePath, keyPath: "model_provider", mergeStrategy: "replace", value: `hcode:${routeDraft.providerId}` }));
+      if (!modelLocked) writes.push(runtime.writeConfigValue({ expectedVersion: null, filePath, keyPath: "model", mergeStrategy: "replace", value: routeDraft.model }));
+      if (!reviewModelLocked) writes.push(runtime.writeConfigValue({ expectedVersion: null, filePath, keyPath: "review_model", mergeStrategy: "replace", value: routeDraft.reviewModel || routeDraft.model }));
+      await Promise.all(writes);
       return routeDraft;
     }, { success: activeScope === "workspace" ? "当前项目模型路由已保存" : "默认模型路由已保存" });
     if (!result) return false;
@@ -164,9 +234,14 @@ export function ModelSettingsWorkbench({ runtime }: { runtime: AppServerRuntimeC
     reset: resetRoute,
   });
 
-  async function setProviderAsDefault(provider: HcodeProviderProfile) {
+  function setProviderAsDefault(provider: HcodeProviderProfile) {
+    if (providerLocked && modelLocked) return;
     const nextModel = provider.defaultModel ?? routeDraft.model;
-    setRouteDraft((current) => ({ ...current, providerId: provider.id, model: nextModel || current.model }));
+    setRouteDraft((current) => ({
+      ...current,
+      providerId: providerLocked ? current.providerId : provider.id,
+      model: modelLocked ? current.model : nextModel || current.model,
+    }));
     setActiveTab("routing");
   }
 
@@ -217,6 +292,7 @@ export function ModelSettingsWorkbench({ runtime }: { runtime: AppServerRuntimeC
       {providers.length ? <div className="settings-provider-card-grid">{providers.map((provider) => {
         const configured = provider.kind === "local" || secretStatuses.some((status) => status.namespace === "hcode" && status.key === provider.id && status.configured);
         const selected = routeDraft.providerId === provider.id;
+        const routeLocked = providerLocked && modelLocked;
         return <article className="settings-provider-card" data-selected={selected ? "true" : "false"} key={provider.id}>
           <header>
             <span className="settings-provider-icon"><Server size={17} /></span>
@@ -229,7 +305,7 @@ export function ModelSettingsWorkbench({ runtime }: { runtime: AppServerRuntimeC
             <div><dt>能力</dt><dd>{provider.capabilities.length ? provider.capabilities.join("、") : "未声明"}</dd></div>
           </dl>
           <footer>
-            <button type="button" onClick={() => void setProviderAsDefault(provider)}>{selected ? <CheckCircle2 size={13} /> : <Route size={13} />}{selected ? "当前路由" : "设为默认"}</button>
+            <button disabled={routeLocked} type="button" onClick={() => setProviderAsDefault(provider)}>{selected ? <CheckCircle2 size={13} /> : <Route size={13} />}{routeLocked ? "企业策略锁定" : selected ? "当前路由" : "设为默认"}</button>
             {!configured && provider.kind !== "local" ? <button type="button" onClick={() => { setSecretProviderId(provider.id); setActiveTab("secrets"); }}><KeyRound size={13} />配置密钥</button> : null}
           </footer>
         </article>;
@@ -249,25 +325,26 @@ export function ModelSettingsWorkbench({ runtime }: { runtime: AppServerRuntimeC
           {model.supportedReasoningEfforts.length ? <span>{model.supportedReasoningEfforts.length} 档推理</span> : null}
           {model.supportsPersonality ? <span>Personality</span> : null}
         </div>
-        <button type="button" onClick={() => { setRouteDraft((current) => ({ ...current, model: model.model })); setActiveTab("routing"); }}>{routeDraft.model === model.model ? "当前默认" : "设为默认"}</button>
+        <button disabled={modelLocked} type="button" onClick={() => { setRouteDraft((current) => ({ ...current, model: model.model })); setActiveTab("routing"); }}>{modelLocked ? "企业策略锁定" : routeDraft.model === model.model ? "当前默认" : "设为默认"}</button>
       </article>)}</div> : <div className="settings-model-empty"><Cpu size={22} /><strong>没有匹配模型</strong><span>刷新 Runtime 或检查当前 Provider 的模型目录。</span></div>}
     </section> : null}
 
     {activeTab === "routing" ? <section className="settings-model-panel" data-setting-id="models.routing" tabIndex={-1}>
-      <header className="settings-card-header"><div><h2>任务模型路由</h2><p>设置普通执行与规划审查使用的 Provider 和模型。</p></div><span className="settings-state-pill">{dirty ? "未保存" : activeScope === "workspace" ? "项目设置" : "用户默认"}</span></header>
+      <header className="settings-card-header"><div><h2>任务模型路由</h2><p>设置普通执行与规划审查使用的 Provider 和模型。</p></div><span className="settings-state-pill">{providerLocked || modelLocked || reviewModelLocked ? "部分由企业策略管理" : dirty ? "未保存" : activeScope === "workspace" ? "项目设置" : "用户默认"}</span></header>
       <div className="settings-control-grid">
-        <div className="settings-control-field"><span>服务商</span><HCodeSelect searchable ariaLabel="选择模型服务商" value={routeDraft.providerId} options={providerOptions} onChange={(providerId) => {
+        <div className="settings-control-field" data-setting-id="models.providers" tabIndex={-1}><span>服务商</span><HCodeSelect disabled={providerLocked} searchable ariaLabel="选择模型服务商" value={routeDraft.providerId} options={providerOptions} onChange={(providerId) => {
           const provider = providers.find((item) => item.id === providerId);
-          setRouteDraft((current) => ({ ...current, providerId, model: provider?.defaultModel || current.model }));
+          setRouteDraft((current) => ({ ...current, providerId, model: modelLocked ? current.model : provider?.defaultModel || current.model }));
         }} /></div>
-        <div className="settings-control-field"><span>默认执行模型</span><HCodeSelect searchable ariaLabel="选择默认执行模型" value={routeDraft.model} options={modelOptions} onChange={(model) => setRouteDraft((current) => ({ ...current, model }))} /></div>
-        <div className="settings-control-field settings-wide-control"><span>规划与审查模型</span><HCodeSelect searchable ariaLabel="选择规划与审查模型" value={routeDraft.reviewModel} options={modelOptions} onChange={(reviewModel) => setRouteDraft((current) => ({ ...current, reviewModel }))} /></div>
+        <div className="settings-control-field" data-setting-id="models.defaultModel" tabIndex={-1}><span>默认执行模型</span><HCodeSelect disabled={modelLocked} searchable ariaLabel="选择默认执行模型" value={routeDraft.model} options={modelOptions} onChange={(model) => setRouteDraft((current) => ({ ...current, model }))} /></div>
+        <div className="settings-control-field settings-wide-control" data-setting-id="models.planningModel" tabIndex={-1}><span>规划与审查模型</span><HCodeSelect disabled={reviewModelLocked} searchable ariaLabel="选择规划与审查模型" value={routeDraft.reviewModel} options={modelOptions} onChange={(reviewModel) => setRouteDraft((current) => ({ ...current, reviewModel }))} /></div>
       </div>
       <div className="settings-route-summary">
         <Route size={16} />
         <span>普通任务</span><strong>{routeDraft.providerId ? `hcode:${routeDraft.providerId}` : "未选择"} / {routeDraft.model || "未选择"}</strong>
         <span>规划审查</span><strong>{routeDraft.reviewModel || routeDraft.model || "未选择"}</strong>
       </div>
+      {providerLocked || modelLocked || reviewModelLocked ? <p className="settings-warning-note">标记为锁定的路由字段由企业托管配置决定，未锁定字段仍可按当前作用域保存。</p> : null}
       <p className="integration-note">{activeScope === "workspace" ? `写入：${workspaceConfigPath || "未选择工作区"}` : "写入用户 Runtime 配置，项目可在当前项目作用域覆盖。"}</p>
       {validationErrors.map((error) => <p className="settings-error-note" key={error}>{error}</p>)}
       {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}

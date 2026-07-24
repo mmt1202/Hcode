@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import {
+  EXPORT_REDACTED_VALUE,
+  isSensitiveExportKey,
+  redactExportPayload,
+  redactSensitiveExportText,
+} from "./dataExportRedaction";
+
+describe("data export redaction", () => {
+  it("redacts secret values while preserving safe references and usage metadata", () => {
+    expect(redactExportPayload({
+      apiKey: "sk-example-secret-value",
+      access_token: "access-value",
+      password: "password-value",
+      authorization: "Bearer token-value",
+      secretRef: "secret::hcode::provider-openai",
+      secretReferences: ["secret::hcode::provider-openai"],
+      credentialConfigured: true,
+      promptTokens: 120,
+      max_tokens: 4096,
+    })).toEqual({
+      apiKey: EXPORT_REDACTED_VALUE,
+      access_token: EXPORT_REDACTED_VALUE,
+      password: EXPORT_REDACTED_VALUE,
+      authorization: EXPORT_REDACTED_VALUE,
+      secretRef: "secret::hcode::provider-openai",
+      secretReferences: ["secret::hcode::provider-openai"],
+      credentialConfigured: true,
+      promptTokens: 120,
+      max_tokens: 4096,
+    });
+  });
+
+  it("recognizes common environment-variable secret names", () => {
+    expect(isSensitiveExportKey("OPENAI_API_KEY")).toBe(true);
+    expect(isSensitiveExportKey("FEISHU_ACCESS_TOKEN")).toBe(true);
+    expect(isSensitiveExportKey("client_secret")).toBe(true);
+    expect(isSensitiveExportKey("secret_ref")).toBe(false);
+    expect(isSensitiveExportKey("cacheReadTokens")).toBe(false);
+  });
+
+  it("redacts TOML assignments, JSON values, bearer tokens and secret query parameters", () => {
+    const source = [
+      'api_key = "sk-abcdefghijklmnop"',
+      'Authorization = "Bearer abcdefghijklmnop"',
+      '{"clientSecret":"client-secret-value","name":"safe"}',
+      'https://example.com/callback?access_token=secret-token&mode=test',
+      'Bearer abcdefghijklmnop',
+    ].join("\n");
+    const redacted = redactSensitiveExportText(source);
+    expect(redacted).not.toContain("sk-abcdefghijklmnop");
+    expect(redacted).not.toContain("client-secret-value");
+    expect(redacted).not.toContain("secret-token");
+    expect(redacted).not.toContain("Bearer abcdefghijklmnop");
+    expect(redacted).toContain('api_key = "[REDACTED]"');
+    expect(redacted).toContain('"name":"safe"');
+  });
+
+  it("handles nested arrays and circular objects", () => {
+    const value: Record<string, unknown> = { nested: [{ token: "secret", name: "safe" }] };
+    value.self = value;
+    expect(redactExportPayload(value)).toEqual({
+      nested: [{ token: EXPORT_REDACTED_VALUE, name: "safe" }],
+      self: "[Circular]",
+    });
+  });
+});

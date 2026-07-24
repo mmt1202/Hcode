@@ -1,0 +1,293 @@
+.settings-notification-workbench {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.settings-notification-overview {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(260px, 1.2fr) minmax(340px, 1fr) auto;
+  align-items: center;
+  gap: 15px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 88%, transparent);
+  border-radius: 18px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-raised) 98%, var(--settings-accent) 2%), var(--surface-raised));
+  box-shadow: 0 14px 38px rgb(0 0 0 / 5%);
+}
+
+.settings-notification-overview-copy {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-notification-overview-copy > span {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--settings-accent) 30%, transparent);
+  border-radius: 13px;
+  color: var(--settings-accent);
+  background: var(--settings-accent-soft);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--settings-accent) 12%, transparent);
+}
+
+.settings-notification-overview h2,
+.settings-notification-overview p {
+  margin: 0;
+}
+
+.settings-notification-overview h2 {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 760;
+}
+
+.settings-notification-overview p {
+  margin-top: 4px;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.settings-notification-summary {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(92px, 1fr));
+  gap: 7px;
+}
+
+.settings-notification-summary > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 82%, transparent);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface-sunken) 56%, transparent);
+}
+
+.settings-notification-summary span {
+  color: var(--text-muted);
+  font-size: 8px;
+  font-weight: 640;
+}
+
+.settings-notification-summary strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 730;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-notification-groups {
+  display: grid;
+  gap: 14px;
+}
+
+.settings-notification-groups > section {
+  display: grid;
+  gap: 7px;
+}
+
+.settings-notification-groups h3 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 720;
+}
+
+.settings-notification-events {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.settings-notification-events > label {
+  min-width: 0;
+  min-height: 64px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 84%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-sunken) 48%, transparent);
+  transition: border-color 130ms ease, background 130ms ease, transform 130ms ease;
+}
+
+.settings-notification-events > label:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--settings-accent) 24%, var(--border-subtle));
+}
+
+.settings-notification-events > label[data-enabled="true"] {
+  border-color: color-mix(in srgb, var(--settings-accent) 34%, var(--border-subtle));
+  background: linear-gradient(135deg, var(--settings-accent-soft), color-mix(in srgb, var(--surface-raised) 82%, transparent));
+}
+
+.settings-notification-event-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--surface-raised) 76%, transparent);
+}
+
+.settings-notification-events > label[data-enabled="true"] .settings-notification-event-icon {
+  color: var(--settings-accent);
+  background: var(--settings-accent-soft);
+}
+
+.settings-notification-events > label > span:nth-child(2) {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.settings-notification-events strong,
+.settings-notification-events small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-notification-events strong {
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.settings-notification-events small {
+  color: var(--text-muted);
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.settings-notification-events input[type="checkbox"] {
+  margin: 0;
+}
+
+.settings-notification-time-grid {
+  display: grid;
+  grid-template-columns: minmax(150px, .7fr) minmax(150px, .7fr) minmax(260px, 1.6fr);
+  align-items: end;
+  gap: 10px;
+}
+
+.settings-notification-time-grid > label {
+  display: grid;
+  gap: 6px;
+}
+
+.settings-notification-time-grid > label > span {
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 660;
+}
+
+.settings-notification-quiet-state {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  color: var(--text-tertiary);
+  background: color-mix(in srgb, var(--surface-sunken) 54%, transparent);
+  font-size: 9px;
+  font-weight: 620;
+}
+
+.settings-notification-quiet-state.is-active {
+  border-color: color-mix(in srgb, var(--warning) 30%, var(--border-subtle));
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 7%, transparent);
+}
+
+.settings-notification-test {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-notification-test-state {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  color: var(--text-tertiary);
+  background: color-mix(in srgb, var(--surface-sunken) 54%, transparent);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.settings-notification-test-state.is-supported {
+  border-color: color-mix(in srgb, var(--success) 28%, var(--border-subtle));
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 7%, transparent);
+}
+
+.settings-notification-test-state.is-unsupported,
+.settings-notification-test-state.is-error {
+  border-color: color-mix(in srgb, var(--danger) 28%, var(--border-subtle));
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+}
+
+.settings-notification-test .settings-button-row .is-primary {
+  border-color: color-mix(in srgb, var(--settings-accent) 54%, transparent);
+  color: white;
+  background: var(--settings-accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--settings-accent) 20%, transparent);
+}
+
+@media (max-width: 1080px) {
+  .settings-notification-overview {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-notification-summary {
+    max-width: 560px;
+  }
+}
+
+@media (max-width: 760px) {
+  .settings-notification-overview {
+    padding: 14px;
+  }
+
+  .settings-notification-summary,
+  .settings-notification-events,
+  .settings-notification-time-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-notification-test {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .settings-notification-test .settings-button-row {
+    justify-content: stretch;
+  }
+
+  .settings-notification-test .settings-button-row button {
+    flex: 1;
+  }
+}

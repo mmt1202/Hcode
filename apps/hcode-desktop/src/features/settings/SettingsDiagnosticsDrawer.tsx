@@ -1,9 +1,52 @@
 import { AlertTriangle, CheckCircle2, Copy, RefreshCw, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
+import type { ConfigLayerSource } from "../../generated/app-server/v2/ConfigLayerSource";
 import type { SettingsFieldDefinition } from "./settingsSchema";
 import { SETTINGS_SCOPE_LABELS } from "./settingsSchema";
 import { useSettingsWorkbench } from "./SettingsWorkbench";
+
+function configLayerKey(source: ConfigLayerSource): string {
+  switch (source.type) {
+    case "mdm":
+      return `mdm:${source.domain}:${source.key}`;
+    case "system":
+      return `system:${source.file}`;
+    case "enterpriseManaged":
+      return `enterprise:${source.id}`;
+    case "user":
+      return `user:${source.file}:${source.profile ?? ""}`;
+    case "project":
+      return `project:${source.dotCodexFolder}`;
+    case "sessionFlags":
+      return "sessionFlags";
+    case "legacyManagedConfigTomlFromFile":
+      return `legacy-file:${source.file}`;
+    case "legacyManagedConfigTomlFromMdm":
+      return "legacy-mdm";
+  }
+}
+
+function configLayerLabel(source: ConfigLayerSource): string {
+  switch (source.type) {
+    case "mdm":
+      return `MDM · ${source.domain}/${source.key}`;
+    case "system":
+      return `系统配置 · ${source.file}`;
+    case "enterpriseManaged":
+      return `企业托管 · ${source.name}`;
+    case "user":
+      return source.profile ? `用户配置 · ${source.profile}` : "用户配置";
+    case "project":
+      return `项目配置 · ${source.dotCodexFolder}`;
+    case "sessionFlags":
+      return "当前会话参数";
+    case "legacyManagedConfigTomlFromFile":
+      return `旧版托管配置 · ${source.file}`;
+    case "legacyManagedConfigTomlFromMdm":
+      return "旧版 MDM 托管配置";
+  }
+}
 
 export function SettingsDiagnosticsDrawer({
   field,
@@ -23,10 +66,10 @@ export function SettingsDiagnosticsDrawer({
   const layers = runtime.config?.layers ?? [];
   const errorEntries = Object.entries(runtime.errors ?? {});
   const keyOrigins = configKeys.map((key) => ({ key, origin: origins[key] ?? null }));
-  const relevantLayerNames = new Set(keyOrigins.flatMap(({ origin }) => origin ? [origin.name] : []));
-  const relevantLayers = layers.filter((layer) => !relevantLayerNames.size || relevantLayerNames.has(layer.name));
+  const relevantLayerKeys = new Set(keyOrigins.flatMap(({ origin }) => origin ? [configLayerKey(origin.name)] : []));
+  const relevantLayers = layers.filter((layer) => !relevantLayerKeys.size || relevantLayerKeys.has(configLayerKey(layer.name)));
 
-  const diagnosticPayload = useMemo(() => ({
+  const diagnosticPayload = {
     page: activePage,
     field: field?.id ?? null,
     scope: activeScope,
@@ -38,29 +81,23 @@ export function SettingsDiagnosticsDrawer({
       errorMessage: runtime.connection.errorMessage,
     },
     configKeys,
-    origins: keyOrigins,
+    origins: keyOrigins.map(({ key, origin }) => ({
+      key,
+      origin: origin ? {
+        source: origin.name,
+        label: configLayerLabel(origin.name),
+        version: origin.version,
+      } : null,
+    })),
     layers: relevantLayers.map((layer) => ({
-      name: layer.name,
+      source: layer.name,
+      label: configLayerLabel(layer.name),
       version: layer.version,
       disabledReason: layer.disabledReason,
     })),
     runtimeErrors: errorEntries,
     managedRequirementsLoaded: Boolean(runtime.configRequirements),
-  }), [
-    activePage,
-    activeScope,
-    configKeys,
-    errorEntries,
-    field?.id,
-    keyOrigins,
-    relevantLayers,
-    runtime.configRequirements,
-    runtime.connection.errorMessage,
-    runtime.connection.status,
-    runtime.connection.url,
-    runtime.connection.userAgent,
-    runtime.connection.workspaceRoot,
-  ]);
+  };
 
   if (!open) return null;
 
@@ -112,7 +149,7 @@ export function SettingsDiagnosticsDrawer({
               {keyOrigins.map(({ key, origin }) => (
                 <article key={key}>
                   <code>{key}</code>
-                  {origin ? <span>{String(origin.name)} · {origin.version}</span> : <span>Runtime 未返回来源</span>}
+                  {origin ? <span>{configLayerLabel(origin.name)} · {origin.version}</span> : <span>Runtime 未返回来源</span>}
                 </article>
               ))}
             </div>
@@ -126,10 +163,10 @@ export function SettingsDiagnosticsDrawer({
           {relevantLayers.length ? (
             <div className="settings-diagnostics-list">
               {relevantLayers.map((layer, index) => (
-                <article key={`${String(layer.name)}-${layer.version}-${index}`}>
+                <article key={`${configLayerKey(layer.name)}-${layer.version}-${index}`}>
                   <div>
                     {layer.disabledReason ? <AlertTriangle size={13} /> : <CheckCircle2 size={13} />}
-                    <strong>{String(layer.name)}</strong>
+                    <strong>{configLayerLabel(layer.name)}</strong>
                   </div>
                   <span>{layer.disabledReason || `version ${layer.version}`}</span>
                 </article>

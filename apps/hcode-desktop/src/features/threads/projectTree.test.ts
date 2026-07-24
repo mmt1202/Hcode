@@ -48,7 +48,7 @@ describe("groupThreadsByProject", () => {
     }]);
   });
 
-  it("keeps Unix projects distinct and excludes unmaterialized sessions", () => {
+  it("keeps Unix projects distinct and includes newly created empty sessions", () => {
     const result = groupThreadsByProject([
       thread({ cwd: "/Users/me/HCode", id: "materialized", preview: "实现功能", updatedAt: 4 }),
       thread({ cwd: "/Users/me/HCode", id: "draft", preview: "", updatedAt: 9 }),
@@ -56,9 +56,15 @@ describe("groupThreadsByProject", () => {
 
     expect(result.map((project) => ({
       cwd: project.cwd,
-      sessions: project.sessions.map(({ id }) => id),
+      sessions: project.sessions.map(({ id, title }) => ({ id, title })),
     }))).toEqual([
-      { cwd: "/Users/me/HCode", sessions: ["materialized"] },
+      {
+        cwd: "/Users/me/HCode",
+        sessions: [
+          { id: "draft", title: "新对话" },
+          { id: "materialized", title: "实现功能" },
+        ],
+      },
       { cwd: "/workspace/HCode", sessions: [] },
     ]);
   });

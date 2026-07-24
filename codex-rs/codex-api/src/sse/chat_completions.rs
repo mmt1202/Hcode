@@ -9,6 +9,7 @@ use codex_protocol::protocol::TokenUsage;
 use eventsource_stream::Eventsource;
 use futures::StreamExt;
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -48,6 +49,7 @@ async fn process_chat_completions_sse(
     let mut active_message = false;
     let mut response_id: Option<String> = None;
     let mut token_usage: Option<TokenUsage> = None;
+    let mut tool_calls = BTreeMap::<usize, ToolCallAccumulator>::new();
 
     if tx_event.send(Ok(ResponseEvent::Created)).await.is_err() {
         return;
@@ -87,12 +89,30 @@ async fn process_chat_completions_sse(
             if active_message && send_output_item_done(&tx_event, &text).await.is_err() {
                 return;
             }
+
+            let has_tool_calls = !tool_calls.is_empty();
+            for (index, tool_call) in tool_calls {
+                let item = match tool_call.into_response_item(index) {
+                    Ok(item) => item,
+                    Err(error) => {
+                        let _ = tx_event.send(Err(error)).await;
+                        return;
+                    }
+                };
+                if send_tool_call_done(&tx_event, item).await.is_err() {
+                    return;
+                }
+            }
+
             let response_id = response_id.unwrap_or_else(|| "chatcmpl-hcode".to_string());
             let _ = tx_event
                 .send(Ok(ResponseEvent::Completed {
                     response_id,
                     token_usage,
-                    end_turn: Some(true),
+                    // A function call is an intermediate sampling result. The
+                    // Codex turn loop must execute it, append the tool output,
+                    // and sample again before the user-facing turn is complete.
+                    end_turn: Some(!has_tool_calls),
                 }))
                 .await;
             return;
@@ -137,6 +157,13 @@ async fn process_chat_completions_sse(
                     return;
                 }
             }
+
+            for tool_call in choice.delta.tool_calls {
+                tool_calls
+                    .entry(tool_call.index)
+                    .or_default()
+                    .apply(tool_call);
+            }
         }
     }
 }
@@ -147,6 +174,20 @@ async fn send_output_item_done(
 ) -> Result<(), ()> {
     tx_event
         .send(Ok(ResponseEvent::OutputItemDone(assistant_message(text))))
+        .await
+        .map_err(|_| ())
+}
+
+async fn send_tool_call_done(
+    tx_event: &mpsc::Sender<Result<ResponseEvent, ApiError>>,
+    item: ResponseItem,
+) -> Result<(), ()> {
+    tx_event
+        .send(Ok(ResponseEvent::OutputItemAdded(item.clone())))
+        .await
+        .map_err(|_| ())?;
+    tx_event
+        .send(Ok(ResponseEvent::OutputItemDone(item)))
         .await
         .map_err(|_| ())
 }
@@ -163,6 +204,64 @@ fn assistant_message(text: &str) -> ResponseItem {
     }
 }
 
+#[derive(Debug, Default)]
+struct ToolCallAccumulator {
+    id: String,
+    name: String,
+    arguments: String,
+}
+
+impl ToolCallAccumulator {
+    fn apply(&mut self, delta: ChatCompletionsToolCallDelta) {
+        if let Some(id) = delta.id {
+            append_once(&mut self.id, &id);
+        }
+        if let Some(function) = delta.function {
+            if let Some(name) = function.name {
+                append_once(&mut self.name, &name);
+            }
+            if let Some(arguments) = function.arguments {
+                self.arguments.push_str(&arguments);
+            }
+        }
+    }
+
+    fn into_response_item(self, index: usize) -> Result<ResponseItem, ApiError> {
+        if self.name.is_empty() {
+            return Err(ApiError::Stream(format!(
+                "chat completion tool call at index {index} did not include a function name"
+            )));
+        }
+        let call_id = if self.id.is_empty() {
+            format!("call-hcode-{index}")
+        } else {
+            self.id
+        };
+        let arguments = if self.arguments.trim().is_empty() {
+            "{}".to_string()
+        } else {
+            self.arguments
+        };
+
+        Ok(ResponseItem::FunctionCall {
+            id: None,
+            name: self.name,
+            namespace: None,
+            arguments,
+            call_id,
+            internal_chat_message_metadata_passthrough: None,
+        })
+    }
+}
+
+fn append_once(target: &mut String, fragment: &str) {
+    if target.is_empty() {
+        target.push_str(fragment);
+    } else if target != fragment && !target.ends_with(fragment) {
+        target.push_str(fragment);
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct ChatCompletionsChunk {
     id: Option<String>,
@@ -176,11 +275,28 @@ struct ChatCompletionsChunk {
 struct ChatCompletionsChoice {
     #[serde(default)]
     delta: ChatCompletionsDelta,
+    #[allow(dead_code)]
+    finish_reason: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
 struct ChatCompletionsDelta {
     content: Option<String>,
+    #[serde(default)]
+    tool_calls: Vec<ChatCompletionsToolCallDelta>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ChatCompletionsToolCallDelta {
+    index: usize,
+    id: Option<String>,
+    function: Option<ChatCompletionsFunctionDelta>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ChatCompletionsFunctionDelta {
+    name: Option<String>,
+    arguments: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -221,5 +337,44 @@ impl From<ChatCompletionsUsage> for TokenUsage {
                 .unwrap_or_default(),
             total_tokens: value.total_tokens,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accumulates_streamed_tool_call_fragments() {
+        let mut accumulator = ToolCallAccumulator::default();
+        accumulator.apply(ChatCompletionsToolCallDelta {
+            index: 0,
+            id: Some("call_1".to_string()),
+            function: Some(ChatCompletionsFunctionDelta {
+                name: Some("update_plan".to_string()),
+                arguments: Some("{\"plan\":".to_string()),
+            }),
+        });
+        accumulator.apply(ChatCompletionsToolCallDelta {
+            index: 0,
+            id: None,
+            function: Some(ChatCompletionsFunctionDelta {
+                name: None,
+                arguments: Some("[]}".to_string()),
+            }),
+        });
+
+        let item = accumulator
+            .into_response_item(0)
+            .expect("tool call should be valid");
+        assert!(matches!(
+            item,
+            ResponseItem::FunctionCall {
+                name,
+                arguments,
+                call_id,
+                ..
+            } if name == "update_plan" && arguments == "{\"plan\":[]}" && call_id == "call_1"
+        ));
     }
 }

@@ -14,6 +14,11 @@ import {
   type DesktopUserSettings,
   writeDesktopSettings,
 } from "../desktopSettings";
+import {
+  applyExecutionModeToGeneral,
+  ExecutionModePicker,
+  executionModeFromGeneral,
+} from "../ExecutionModeSettings";
 import { useRegisterSettingsPageState } from "../SettingsWorkbench";
 import { useSettingsMutation } from "../useSettingsMutation";
 
@@ -24,18 +29,6 @@ const THEME_STYLE_LABELS: Record<ThemeStyle, { label: string; detail: string }> 
   carbon: { label: "Carbon", detail: "高对比黑白视觉" },
   amber: { label: "Amber", detail: "暖色提示与柔和背景" },
 };
-
-const approvalOptions: HCodeSelectOption<DesktopUserSettings["general"]["approvalPolicy"]>[] = [
-  { value: "untrusted", label: "始终请求批准", description: "外部写入、命令和联网操作均需要确认", badge: "严格" },
-  { value: "on-request", label: "风险操作时批准", description: "仅在 Runtime 判定需要时弹出审批", badge: "推荐" },
-  { value: "never", label: "不请求批准", description: "允许 Agent 直接执行高风险操作", badge: "高风险" },
-];
-
-const sandboxOptions: HCodeSelectOption<DesktopUserSettings["general"]["sandboxMode"]>[] = [
-  { value: "read-only", label: "只读", description: "只允许读取文件，不允许修改工作区" },
-  { value: "workspace-write", label: "工作区写入", description: "允许修改当前工作区，其他路径仍受限", badge: "推荐" },
-  { value: "danger-full-access", label: "完全访问", description: "允许访问工作区外文件和系统资源", badge: "高风险" },
-];
 
 const webSearchOptions: HCodeSelectOption<DesktopUserSettings["general"]["webSearch"]>[] = [
   { value: "disabled", label: "禁用", description: "任务不能使用 Web Search" },
@@ -84,6 +77,7 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
   const { loaded, savedSettings, setSavedSettings, settings, setSettings } = useDesktopSettingsDraft();
   const mutation = useSettingsMutation({ reload: runtime.refreshCapabilityState, defaultError: t("settings.mutation.failed") });
   const dirty = loaded && JSON.stringify(settings.general) !== JSON.stringify(savedSettings.general);
+  const executionMode = executionModeFromGeneral(settings.general);
   const languageOptions: HCodeSelectOption<LocalePreference>[] = [
     { value: "system", label: t("settings.general.language.system"), description: "跟随当前操作系统语言" },
     { value: "zh-CN", label: "简体中文", description: "中国大陆简体中文" },
@@ -153,10 +147,16 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
     </section>
 
     <section className="settings-field-group" data-setting-id="general.executionDefaults" tabIndex={-1}>
-      <header className="settings-card-header"><div><h2>任务安全默认值</h2><p>这些值会写入 HCode Runtime，作为新任务的默认审批、沙箱和联网策略。</p></div><span className="settings-card-symbol"><ShieldCheck size={18} /></span></header>
-      <div className="settings-control-grid">
-        <div className="settings-control-field"><span>{t("settings.general.approval")}</span><HCodeSelect value={settings.general.approvalPolicy} options={approvalOptions} onChange={(approvalPolicy) => setSettings((current) => ({ ...current, general: { ...current.general, approvalPolicy } }))} /></div>
-        <div className="settings-control-field"><span>{t("settings.general.sandbox")}</span><HCodeSelect value={settings.general.sandboxMode} options={sandboxOptions} onChange={(sandboxMode) => setSettings((current) => ({ ...current, general: { ...current.general, sandboxMode } }))} /></div>
+      <header className="settings-card-header"><div><h2>默认执行模式</h2><p>用一个模式同时控制新任务的审批行为和文件访问边界；更细的网络与目录规则在“权限与审批”中配置。</p></div><span className="settings-card-symbol"><ShieldCheck size={18} /></span></header>
+      <ExecutionModePicker
+        ariaLabel="默认执行模式"
+        value={executionMode}
+        onChange={(mode) => setSettings((current) => ({
+          ...current,
+          general: applyExecutionModeToGeneral(current.general, mode),
+        }))}
+      />
+      <div className="settings-control-grid settings-advanced-only" data-setting-id="permissions.network" tabIndex={-1}>
         <div className="settings-control-field settings-wide-control"><span>{t("settings.general.webSearch")}</span><HCodeSelect value={settings.general.webSearch} options={webSearchOptions} onChange={(webSearch) => setSettings((current) => ({ ...current, general: { ...current.general, webSearch } }))} /></div>
       </div>
     </section>

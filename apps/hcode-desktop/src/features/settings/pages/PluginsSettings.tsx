@@ -1,306 +1,292 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowUpCircle,
+  CheckCircle2,
+  Download,
+  Package,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Store,
+  Trash2,
+  X,
+} from "lucide-react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import type { PluginDetail } from "../../../generated/app-server/v2/PluginDetail";
 import type { PluginSource } from "../../../generated/app-server/v2/PluginSource";
 import type { PluginSummary } from "../../../generated/app-server/v2/PluginSummary";
-import { SettingsDataList } from "./SettingsDataList";
+import { InlineConfirmButton } from "../components/InlineConfirmButton";
+import {
+  filterPluginEntries,
+  pluginDescription,
+  pluginDisplayName,
+  pluginHasUpdate,
+  pluginPermissionPreview,
+  type PluginWorkbenchEntry,
+  type PluginWorkbenchFilter,
+} from "./pluginSettingsModel";
+import "../settingsPluginWorkbench.css";
 
 function pluginSourceLabel(source: PluginSource) {
-  if (source.type === "local") return `local ${source.path}`;
-  if (source.type === "git") return `git ${source.url}${source.refName ? `#${source.refName}` : ""}`;
-  if (source.type === "npm") return `npm ${source.package}${source.version ? `@${source.version}` : ""}`;
-  return "remote marketplace";
-}
-
-function pluginDescription(plugin: PluginSummary) {
-  return plugin.interface?.shortDescription ??
-    plugin.interface?.longDescription ??
-    plugin.interface?.category ??
-    "插件未返回描述";
+  if (source.type === "local") return source.path;
+  if (source.type === "git") return `${source.url}${source.refName ? `#${source.refName}` : ""}`;
+  if (source.type === "npm") return `${source.package}${source.version ? `@${source.version}` : ""}`;
+  return "远程 Marketplace";
 }
 
 function pluginVersion(plugin: PluginSummary) {
-  if (plugin.localVersion && plugin.version && plugin.localVersion !== plugin.version) {
-    return `${plugin.localVersion} / remote ${plugin.version}`;
-  }
-
-  return plugin.localVersion ?? plugin.version ?? "no version";
+  if (pluginHasUpdate(plugin)) return `${plugin.localVersion} → ${plugin.version}`;
+  return plugin.localVersion ?? plugin.version ?? "未返回版本";
 }
+
+const filterLabels: Record<PluginWorkbenchFilter, string> = {
+  installed: "已安装",
+  updates: "可更新",
+  recommended: "推荐",
+  marketplace: "Marketplace",
+};
 
 export function PluginsSettings({ runtime }: { runtime: AppServerRuntimeController }) {
   const marketplaces = runtime.plugins?.marketplaces ?? [];
-  const plugins = runtime.plugins?.marketplaces.flatMap((marketplace) =>
+  const entries = useMemo<PluginWorkbenchEntry[]>(() => marketplaces.flatMap((marketplace) =>
     marketplace.plugins.map((plugin) => ({ marketplaceName: marketplace.name, marketplacePath: marketplace.path, plugin })),
-  ) ?? [];
-  const installedCount = plugins.filter(({ plugin }) => plugin.installed).length;
-  const enabledCount = plugins.filter(({ plugin }) => plugin.enabled).length;
-  const featuredIds = new Set(runtime.plugins?.featuredPluginIds ?? []);
-  const [operationState, setOperationState] = useState<string | null>(null);
+  ), [marketplaces]);
+  const featuredIds = useMemo(() => new Set(runtime.plugins?.featuredPluginIds ?? []), [runtime.plugins?.featuredPluginIds]);
+  const [filter, setFilter] = useState<PluginWorkbenchFilter>("installed");
+  const [query, setQuery] = useState("");
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [pluginDetail, setPluginDetail] = useState<PluginDetail | null>(null);
+  const [pendingInstall, setPendingInstall] = useState<PluginWorkbenchEntry | null>(null);
   const [marketplaceSource, setMarketplaceSource] = useState("");
   const [marketplaceRef, setMarketplaceRef] = useState("");
+  const [operationState, setOperationState] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  const visibleEntries = useMemo(
+    () => filterPluginEntries(entries, filter, query, featuredIds),
+    [entries, featuredIds, filter, query],
+  );
+  const selectedEntry = entries.find((entry) => `${entry.marketplaceName}:${entry.plugin.id}` === selectedKey) ?? null;
+  const installedCount = entries.filter(({ plugin }) => plugin.installed).length;
+  const updatesCount = entries.filter(({ plugin }) => pluginHasUpdate(plugin)).length;
+  const enabledCount = entries.filter(({ plugin }) => plugin.enabled).length;
+
+  async function refresh() {
+    setOperationState("正在刷新插件状态…");
+    try {
+      await runtime.refreshCapabilityState();
+      setOperationState("插件状态已刷新");
+    } catch (error) {
+      setOperationState(error instanceof Error ? error.message : "刷新插件状态失败");
+    }
+  }
 
   async function addMarketplace() {
     const source = marketplaceSource.trim();
-    if (!source) {
-      setOperationState("Marketplace source 不能为空");
-      return;
-    }
-
-    setOperationState(`正在添加 marketplace：${source}`);
+    if (!source) return setOperationState("请输入 Marketplace 地址、Git URL 或本地路径");
+    setBusyKey("marketplace:add");
     try {
-      const response = await runtime.addMarketplace({
-        refName: marketplaceRef.trim() || null,
-        source,
-        sparsePaths: null,
-      });
+      const response = await runtime.addMarketplace({ refName: marketplaceRef.trim() || null, source, sparsePaths: null });
+      await runtime.refreshCapabilityState();
+      setMarketplaceSource("");
+      setMarketplaceRef("");
       setOperationState(`Marketplace ${response.alreadyAdded ? "已存在" : "已添加"}：${response.marketplaceName}`);
     } catch (error) {
-      setOperationState(error instanceof Error ? error.message : "添加 marketplace 失败");
+      setOperationState(error instanceof Error ? error.message : "添加 Marketplace 失败");
+    } finally {
+      setBusyKey(null);
     }
   }
 
   async function removeMarketplace(marketplaceName: string) {
-    setOperationState(`正在移除 marketplace：${marketplaceName}`);
+    setBusyKey(`marketplace:${marketplaceName}`);
     try {
       const response = await runtime.removeMarketplace({ marketplaceName });
+      await runtime.refreshCapabilityState();
       setOperationState(`已移除 ${response.marketplaceName}`);
     } catch (error) {
-      setOperationState(error instanceof Error ? error.message : "移除 marketplace 失败");
+      setOperationState(error instanceof Error ? error.message : "移除 Marketplace 失败");
+    } finally {
+      setBusyKey(null);
     }
   }
 
   async function upgradeMarketplace(marketplaceName: string | null) {
-    setOperationState(marketplaceName ? `正在升级 marketplace：${marketplaceName}` : "正在升级全部 marketplace...");
+    const key = marketplaceName ? `marketplace:${marketplaceName}` : "marketplace:all";
+    setBusyKey(key);
     try {
       const response = await runtime.upgradeMarketplace({ marketplaceName });
-      setOperationState(`升级完成：${response.upgradedRoots.length} roots，${response.errors.length} errors`);
+      await runtime.refreshCapabilityState();
+      setOperationState(`升级完成：${response.upgradedRoots.length} 个来源，${response.errors.length} 个错误`);
     } catch (error) {
-      setOperationState(error instanceof Error ? error.message : "升级 marketplace 失败");
+      setOperationState(error instanceof Error ? error.message : "升级 Marketplace 失败");
+    } finally {
+      setBusyKey(null);
     }
   }
 
-  async function readPlugin(marketplaceName: string, marketplacePath: string | null, plugin: PluginSummary) {
-    setOperationState(`正在读取 plugin：${plugin.name}`);
+  async function selectPlugin(entry: PluginWorkbenchEntry) {
+    const key = `${entry.marketplaceName}:${entry.plugin.id}`;
+    setSelectedKey(key);
+    setPluginDetail(null);
+    setBusyKey(`detail:${key}`);
     try {
       const response = await runtime.readPlugin({
-        marketplacePath,
-        pluginName: plugin.name,
-        remoteMarketplaceName: marketplacePath ? null : marketplaceName,
+        marketplacePath: entry.marketplacePath,
+        pluginName: entry.plugin.name,
+        remoteMarketplaceName: entry.marketplacePath ? null : entry.marketplaceName,
       });
       setPluginDetail(response.plugin);
-      setOperationState(`已读取 ${response.plugin.summary.name}`);
+      setOperationState(null);
     } catch (error) {
-      setOperationState(error instanceof Error ? error.message : "读取 plugin 失败");
+      setOperationState(error instanceof Error ? error.message : "读取插件详情失败");
+    } finally {
+      setBusyKey(null);
     }
   }
 
-  async function installPlugin(marketplaceName: string, marketplacePath: string | null, plugin: PluginSummary) {
-    setOperationState(`正在安装 plugin：${plugin.name}`);
+  async function installPlugin(entry: PluginWorkbenchEntry) {
+    const key = `plugin:${entry.plugin.id}`;
+    setBusyKey(key);
     try {
       const response = await runtime.installPlugin({
-        marketplacePath,
-        pluginName: plugin.name,
-        remoteMarketplaceName: marketplacePath ? null : marketplaceName,
+        marketplacePath: entry.marketplacePath,
+        pluginName: entry.plugin.name,
+        remoteMarketplaceName: entry.marketplacePath ? null : entry.marketplaceName,
       });
-      setOperationState(`安装请求已完成，auth policy: ${response.authPolicy}，需认证 app: ${response.appsNeedingAuth.length}`);
+      await runtime.refreshCapabilityState();
+      setPendingInstall(null);
+      setOperationState(response.appsNeedingAuth.length
+        ? `插件已安装，仍有 ${response.appsNeedingAuth.length} 个应用需要认证`
+        : `插件 ${pluginDisplayName(entry.plugin)} 已安装`);
     } catch (error) {
-      setOperationState(error instanceof Error ? error.message : "安装 plugin 失败");
+      setOperationState(error instanceof Error ? error.message : "安装插件失败");
+    } finally {
+      setBusyKey(null);
     }
   }
 
   async function uninstallPlugin(plugin: PluginSummary) {
-    setOperationState(`正在卸载 plugin：${plugin.name}`);
+    setBusyKey(`plugin:${plugin.id}`);
     try {
       await runtime.uninstallPlugin({ pluginId: plugin.id });
-      setOperationState(`已卸载 ${plugin.name}`);
-      if (pluginDetail?.summary.id === plugin.id) {
+      await runtime.refreshCapabilityState();
+      if (selectedEntry?.plugin.id === plugin.id) {
+        setSelectedKey(null);
         setPluginDetail(null);
       }
+      setOperationState(`插件 ${pluginDisplayName(plugin)} 已卸载`);
     } catch (error) {
-      setOperationState(error instanceof Error ? error.message : "卸载 plugin 失败");
+      setOperationState(error instanceof Error ? error.message : "卸载插件失败");
+    } finally {
+      setBusyKey(null);
     }
   }
 
+  const permissionPreview = pendingInstall ? pluginPermissionPreview(
+    pluginDetail?.summary.id === pendingInstall.plugin.id ? pluginDetail : null,
+    pendingInstall.plugin,
+  ) : null;
+
   return (
-    <div className="settings-form-surface">
-      <section className="settings-field-group">
-        <h2>Plugin runtime summary</h2>
-        <div className="settings-metric-grid">
-          <div>
-            <span>Marketplaces</span>
-            <strong>{marketplaces.length}</strong>
-          </div>
-          <div>
-            <span>Plugins</span>
-            <strong>{plugins.length}</strong>
-          </div>
-          <div>
-            <span>Installed</span>
-            <strong>{installedCount}</strong>
-          </div>
-          <div>
-            <span>Enabled</span>
-            <strong>{enabledCount}</strong>
-          </div>
+    <div className="settings-form-surface settings-plugin-workbench" data-setting-id="plugins.catalog" tabIndex={-1}>
+      <section className="settings-plugin-overview">
+        <div>
+          <span className="settings-plugin-overview-icon"><Package size={22} /></span>
+          <div><h2>插件与扩展</h2><p>安装并管理为 HCode 提供 Skills、Hooks、MCP 和应用连接的扩展。</p></div>
         </div>
-        {runtime.errors["plugin/list"] ? <p className="integration-note">{runtime.errors["plugin/list"]}</p> : null}
+        <button type="button" className="settings-secondary-action" disabled={busyKey !== null} onClick={() => void refresh()}><RefreshCw size={15} />刷新状态</button>
       </section>
 
-      <SettingsDataList
-        title="Plugin marketplaces"
-        emptyLabel={runtime.errors["plugin/list"] ?? "app-server 返回 0 个 marketplace。"}
-        items={marketplaces.map((marketplace) => ({
-          id: marketplace.name,
-          label: marketplace.interface?.displayName ?? marketplace.name,
-          meta: marketplace.path ?? "remote catalog",
-          status: `${marketplace.plugins.length} plugins`,
-          details: [
-            `Name: ${marketplace.name}`,
-            `Path: ${marketplace.path ?? "not local"}`,
-          ],
-        }))}
-      />
+      <section className="settings-plugin-metrics" aria-label="插件状态摘要">
+        <div><span>已安装</span><strong>{installedCount}</strong></div>
+        <div><span>已启用</span><strong>{enabledCount}</strong></div>
+        <div><span>可更新</span><strong>{updatesCount}</strong></div>
+        <div><span>插件来源</span><strong>{marketplaces.length}</strong></div>
+      </section>
 
-      <section className="settings-field-group">
-        <header className="settings-card-header">
-          <div>
-            <h2>Marketplace 操作</h2>
-            <p>插件源管理走真实 <code>marketplace/add</code>、<code>marketplace/remove</code>、<code>marketplace/upgrade</code>。</p>
+      <section className="settings-plugin-catalog">
+        <header className="settings-plugin-catalog-toolbar">
+          <div className="settings-plugin-tabs" role="tablist" aria-label="插件分类">
+            {(Object.keys(filterLabels) as PluginWorkbenchFilter[]).map((item) => (
+              <button key={item} type="button" role="tab" aria-selected={filter === item} className={filter === item ? "is-active" : ""} onClick={() => setFilter(item)}>
+                {filterLabels[item]}{item === "updates" && updatesCount ? <span>{updatesCount}</span> : null}
+              </button>
+            ))}
           </div>
-          <button type="button" onClick={() => void upgradeMarketplace(null)}>升级全部</button>
+          <label className="settings-plugin-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索插件、能力或来源" /></label>
         </header>
-        <div className="settings-inline-form">
-          <label>
-            <span>Source</span>
-            <input value={marketplaceSource} onChange={(event) => setMarketplaceSource(event.target.value)} />
-          </label>
-          <label>
-            <span>Ref</span>
-            <input value={marketplaceRef} onChange={(event) => setMarketplaceRef(event.target.value)} />
-          </label>
-          <button type="button" onClick={() => void addMarketplace()}>添加源</button>
-        </div>
-        <div className="settings-data-list">
-          {marketplaces.map((marketplace) => (
-            <article className="settings-data-row" key={`${marketplace.name}:marketplace-actions`}>
-              <div>
-                <strong>{marketplace.interface?.displayName ?? marketplace.name}</strong>
-                <p>{marketplace.path ?? "remote catalog"} · {marketplace.plugins.length} plugins</p>
-              </div>
-              <div className="settings-row-actions">
-                <button type="button" onClick={() => void upgradeMarketplace(marketplace.name)}>升级</button>
-                <button type="button" onClick={() => void removeMarketplace(marketplace.name)}>移除</button>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
 
-      <SettingsDataList
-        title="Plugins"
-        emptyLabel={runtime.errors["plugin/list"] ?? "app-server 返回 0 个 plugin。"}
-        items={plugins.map(({ marketplaceName, plugin }) => ({
-          id: `${marketplaceName}:${plugin.id}`,
-          label: plugin.interface?.displayName ?? plugin.name,
-          meta: pluginDescription(plugin),
-          status: plugin.installed ? (plugin.enabled ? "enabled" : "installed") : plugin.installPolicy,
-          details: [
-            `Marketplace: ${marketplaceName}`,
-            `Version: ${pluginVersion(plugin)}`,
-            `Source: ${pluginSourceLabel(plugin.source)}`,
-            `Availability: ${plugin.availability}`,
-            `Install policy: ${plugin.installPolicy}`,
-            `Auth policy: ${plugin.authPolicy}`,
-          ],
-          badges: [
-            plugin.source.type,
-            plugin.installed ? "installed" : "not installed",
-            plugin.enabled ? "enabled" : "disabled",
-            ...(featuredIds.has(plugin.id) ? ["featured"] : []),
-            ...(plugin.interface?.capabilities ?? []).slice(0, 4),
-          ],
-        }))}
-      />
-
-      <section className="settings-field-group">
-        <header className="settings-card-header">
-          <div>
-            <h2>Plugin 操作</h2>
-            <p>
-              读取、安装、卸载都调用真实 <code>plugin/read</code>、<code>plugin/install</code>、
-              <code>plugin/uninstall</code>。
-            </p>
+        <div className="settings-plugin-layout">
+          <div className="settings-plugin-list" role="list">
+            {visibleEntries.length ? visibleEntries.map((entry) => {
+              const key = `${entry.marketplaceName}:${entry.plugin.id}`;
+              const selected = key === selectedKey;
+              return (
+                <button key={key} type="button" role="listitem" className={`settings-plugin-card${selected ? " is-selected" : ""}`} onClick={() => void selectPlugin(entry)}>
+                  <span className="settings-plugin-card-icon"><Package size={18} /></span>
+                  <span className="settings-plugin-card-copy">
+                    <span><strong>{pluginDisplayName(entry.plugin)}</strong>{featuredIds.has(entry.plugin.id) ? <em>推荐</em> : null}</span>
+                    <small>{pluginDescription(entry.plugin)}</small>
+                    <span className="settings-plugin-card-meta"><span>{entry.marketplaceName}</span><span>{pluginVersion(entry.plugin)}</span><span>{entry.plugin.installed ? (entry.plugin.enabled ? "已启用" : "已安装") : "未安装"}</span></span>
+                  </span>
+                  {pluginHasUpdate(entry.plugin) ? <ArrowUpCircle size={17} className="settings-plugin-update-icon" /> : entry.plugin.installed ? <CheckCircle2 size={17} /> : <Download size={17} />}
+                </button>
+              );
+            }) : <div className="settings-plugin-empty"><Store size={28} /><strong>没有匹配的插件</strong><p>切换分类、清除搜索，或添加新的 Marketplace 来源。</p></div>}
           </div>
-          <span className="settings-state-pill">{runtime.connection.status}</span>
-        </header>
-        {operationState ? <p className="integration-note">{operationState}</p> : null}
-        <div className="settings-data-list">
-          {plugins.map(({ marketplaceName, marketplacePath, plugin }) => (
-            <article className="settings-data-row" key={`${marketplaceName}:${plugin.id}:actions`}>
-              <div>
-                <strong>{plugin.interface?.displayName ?? plugin.name}</strong>
-                <p>{marketplaceName} · {plugin.installed ? "installed" : plugin.installPolicy}</p>
-              </div>
-              <div className="settings-row-actions">
-                <button type="button" onClick={() => void readPlugin(marketplaceName, marketplacePath, plugin)}>
-                  详情
-                </button>
-                <button type="button" onClick={() => void installPlugin(marketplaceName, marketplacePath, plugin)}>
-                  安装
-                </button>
-                <button type="button" onClick={() => void uninstallPlugin(plugin)}>
-                  卸载
-                </button>
-              </div>
-            </article>
-          ))}
+
+          <aside className="settings-plugin-detail" aria-label="插件详情">
+            {selectedEntry ? (
+              <>
+                <header><div><span>{selectedEntry.marketplaceName}</span><h3>{pluginDisplayName(selectedEntry.plugin)}</h3><p>{pluginDescription(selectedEntry.plugin)}</p></div><button type="button" aria-label="关闭插件详情" onClick={() => { setSelectedKey(null); setPluginDetail(null); }}><X size={16} /></button></header>
+                <dl>
+                  <div><dt>版本</dt><dd>{pluginVersion(selectedEntry.plugin)}</dd></div>
+                  <div><dt>来源</dt><dd>{pluginSourceLabel(selectedEntry.plugin.source)}</dd></div>
+                  <div><dt>安装策略</dt><dd>{selectedEntry.plugin.installPolicy}</dd></div>
+                  <div><dt>认证策略</dt><dd>{selectedEntry.plugin.authPolicy}</dd></div>
+                </dl>
+                <div className="settings-plugin-capabilities">
+                  {(selectedEntry.plugin.interface?.capabilities ?? []).map((capability) => <span key={capability}>{capability}</span>)}
+                  {pluginDetail ? <><span>{pluginDetail.skills.length} Skills</span><span>{pluginDetail.hooks.length} Hooks</span><span>{pluginDetail.mcpServers.length} MCP</span><span>{pluginDetail.apps.length} Apps</span></> : null}
+                </div>
+                {busyKey === `detail:${selectedKey}` ? <p className="settings-plugin-loading">正在读取完整清单…</p> : null}
+                <div className="settings-plugin-detail-actions">
+                  {selectedEntry.plugin.installed ? <InlineConfirmButton label={pluginHasUpdate(selectedEntry.plugin) ? "更新" : "重新安装"} confirmLabel="确认安装" disabled={busyKey !== null} onConfirm={() => setPendingInstall(selectedEntry)} /> : <button type="button" disabled={busyKey !== null} onClick={() => setPendingInstall(selectedEntry)}><Download size={15} />安装</button>}
+                  {selectedEntry.plugin.installed ? <InlineConfirmButton label="卸载" confirmLabel="确认卸载" disabled={busyKey !== null} onConfirm={() => void uninstallPlugin(selectedEntry.plugin)} /> : null}
+                </div>
+              </>
+            ) : <div className="settings-plugin-empty is-detail"><Package size={28} /><strong>选择一个插件</strong><p>查看版本、来源、权限影响以及安装内容。</p></div>}
+          </aside>
         </div>
       </section>
 
-      <SettingsDataList
-        title="Plugin detail"
-        emptyLabel="尚未读取 plugin 详情。"
-        items={pluginDetail ? [
-          {
-            id: pluginDetail.summary.id,
-            label: pluginDetail.summary.interface?.displayName ?? pluginDetail.summary.name,
-            meta: pluginDetail.description ?? pluginDescription(pluginDetail.summary),
-            status: pluginDetail.summary.installed ? "installed" : pluginDetail.summary.installPolicy,
-            details: [
-              `Marketplace: ${pluginDetail.marketplaceName}`,
-              `Skills: ${pluginDetail.skills.length}`,
-              `Hooks: ${pluginDetail.hooks.length}`,
-              `Apps: ${pluginDetail.apps.length}`,
-              `App templates: ${pluginDetail.appTemplates.length}`,
-              `MCP servers: ${pluginDetail.mcpServers.join(", ") || "none"}`,
-              `Share URL: ${pluginDetail.shareUrl ?? "未返回"}`,
-            ],
-            badges: [
-              pluginDetail.summary.source.type,
-              pluginDetail.summary.authPolicy,
-              ...pluginDetail.summary.keywords.slice(0, 4),
-            ],
-          },
-        ] : []}
-      />
+      <section className="settings-plugin-sources" data-setting-id="plugins.marketplace" tabIndex={-1}>
+        <header><div><h2>Marketplace 来源</h2><p>管理官方、团队 Git 仓库、本地目录或 npm 插件源。</p></div><button type="button" disabled={busyKey !== null} onClick={() => void upgradeMarketplace(null)}><RefreshCw size={15} />升级全部来源</button></header>
+        <div className="settings-plugin-source-form">
+          <label><span>来源地址</span><input value={marketplaceSource} onChange={(event) => setMarketplaceSource(event.target.value)} placeholder="Git URL、npm 标识或本地路径" /></label>
+          <label><span>分支 / Tag</span><input value={marketplaceRef} onChange={(event) => setMarketplaceRef(event.target.value)} placeholder="可选" /></label>
+          <button type="button" disabled={busyKey !== null} onClick={() => void addMarketplace()}><Plus size={15} />添加来源</button>
+        </div>
+        <div className="settings-plugin-source-list">
+          {marketplaces.map((marketplace) => <article key={marketplace.name}><span className="settings-plugin-source-icon"><Store size={16} /></span><div><strong>{marketplace.interface?.displayName ?? marketplace.name}</strong><p>{marketplace.path ?? "远程目录"} · {marketplace.plugins.length} 个插件</p></div><div><button type="button" disabled={busyKey !== null} onClick={() => void upgradeMarketplace(marketplace.name)}><RefreshCw size={14} />升级</button><InlineConfirmButton label="移除" confirmLabel="确认移除" disabled={busyKey !== null} onConfirm={() => void removeMarketplace(marketplace.name)} /></div></article>)}
+        </div>
+      </section>
 
-      {runtime.plugins?.marketplaceLoadErrors.length ? (
-        <SettingsDataList
-          title="Marketplace load errors"
-          emptyLabel="没有 marketplace 加载错误。"
-          items={runtime.plugins.marketplaceLoadErrors.map((error) => ({
-            id: `${error.marketplacePath}:${error.message}`,
-            label: error.marketplacePath,
-            meta: error.message,
-            status: "load failed",
-          }))}
-        />
-      ) : null}
+      {operationState ? <p className={`settings-plugin-feedback${/失败|错误|不能为空/.test(operationState) ? " is-error" : ""}`}>{/失败|错误|不能为空/.test(operationState) ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />}{operationState}</p> : null}
+      {runtime.errors["plugin/list"] ? <p className="settings-plugin-feedback is-error"><AlertTriangle size={15} />{runtime.errors["plugin/list"]}</p> : null}
 
-      <p className="integration-note">
-        当前页面通过真实 app-server 读取 marketplace、plugin 详情，并执行安装和卸载操作。
-      </p>
+      {pendingInstall && permissionPreview ? <div className="settings-plugin-install-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setPendingInstall(null); }}><section className="settings-plugin-install-dialog" role="dialog" aria-modal="true" aria-label="插件安装确认">
+        <header><span><ShieldCheck size={20} /></span><div><small>安装前检查</small><h2>{pluginDisplayName(pendingInstall.plugin)}</h2><p>确认插件来源、能力和需要注册的运行时组件。</p></div><button type="button" aria-label="关闭" onClick={() => setPendingInstall(null)}><X size={17} /></button></header>
+        <div className="settings-plugin-install-source"><span>来源</span><strong>{pluginSourceLabel(pendingInstall.plugin.source)}</strong><span>认证</span><strong>{permissionPreview.authRequired ? permissionPreview.authPolicy : "不需要额外认证"}</strong></div>
+        <div className="settings-plugin-install-impact">
+          <div><strong>{permissionPreview.skills}</strong><span>Skills</span></div><div><strong>{permissionPreview.hooks}</strong><span>Hooks</span></div><div><strong>{permissionPreview.mcpServers}</strong><span>MCP</span></div><div><strong>{permissionPreview.apps}</strong><span>Apps</span></div>
+        </div>
+        {permissionPreview.authRequired ? <p className="settings-plugin-install-warning"><AlertTriangle size={15} />安装后仍需完成应用认证，相关能力才会可用。</p> : null}
+        <footer><button type="button" className="settings-secondary-action" onClick={() => setPendingInstall(null)}>取消</button><button type="button" disabled={busyKey !== null} onClick={() => void installPlugin(pendingInstall)}><Download size={15} />确认安装</button></footer>
+      </section></div> : null}
     </div>
   );
 }

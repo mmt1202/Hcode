@@ -10,19 +10,41 @@ import {
 function plugin(overrides: Partial<PluginSummary> = {}): PluginSummary {
   return {
     id: "demo",
+    remotePluginId: null,
     name: "demo",
     installed: false,
     enabled: false,
     version: "1.0.0",
     localVersion: null,
-    availability: "available",
-    installPolicy: "allowed",
-    authPolicy: "none",
+    availability: "AVAILABLE",
+    installPolicy: "AVAILABLE",
+    authPolicy: "ON_INSTALL",
     keywords: [],
-    source: { type: "npm", package: "demo", version: "1.0.0" },
-    interface: { displayName: "Demo", shortDescription: "示例插件", longDescription: null, category: "tools", capabilities: ["skills"] },
+    shareContext: null,
+    source: { type: "npm", package: "demo", version: "1.0.0", registry: null },
+    interface: {
+      displayName: "Demo",
+      shortDescription: "示例插件",
+      longDescription: null,
+      developerName: null,
+      category: "tools",
+      capabilities: ["skills"],
+      websiteUrl: null,
+      privacyPolicyUrl: null,
+      termsOfServiceUrl: null,
+      defaultPrompt: null,
+      brandColor: null,
+      composerIcon: null,
+      composerIconUrl: null,
+      logo: null,
+      logoDark: null,
+      logoUrl: null,
+      logoUrlDark: null,
+      screenshots: [],
+      screenshotUrls: [],
+    },
     ...overrides,
-  } as PluginSummary;
+  };
 }
 
 function entry(item: PluginSummary): PluginWorkbenchEntry {
@@ -46,13 +68,23 @@ describe("plugin settings model", () => {
   });
 
   it("searches names, descriptions and capabilities", () => {
-    const item = entry(plugin({ name: "reviewer", interface: { displayName: "代码审查", shortDescription: "检查风险", longDescription: null, category: "quality", capabilities: ["hooks"] } }));
+    const current = plugin();
+    const item = entry(plugin({
+      name: "reviewer",
+      interface: current.interface ? {
+        ...current.interface,
+        displayName: "代码审查",
+        shortDescription: "检查风险",
+        category: "quality",
+        capabilities: ["hooks"],
+      } : null,
+    }));
     expect(filterPluginEntries([item], "marketplace", "审查", new Set())).toHaveLength(1);
     expect(filterPluginEntries([item], "marketplace", "hooks", new Set())).toHaveLength(1);
   });
 
   it("summarizes permissions from details", () => {
-    const summary = plugin({ authPolicy: "required" });
+    const summary = plugin({ authPolicy: "ON_USE" });
     const preview = pluginPermissionPreview({
       summary,
       description: null,
@@ -66,6 +98,7 @@ describe("plugin settings model", () => {
       shareUrl: null,
     }, summary);
     expect(preview.authRequired).toBe(true);
+    expect(preview.authPolicy).toBe("ON_USE");
     expect(preview.skills).toBe(1);
     expect(preview.hooks).toBe(2);
     expect(preview.mcpServers).toBe(1);

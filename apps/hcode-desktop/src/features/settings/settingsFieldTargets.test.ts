@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { settingsFieldDefinitions } from "./settingsSchema";
-import { settingsFieldTargetIds, settingsFieldTargetSelector } from "./settingsFieldTargets";
+import { findSettingsFieldTarget, settingsFieldTargetIds, settingsFieldTargetSelector } from "./settingsFieldTargets";
 
 const phaseTwoPages = new Set([
   "plugins",
@@ -14,6 +14,10 @@ const phaseTwoPages = new Set([
   "licenses",
   "version",
 ]);
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
 
 describe("settings field targets", () => {
   it("provides a stable target for every phase-two field", () => {
@@ -29,5 +33,22 @@ describe("settings field targets", () => {
     for (const fieldId of settingsFieldTargetIds()) {
       expect(knownIds.has(fieldId), fieldId).toBe(true);
     }
+  });
+
+  it("prefers the real workbench region over the search-location banner", () => {
+    document.body.innerHTML = `
+      <section data-setting-id="plugins.installed" id="search-banner"></section>
+      <section class="settings-plugin-catalog" id="plugin-workbench"></section>
+    `;
+    expect(findSettingsFieldTarget("plugins.installed")?.id).toBe("plugin-workbench");
+  });
+
+  it("falls back to an explicit data-setting-id for pages without a mapped selector", () => {
+    document.body.innerHTML = `<section data-setting-id="general.language" id="language-setting"></section>`;
+    expect(findSettingsFieldTarget("general.language")?.id).toBe("language-setting");
+  });
+
+  it("returns null when neither a mapping target nor explicit anchor exists", () => {
+    expect(findSettingsFieldTarget("plugins.installed")).toBeNull();
   });
 });

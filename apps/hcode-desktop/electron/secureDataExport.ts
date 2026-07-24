@@ -24,6 +24,7 @@ function writeJsonAtomic(path: string, value: unknown) {
   const backup = `${path}.${nonce}.bak`;
   const hadExistingFile = existsSync(path);
   let backupCreated = false;
+  let committed = false;
   try {
     writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { encoding: "utf8", flag: "wx" });
     if (hadExistingFile) {
@@ -31,13 +32,21 @@ function writeJsonAtomic(path: string, value: unknown) {
       backupCreated = true;
     }
     renameSync(temporary, path);
-    rmSync(backup, { force: true });
+    committed = true;
   } catch (error) {
     rmSync(temporary, { force: true });
-    if (backupCreated && !existsSync(path) && existsSync(backup)) renameSync(backup, path);
+    if (backupCreated && !existsSync(path) && existsSync(backup)) {
+      try {
+        renameSync(backup, path);
+        backupCreated = false;
+      } catch {
+        // Keep the backup on disk. Deleting it here would destroy the user's last
+        // known-good export after both the commit and recovery steps failed.
+      }
+    }
     throw error;
   } finally {
-    rmSync(backup, { force: true });
+    if (committed) rmSync(backup, { force: true });
   }
 }
 

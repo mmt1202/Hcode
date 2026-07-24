@@ -39,7 +39,7 @@
     "hcode-desktop:release:preflight": "node ./apps/hcode-desktop/scripts/release/preflight.mjs",
     "hcode-desktop:typecheck": "pnpm --filter ./apps/hcode-desktop typecheck",
     "hcode-desktop:test": "pnpm --filter ./apps/hcode-desktop test",
-    "write-hooks-schema": "cargo run --manifest-path ./codex-rs/Cargo.toml -p codex-hooks --bin write_hooks_schema_fixtures"
+    "write-hooks-schema": "node ./scripts/hcode-rust.mjs hooks-schema"
   },
   "devDependencies": {
     "prettier": "^3.5.3"

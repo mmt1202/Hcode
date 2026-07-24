@@ -55,7 +55,7 @@ cargo hcode-test
 项目锁定 Rust `1.97.1`，并关闭开发增量编译，以规避 Windows 上 Rust 1.95 的增量元数据编码 ICE。第一次拉取修复后执行：
 
 ```powershell
-rustup toolchain install 1.97.1-x86_64-pc-windows-msvc --component clippy rustfmt rust-src
+rustup toolchain install 1.97.1-x86_64-pc-windows-msvc --component clippy --component rustfmt --component rust-src
 pnpm hcode:clean
 pnpm hcode:build
 ```

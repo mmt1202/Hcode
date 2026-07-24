@@ -1,11 +1,15 @@
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
 import { useT } from "../i18n/i18n";
 import { settingsPageDescription, settingsPageLabel } from "./settingsCatalogI18n";
+import { originInfoForField } from "./settingsOrigin";
+import {
+  SETTINGS_RESTART_LABELS,
+  SETTINGS_SCOPE_LABELS,
+  type SettingsFieldDefinition,
+} from "./settingsSchema";
 import type { SettingsPageDefinition } from "./settingsTypes";
 import { SettingsPageIcon, settingsToneForPage } from "./settingsVisuals";
-import { ModelProviderSettings } from "./pages/ModelProviderSettings";
-import { ProviderModelIntelligence } from "./pages/ProviderModelIntelligence";
-import { ProviderRuntimeRestartCard } from "./pages/ProviderRuntimeRestartCard";
+import { useSettingsWorkbench } from "./SettingsWorkbench";
 import { PluginsSettings } from "./pages/PluginsSettings";
 import { SkillsSettings } from "./pages/SkillsSettings";
 import {
@@ -18,11 +22,10 @@ import {
   AppearancePreferencesSettings,
   GeneralPreferencesSettings,
 } from "./pages/GeneralAppearanceSettings";
-import {
-  KeyboardPreferencesSettings,
-  PermissionsPreferencesSettings,
-  ProviderSecretsSummary,
-} from "./pages/KeyboardSecuritySettings";
+import { KeyboardPreferencesSettings } from "./pages/KeyboardSecuritySettings";
+import { ModelSettingsWorkbench } from "./pages/ModelSettingsWorkbench";
+import { NotificationSettings } from "./pages/NotificationSettings";
+import { PermissionsPreferencesSettings } from "./pages/PermissionsPreferencesSettings";
 import { McpManagementSettings } from "./pages/McpManagementSettings";
 import { BotManagementSettings } from "./pages/BotManagementSettings";
 import { HooksManagementSettings } from "./pages/HooksManagementSettings";
@@ -36,12 +39,16 @@ export function SettingsPage({
   onOpenWorkspace,
   page,
   runtime,
+  selectedField,
 }: {
   onOpenWorkspace: (cwd: string | null, view?: string) => void;
   page: SettingsPageDefinition;
   runtime: AppServerRuntimeController;
+  selectedField?: SettingsFieldDefinition | null;
 }) {
   const t = useT();
+  const { advancedMode, activeScope } = useSettingsWorkbench();
+  const selectedOrigin = originInfoForField(selectedField, runtime.config?.origins);
   const content = (() => {
     switch (page.id) {
       case "general":
@@ -50,15 +57,10 @@ export function SettingsPage({
         return <AppearancePreferencesSettings />;
       case "keyboard":
         return <KeyboardPreferencesSettings />;
+      case "notifications":
+        return <NotificationSettings />;
       case "models":
-        return (
-          <div className="settings-form-surface">
-            <ModelProviderSettings runtime={runtime} />
-            <ProviderRuntimeRestartCard runtime={runtime} />
-            <ProviderModelIntelligence runtime={runtime} />
-            <ProviderSecretsSummary runtime={runtime} />
-          </div>
-        );
+        return <ModelSettingsWorkbench runtime={runtime} selectedFieldId={selectedField?.id} />;
       case "permissions":
         return <PermissionsPreferencesSettings runtime={runtime} />;
       case "mcp":
@@ -96,6 +98,10 @@ export function SettingsPage({
     }
   })();
 
+  const restartLabel = selectedField?.restart && selectedField.restart !== "none"
+    ? SETTINGS_RESTART_LABELS[selectedField.restart]
+    : null;
+
   return (
     <article className="settings-page" data-settings-tone={settingsToneForPage(page.id)}>
       <header className="settings-page-hero">
@@ -108,7 +114,31 @@ export function SettingsPage({
           <p>{settingsPageDescription(page, t)}</p>
         </div>
       </header>
-      <div className="settings-page-body">{content}</div>
+      <div className="settings-page-body">
+        {selectedField ? (
+          <section
+            className={`settings-field-location${selectedOrigin?.locked ? " is-locked" : ""}`}
+            data-setting-id={selectedField.id}
+            tabIndex={-1}
+            aria-label={`已定位到 ${selectedField.label}`}
+          >
+            <div>
+              <span>搜索定位</span>
+              <strong>{selectedField.label}</strong>
+              <p>{selectedField.description}</p>
+            </div>
+            <div className="settings-field-location-meta">
+              <span>当前查看：{SETTINGS_SCOPE_LABELS[activeScope]}</span>
+              {selectedOrigin ? <span>{selectedOrigin.locked ? "企业策略锁定" : `实际来源：${selectedOrigin.label}`}</span> : <span>实际来源：默认值或桌面设置</span>}
+              {selectedField.advanced ? <span>高级设置</span> : null}
+              {restartLabel ? <span>{restartLabel}</span> : null}
+              {advancedMode && selectedOrigin?.version ? <code>origin version {selectedOrigin.version}</code> : null}
+              {advancedMode && selectedField.configKeys?.length ? <code>{selectedField.configKeys.join(" · ")}</code> : null}
+            </div>
+          </section>
+        ) : null}
+        {content}
+      </div>
     </article>
   );
 }

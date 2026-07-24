@@ -6,9 +6,21 @@ import { HCodeBrandMark } from "../layout/HCodeBrandMark";
 import { WindowControls } from "../layout/WindowControls";
 import { settingsSections } from "./settingsCatalog";
 import { settingsPageDescription, settingsPageLabel, settingsSectionLabel } from "./settingsCatalogI18n";
+import { SettingsDiagnosticsDrawer } from "./SettingsDiagnosticsDrawer";
 import { SettingsPage } from "./SettingsPage";
+import {
+  searchSettingsFields,
+  settingsFieldDefinitions,
+  type SettingsFieldDefinition,
+} from "./settingsSchema";
 import type { SettingsPageDefinition, SettingsPageId } from "./settingsTypes";
 import { SettingsPageIcon, settingsToneForPage } from "./settingsVisuals";
+import {
+  SettingsSaveBar,
+  SettingsWorkbenchProvider,
+  SettingsWorkbenchToolbar,
+  useSettingsWorkbench,
+} from "./SettingsWorkbench";
 
 function findPage(pageId: SettingsPageId): SettingsPageDefinition {
   const page = settingsSections.flatMap((section) => section.pages).find((item) => item.id === pageId);
@@ -18,43 +30,90 @@ function findPage(pageId: SettingsPageId): SettingsPageDefinition {
 
 const allSettingsPages = settingsSections.flatMap((section) => section.pages);
 
-export function SettingsCenter({
-  initialPage,
-  onBackToWorkspace,
-  onOpenWorkspace,
-  runtime,
-}: {
+type SettingsCenterProps = {
   initialPage?: string | null;
   onBackToWorkspace: () => void;
   onOpenWorkspace: (cwd: string | null, view?: string) => void;
   runtime: AppServerRuntimeController;
-}) {
-  const t = useT();
-  const { locale } = useI18n();
+};
+
+export function SettingsCenter({ initialPage, ...props }: SettingsCenterProps) {
   const initialSettingsPage = settingsSections.some((section) => section.pages.some((item) => item.id === initialPage))
     ? initialPage as SettingsPageId
     : "models";
   const [activePage, setActivePage] = useState<SettingsPageId>(initialSettingsPage);
+
+  useEffect(() => {
+    if (allSettingsPages.some((item) => item.id === initialPage)) setActivePage(initialPage as SettingsPageId);
+  }, [initialPage]);
+
+  return (
+    <SettingsWorkbenchProvider activePage={activePage}>
+      <SettingsCenterContent {...props} activePage={activePage} setActivePage={setActivePage} />
+    </SettingsWorkbenchProvider>
+  );
+}
+
+function SettingsCenterContent({
+  activePage,
+  onBackToWorkspace,
+  onOpenWorkspace,
+  runtime,
+  setActivePage,
+}: Omit<SettingsCenterProps, "initialPage"> & {
+  activePage: SettingsPageId;
+  setActivePage: (page: SettingsPageId) => void;
+}) {
+  const t = useT();
+  const { locale } = useI18n();
+  const { advancedMode, requestNavigation } = useSettingsWorkbench();
   const [query, setQuery] = useState("");
+  const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const page = findPage(activePage);
+  const selectedField = selectedFieldId
+    ? settingsFieldDefinitions.find((definition) => definition.id === selectedFieldId) ?? null
+    : null;
+
+  const fieldMatches = useMemo(
+    () => searchSettingsFields(query, advancedMode),
+    [advancedMode, query],
+  );
+
   const visibleSections = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase(locale);
     if (!normalized) return settingsSections;
+    const matchingPages = new Set(fieldMatches.map((definition) => definition.pageId));
     return settingsSections
       .map((section) => ({
         ...section,
-        pages: section.pages.filter((item) => [
+        pages: section.pages.filter((item) => matchingPages.has(item.id) || [
           settingsSectionLabel(section, t),
           settingsPageLabel(item, t),
           settingsPageDescription(item, t),
         ].join(" ").toLocaleLowerCase(locale).includes(normalized)),
       }))
       .filter((section) => section.pages.length > 0);
-  }, [locale, query, t]);
+  }, [fieldMatches, locale, query, t]);
 
   useEffect(() => {
-    if (allSettingsPages.some((item) => item.id === initialPage)) setActivePage(initialPage as SettingsPageId);
-  }, [initialPage]);
+    if (!advancedMode) setDiagnosticsOpen(false);
+  }, [advancedMode]);
+
+  useEffect(() => {
+    if (!selectedField || selectedField.pageId !== activePage) return;
+    const timer = window.setTimeout(() => {
+      const escaped = selectedField.id.replace(/"/g, "\\\"");
+      const target = document.querySelector<HTMLElement>(`[data-setting-id="${escaped}"]`);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        target.focus({ preventScroll: true });
+      } else {
+        document.querySelector<HTMLElement>(".settings-page-body")?.scrollIntoView({ block: "start" });
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [activePage, selectedField]);
 
   const runtimeState = runtime.connection.status;
   const runtimeLabel = runtimeState === "error"
@@ -62,6 +121,24 @@ export function SettingsCenter({
     : runtimeState === "connecting"
       ? "正在连接"
       : runtime.connection.userAgent || "Runtime 已连接";
+
+  async function openPage(pageId: SettingsPageId) {
+    if (pageId === activePage || !(await requestNavigation())) return;
+    setSelectedFieldId(null);
+    setDiagnosticsOpen(false);
+    setActivePage(pageId);
+  }
+
+  async function openField(definition: SettingsFieldDefinition) {
+    if (definition.pageId !== activePage && !(await requestNavigation())) return;
+    setActivePage(definition.pageId);
+    setSelectedFieldId(definition.id);
+    setQuery("");
+  }
+
+  async function backToWorkspace() {
+    if (await requestNavigation()) onBackToWorkspace();
+  }
 
   return (
     <section className="settings-window" data-settings-tone={settingsToneForPage(activePage)}>
@@ -87,21 +164,39 @@ export function SettingsCenter({
             </span>
           </div>
 
-          <button className="settings-back" type="button" onClick={onBackToWorkspace}>
+          <button className="settings-back" type="button" onClick={() => void backToWorkspace()}>
             <ChevronLeft size={16} />
             <span>返回工作区</span>
           </button>
 
-          <label className="settings-search">
-            <Search size={15} />
-            <input
-              aria-label="搜索设置"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="搜索设置、能力或集成"
-            />
-            {query ? <button aria-label="清除搜索" onClick={() => setQuery("")} type="button"><X size={13} /></button> : null}
-          </label>
+          <div className="settings-search-wrap">
+            <label className="settings-search">
+              <Search size={15} />
+              <input
+                aria-label="搜索设置"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="搜索字段、配置键或能力"
+              />
+              {query ? <button aria-label="清除搜索" onClick={() => setQuery("")} type="button"><X size={13} /></button> : null}
+            </label>
+            {query.trim() ? (
+              <div className="settings-field-search-results" role="listbox" aria-label="设置字段搜索结果">
+                {fieldMatches.slice(0, 8).map((definition) => (
+                  <button key={definition.id} type="button" role="option" onClick={() => void openField(definition)}>
+                    <span>
+                      <strong>{definition.label}</strong>
+                      <small>{settingsPageLabel(findPage(definition.pageId), t)}</small>
+                    </span>
+                    <p>{definition.description}</p>
+                    {definition.advanced ? <em>高级</em> : null}
+                  </button>
+                ))}
+                {fieldMatches.length > 8 ? <div className="settings-field-search-more">还有 {fieldMatches.length - 8} 个匹配字段，请继续输入缩小范围。</div> : null}
+                {!fieldMatches.length ? <div className="settings-field-search-more">没有匹配的具体字段，下面仍会显示匹配的设置页面。</div> : null}
+              </div>
+            ) : null}
+          </div>
 
           <div className="settings-nav-scroll">
             {visibleSections.map((section) => (
@@ -113,7 +208,7 @@ export function SettingsCenter({
                       className="settings-nav-item"
                       key={item.id}
                       type="button"
-                      onClick={() => setActivePage(item.id)}
+                      onClick={() => void openPage(item.id)}
                       aria-pressed={activePage === item.id}
                       title={settingsPageDescription(item, t)}
                     >
@@ -131,7 +226,7 @@ export function SettingsCenter({
               <div className="settings-search-empty">
                 <Search size={22} />
                 <strong>没有匹配的设置</strong>
-                <span>尝试搜索“模型”“快捷键”或“MCP”。</span>
+                <span>尝试搜索“模型”“快捷键”“approval_policy”或“MCP”。</span>
               </div>
             ) : null}
           </div>
@@ -142,9 +237,22 @@ export function SettingsCenter({
           </div>
         </nav>
         <div className="settings-content" role="region" aria-label={t("settings.title")}>
-          <SettingsPage onOpenWorkspace={onOpenWorkspace} page={page} runtime={runtime} />
+          <SettingsWorkbenchToolbar onOpenDiagnostics={() => setDiagnosticsOpen(true)} />
+          <SettingsPage
+            onOpenWorkspace={onOpenWorkspace}
+            page={page}
+            runtime={runtime}
+            selectedField={selectedField?.pageId === activePage ? selectedField : null}
+          />
+          <SettingsSaveBar />
         </div>
       </div>
+      <SettingsDiagnosticsDrawer
+        field={selectedField?.pageId === activePage ? selectedField : null}
+        open={diagnosticsOpen}
+        onClose={() => setDiagnosticsOpen(false)}
+        runtime={runtime}
+      />
     </section>
   );
 }

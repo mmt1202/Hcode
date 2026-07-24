@@ -29,6 +29,15 @@ import "./features/settings/reasonixSettingsMigration.css";
 import "./features/settings/settingsVisualRefresh.css";
 import "./features/settings/appearanceSettings.css";
 import "./features/settings/settingsVisualPatches.css";
+import "./features/settings/settingsWorkbench.css";
+import "./features/settings/settingsSaveBar.css";
+import "./features/settings/settingsDiagnostics.css";
+import "./features/settings/settingsExecutionMode.css";
+import "./features/settings/settingsModelWorkbench.css";
+import "./features/settings/settingsMcpWorkbench.css";
+import "./features/settings/settingsSkillsWorkbench.css";
+import "./features/settings/settingsNotifications.css";
+import "./features/settings/settingsOrigin.css";
 import "./ui/select/selectCompact.css";
 
 async function startRenderer() {

@@ -19,6 +19,7 @@ export type SettingsPageId =
   | "memory"
   | "migration"
   | "models"
+  | "notifications"
   | "openharmonyDocs"
   | "permissions"
   | "personalization"

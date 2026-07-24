@@ -38,6 +38,7 @@ export function readStoredMcpServers(runtime: AppServerRuntimeController): Recor
 export async function writeStoredMcpServers(
   runtime: AppServerRuntimeController,
   servers: Record<string, StoredMcpServer>,
+  filePath: string | null = null,
 ) {
   const active: Record<string, JsonValue> = {};
   const disabled: Record<string, JsonValue> = {};
@@ -51,8 +52,8 @@ export async function writeStoredMcpServers(
       { keyPath: "desktop.hcode_disabled_mcp_servers", mergeStrategy: "replace", value: disabled },
     ],
     expectedVersion: null,
-    filePath: null,
-    reloadUserConfig: true,
+    filePath,
+    reloadUserConfig: filePath === null,
   };
   await requestAdvancedRuntime<ConfigWriteResponse>(runtime.connection.url, "config/batchWrite", params);
   await runtime.reloadMcpServers();

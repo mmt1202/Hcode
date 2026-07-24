@@ -13,6 +13,7 @@ import {
 import { ProviderOnboarding } from "./features/settings/ProviderOnboarding";
 import { SettingsCenter } from "./features/settings/SettingsCenter";
 import { readDesktopSettings } from "./features/settings/desktopSettings";
+import { useRuntimeNotifications } from "./features/settings/useRuntimeNotifications";
 import { UpdateBanner } from "./features/update/UpdateBanner";
 
 export default function App() {
@@ -30,6 +31,7 @@ export default function App() {
   const runtimeRef = useRef(runtime);
   runtimeRef.current = runtime;
   useBotGatewayRuntime(runtime);
+  useRuntimeNotifications(runtime);
   const latestDeepLink = runtime.connection.desktopRuntime?.pendingDeepLinks.at(-1) ?? null;
   const deepLinkTarget = latestDeepLink ? parseHCodeDeepLink(latestDeepLink) : null;
   const settingsPageFromDeepLink = deepLinkTarget?.type === "settings" ? deepLinkTarget.pageId : null;
@@ -82,16 +84,6 @@ export default function App() {
       }
     }
   }, [deepLinkTarget?.type, latestDeepLink, runtime.connection.status]);
-
-  useEffect(() => {
-    const openSettings = (event: Event) => {
-      const page = (event as CustomEvent<string | null>).detail;
-      setSettingsPageOverride(typeof page === "string" && page.trim() ? page : null);
-      setView("settings");
-    };
-    window.addEventListener("hcode:openSettings", openSettings);
-    return () => window.removeEventListener("hcode:openSettings", openSettings);
-  }, []);
 
   useEffect(() => {
     const openSettings = (event: Event) => {

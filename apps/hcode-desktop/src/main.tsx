@@ -36,6 +36,7 @@ import "./features/settings/settingsExecutionMode.css";
 import "./features/settings/settingsModelWorkbench.css";
 import "./features/settings/settingsMcpWorkbench.css";
 import "./features/settings/settingsSkillsWorkbench.css";
+import "./features/settings/settingsNotifications.css";
 import "./features/settings/settingsOrigin.css";
 import "./ui/select/selectCompact.css";
 

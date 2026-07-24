@@ -13,10 +13,6 @@ import { useSettingsWorkbench } from "./SettingsWorkbench";
 import { PluginsSettings } from "./pages/PluginsSettings";
 import { SkillsSettings } from "./pages/SkillsSettings";
 import {
-  LicenseTelemetrySettingsPanel,
-  VersionSettingsPanel,
-} from "./pages/ProductSettingsPanels";
-import {
   AppearancePreferencesSettings,
   GeneralPreferencesSettings,
 } from "./pages/GeneralAppearanceSettings";
@@ -29,11 +25,10 @@ import { BotManagementSettings } from "./pages/BotManagementSettings";
 import { HooksManagementSettings } from "./pages/HooksManagementSettings";
 import { HarmonyEnvironmentSettings } from "./pages/HarmonyEnvironmentSettings";
 import { DocsIndexSettings } from "./pages/DocsIndexSettings";
-import {
-  DataExportSettings,
-  TelemetrySettings,
-  UpdateSettings,
-} from "./pages/DataPrivacyUpdateSettings";
+import { DataGovernanceSettings } from "./pages/DataGovernanceSettings";
+import { TelemetryWorkbenchSettings } from "./pages/TelemetryWorkbenchSettings";
+import { UpdateWorkbenchSettings } from "./pages/UpdateWorkbenchSettings";
+import { LicenseInventorySettings, VersionDiagnosticsSettings } from "./pages/ProductInfoSettings";
 
 export function SettingsPage({
   onOpenWorkspace,
@@ -78,15 +73,15 @@ export function SettingsPage({
       case "skills":
         return <SkillsSettings runtime={runtime} />;
       case "data":
-        return <DataExportSettings runtime={runtime} />;
+        return <DataGovernanceSettings runtime={runtime} />;
       case "telemetry":
-        return <TelemetrySettings runtime={runtime} />;
+        return <TelemetryWorkbenchSettings runtime={runtime} />;
       case "updates":
-        return <UpdateSettings runtime={runtime} />;
+        return <UpdateWorkbenchSettings runtime={runtime} />;
       case "licenses":
-        return <LicenseTelemetrySettingsPanel mode="licenses" runtime={runtime} />;
+        return <LicenseInventorySettings runtime={runtime} />;
       case "version":
-        return <VersionSettingsPanel mode="version" runtime={runtime} />;
+        return <VersionDiagnosticsSettings runtime={runtime} />;
       default:
         return (
           <section className="settings-field-group settings-empty-page">

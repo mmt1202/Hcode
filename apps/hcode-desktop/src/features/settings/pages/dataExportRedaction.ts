@@ -1,0 +1,65 @@
+export const EXPORT_REDACTED_VALUE = "[REDACTED]";
+
+const sensitiveKeySuffixes = [
+  "apikey",
+  "accesstoken",
+  "refreshtoken",
+  "idtoken",
+  "authtoken",
+  "bearertoken",
+  "clientsecret",
+  "secretvalue",
+  "privatekey",
+  "password",
+];
+
+const sensitiveExactKeys = new Set([
+  "authorization",
+  "cookie",
+  "cookies",
+  "credential",
+  "credentials",
+  "secret",
+  "token",
+]);
+
+function normalizedKey(key: string) {
+  return key.replace(/[^a-z0-9]/gi, "").toLocaleLowerCase();
+}
+
+export function isSensitiveExportKey(key: string) {
+  const normalized = normalizedKey(key);
+  if (sensitiveExactKeys.has(normalized)) return true;
+  return sensitiveKeySuffixes.some((suffix) => normalized.endsWith(suffix));
+}
+
+export function redactSensitiveExportText(value: string) {
+  const assignmentKeys = "api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|bearer[_-]?token|client[_-]?secret|secret(?:[_-]?value)?|private[_-]?key|password|authorization|cookie|credentials?";
+  const jsonKeys = "apiKey|accessToken|refreshToken|idToken|authToken|bearerToken|clientSecret|secretValue|privateKey|password|authorization|cookie|credentials?";
+  return value
+    .replace(new RegExp(`^(\\s*(?:${assignmentKeys})\\s*=\\s*).+$`, "gim"), `$1\"${EXPORT_REDACTED_VALUE}\"`)
+    .replace(new RegExp(`(\"(?:${jsonKeys})\"\\s*:\\s*)\"(?:\\\\.|[^\"])*\"`, "gi"), `$1\"${EXPORT_REDACTED_VALUE}\"`)
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, `Bearer ${EXPORT_REDACTED_VALUE}`)
+    .replace(/\bsk-[A-Za-z0-9_-]{12,}\b/g, EXPORT_REDACTED_VALUE)
+    .replace(/([?&](?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password)=)[^&#\s]+/gi, `$1${EXPORT_REDACTED_VALUE}`)
+    .replace(/(https?:\/\/[^\s/:@]+:)[^\s/@]+@/gi, `$1${EXPORT_REDACTED_VALUE}@`);
+}
+
+export function redactExportPayload(value: unknown): unknown {
+  return redactValue(value, new WeakSet<object>());
+}
+
+function redactValue(value: unknown, seen: WeakSet<object>): unknown {
+  if (typeof value === "string") return redactSensitiveExportText(value);
+  if (value === null || typeof value !== "object") return value;
+  if (seen.has(value)) return "[Circular]";
+  seen.add(value);
+
+  if (Array.isArray(value)) return value.map((item) => redactValue(item, seen));
+
+  const result: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) {
+    result[key] = isSensitiveExportKey(key) ? EXPORT_REDACTED_VALUE : redactValue(child, seen);
+  }
+  return result;
+}

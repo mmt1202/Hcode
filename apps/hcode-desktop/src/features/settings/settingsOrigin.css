@@ -1,0 +1,15 @@
+.settings-field-location.is-locked {
+  border-color: color-mix(in srgb, var(--warning) 44%, var(--border-subtle));
+  background: linear-gradient(100deg, color-mix(in srgb, var(--warning) 9%, var(--surface-raised)), var(--surface-raised));
+}
+
+.settings-field-location.is-locked > div:first-child > span {
+  color: var(--warning);
+}
+
+.settings-field-location.is-locked .settings-field-location-meta span:nth-child(2) {
+  border-color: color-mix(in srgb, var(--warning) 30%, var(--border-subtle));
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+  font-weight: 700;
+}

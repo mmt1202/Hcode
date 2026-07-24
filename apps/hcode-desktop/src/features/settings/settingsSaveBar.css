@@ -1,0 +1,107 @@
+.settings-save-bar {
+  position: sticky;
+  z-index: 12;
+  bottom: 14px;
+  width: min(920px, calc(100% - 44px));
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: -44px auto 18px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--settings-accent) 34%, var(--border-subtle));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-overlay) 94%, var(--settings-accent) 6%);
+  box-shadow: 0 18px 54px rgb(0 0 0 / 18%);
+  backdrop-filter: blur(22px) saturate(1.2);
+}
+
+.settings-save-bar > div:first-child {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.settings-save-bar strong {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 730;
+}
+
+.settings-save-bar span {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-save-bar-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.settings-save-bar button {
+  min-height: 34px;
+  padding: 7px 13px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 680;
+  background: color-mix(in srgb, var(--surface-raised) 86%, transparent);
+}
+
+.settings-save-bar button:hover:not(:disabled) {
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--settings-accent) 28%, var(--border-subtle));
+}
+
+.settings-save-bar button.is-primary {
+  border-color: color-mix(in srgb, var(--settings-accent) 70%, transparent);
+  color: white;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--settings-accent) 92%, white 8%), var(--settings-accent));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--settings-accent) 28%, transparent);
+}
+
+.settings-save-bar button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.settings-state-pill {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 82%, transparent);
+  border-radius: 999px;
+  color: var(--text-tertiary);
+  font-size: 9px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--surface-sunken) 76%, transparent);
+}
+
+.settings-workbench[data-settings-dirty="true"] .settings-state-pill {
+  border-color: color-mix(in srgb, var(--warning) 32%, var(--border-subtle));
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 9%, transparent);
+}
+
+[data-setting-id]:focus {
+  outline: 2px solid color-mix(in srgb, var(--settings-accent) 42%, transparent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .settings-save-bar {
+    width: calc(100% - 28px);
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .settings-save-bar-actions {
+    justify-content: flex-end;
+  }
+}

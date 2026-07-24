@@ -18,7 +18,7 @@ import { TaskStateDot } from "../sidebar/TaskStateDot";
 import { deriveTaskActivity } from "../sidebar/taskActivity";
 import { groupThreadsByProject, type ProjectNode } from "../threads/projectTree";
 import { ContextMenu, type ContextMenuItem, useContextMenu } from "./ContextMenu";
-import { ConfirmDialog, CreateThreadDialog, ProjectSettingsDialog, RenameDialog } from "./Dialogs";
+import { ConfirmDialog, ProjectSettingsDialog, RenameDialog } from "./Dialogs";
 import {
   isWorkspaceHidden,
   projectDisplayName,
@@ -42,25 +42,6 @@ function normalizedWorkspace(value: string | null | undefined) {
   return /^[a-z]:\//i.test(normalized) ? normalized.toLowerCase() : normalized;
 }
 
-function wait(milliseconds: number) {
-  return new Promise<void>((resolve) => window.setTimeout(resolve, milliseconds));
-}
-
-async function nameNewlyCreatedThread(runtime: AppServerRuntimeController, name: string) {
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    try {
-      await runtime.setSelectedThreadName(name);
-      return;
-    } catch (error) {
-      lastError = error;
-      if (!(error instanceof Error) || !error.message.includes("没有可重命名的真实任务")) throw error;
-      await wait(25);
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error("新会话已创建，但名称同步超时");
-}
-
 export function ThreadList({
   activeView,
   onOpenSettings,
@@ -82,15 +63,13 @@ export function ThreadList({
   const [collapsedProjects, setCollapsedProjects] = useState<Set<string>>(new Set());
   const [operationState, setOperationState] = useState<string | null>(null);
   const [sidebarRevision, setSidebarRevision] = useState(0);
-  const [showCreateThreadDialog, setShowCreateThreadDialog] = useState(false);
-  const [createThreadProjectCwd, setCreateThreadProjectCwd] = useState<string | null>(null);
   const [renameDialog, setRenameDialog] = useState<RenameState | null>(null);
   const [projectSettings, setProjectSettings] = useState<ProjectNode | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmState | null>(null);
   const { show: showContextMenu, showAt: showContextMenuAt, close: closeContextMenu, menu: contextMenu } = useContextMenu();
 
   const allSessions = showArchived ? archivedSessions : runtime.threadList?.data ?? [];
-  const workspaceRoot = runtime.connection.workspaceRoot ?? runtime.selectedThread?.cwd ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? null;
+  const workspaceRoot = runtime.selectedThread?.cwd ?? runtime.connection.workspaceRoot ?? runtime.hcodeSettings?.toolchainWorkspaceRoot ?? null;
 
   const projects = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -148,6 +127,18 @@ export function ThreadList({
     }
   }
 
+  async function handleCreateThread(projectCwd: string) {
+    closeContextMenu();
+    setOperationState("正在创建会话…");
+    onSelectView("transcript");
+    try {
+      await runtime.startThread(projectCwd);
+      setOperationState(`已在 ${projectDisplayName(projectCwd)} 新建会话`);
+    } catch (error) {
+      setOperationState(error instanceof Error ? error.message : "创建会话失败");
+    }
+  }
+
   const contextMenuHandlers: SidebarContextMenuHandlers = {
     onOpenProject: openProject,
     onRevealProject: (cwd) => void revealProject(cwd),
@@ -157,20 +148,16 @@ export function ThreadList({
       const project = projects.find((item) => item.cwd === cwd);
       setConfirmDialog({ type: "remove-project", cwd, name: project?.name ?? projectDisplayName(cwd) });
     },
-    onCreateThread: (projectCwd) => {
-      setCreateThreadProjectCwd(projectCwd);
-      setShowCreateThreadDialog(true);
-    },
+    onCreateThread: (projectCwd) => void handleCreateThread(projectCwd),
     onRenameThread: (threadId, currentName) => setRenameDialog({ type: "thread", id: threadId, currentName }),
     onDeleteThread: (threadId) => {
       const thread = allSessions.find((session) => session.id === threadId);
-      setConfirmDialog({ type: "delete-thread", threadId, name: thread?.name || thread?.preview || "未命名会话" });
+      setConfirmDialog({ type: "delete-thread", threadId, name: thread?.name || thread?.preview || "新对话" });
     },
     onArchiveThread: async (threadId) => {
       setOperationState("正在归档…");
       try {
         await runtime.archiveThread(threadId);
-        await runtime.refreshThreadList();
         setOperationState("会话已归档");
       } catch (error) {
         setOperationState(error instanceof Error ? error.message : "归档失败");
@@ -180,27 +167,12 @@ export function ThreadList({
       setOperationState("正在移动会话…");
       try {
         await runtime.updateThread(threadId, { cwd: targetProjectCwd });
-        await runtime.refreshThreadList();
         setOperationState("会话已移动");
       } catch (error) {
         setOperationState(error instanceof Error ? error.message : "移动会话失败");
       }
     },
   };
-
-  async function handleCreateThread(name: string, projectCwd: string) {
-    setShowCreateThreadDialog(false);
-    setOperationState("正在创建会话…");
-    try {
-      await runtime.startThread(projectCwd);
-      await nameNewlyCreatedThread(runtime, name);
-      await runtime.refreshThreadList();
-      setOperationState("会话已创建");
-      onSelectView("transcript");
-    } catch (error) {
-      setOperationState(error instanceof Error ? error.message : "创建会话失败");
-    }
-  }
 
   async function handleRename(newName: string) {
     if (!renameDialog) return;
@@ -210,7 +182,6 @@ export function ThreadList({
       if (target.type === "thread") {
         setOperationState("正在重命名会话…");
         await runtime.updateThread(target.id, { name: newName });
-        await runtime.refreshThreadList();
       } else {
         storeProjectDisplayName(target.id, newName);
         setSidebarRevision((value) => value + 1);
@@ -234,10 +205,11 @@ export function ThreadList({
   }
 
   async function openSession(threadId: string) {
-    setOperationState(null);
+    setOperationState("正在打开会话…");
     try {
       await runtime.selectThread(threadId);
       onSelectView("transcript");
+      setOperationState(null);
     } catch (error) {
       setOperationState(error instanceof Error ? error.message : "打开会话失败");
     }
@@ -279,9 +251,9 @@ export function ThreadList({
       ...(workspaceRoot ? [{
         id: "new-thread-current",
         label: "在当前项目新建会话",
-        description: projectDisplayName(workspaceRoot),
+        description: `直接创建到 ${projectDisplayName(workspaceRoot)}`,
         icon: <MessageCirclePlus size={15} />,
-        onClick: () => contextMenuHandlers.onCreateThread(workspaceRoot),
+        onClick: () => void handleCreateThread(workspaceRoot),
       } satisfies ContextMenuItem] : []),
       ...(visibleRecentProjects.length ? [{ id: "divider-recent", divider: true, label: "" } satisfies ContextMenuItem, {
         id: "recent-projects",
@@ -300,7 +272,7 @@ export function ThreadList({
       {
         id: "archive",
         label: "查看归档会话",
-        description: "浏览已归档的历史任务",
+        description: "浏览所有项目的已归档历史任务",
         icon: <Archive size={15} />,
         onClick: () => void showArchive(),
       },
@@ -322,7 +294,6 @@ export function ThreadList({
     setOperationState("正在删除会话…");
     try {
       await runtime.deleteThread(target.threadId);
-      await runtime.refreshThreadList();
       setOperationState("会话已删除");
     } catch (error) {
       setOperationState(error instanceof Error ? error.message : "删除会话失败");
@@ -336,7 +307,7 @@ export function ThreadList({
         <button type="button" aria-label="全局搜索" title="全局搜索" onClick={() => onSelectView("search")}><Search size={18} /></button>
       </header>
       <nav className="project-sidebar-nav" aria-label="全局导航">
-        <button type="button" onClick={() => { onSelectView("transcript"); void runtime.startThread(); }}><MessageCirclePlus size={17} />新建任务</button>
+        <button type="button" onClick={() => workspaceRoot ? void handleCreateThread(workspaceRoot) : void chooseAndOpenFolder()}><MessageCirclePlus size={17} />新建任务</button>
         <button type="button" aria-pressed={activeView === "scheduled"} onClick={() => onSelectView("scheduled")}><Clock3 size={17} />已安排</button>
         <button type="button" aria-pressed={activeView === "extensions"} onClick={() => onSelectView("extensions")}><Plug size={17} />插件</button>
         <button type="button" aria-pressed={activeView === "pullRequests"} onClick={() => onSelectView("pullRequests")}><GitPullRequestArrow size={17} />拉取请求</button>
@@ -410,15 +381,6 @@ export function ThreadList({
       <footer className="project-sidebar-footer"><button type="button" onClick={onOpenSettings}><Settings size={17} />设置</button></footer>
 
       {contextMenu ? <ContextMenu items={contextMenu.items} position={contextMenu.position} onClose={closeContextMenu} /> : null}
-
-      {showCreateThreadDialog ? (
-        <CreateThreadDialog
-          projects={projects.map((project) => ({ cwd: project.cwd, name: project.name }))}
-          defaultProject={createThreadProjectCwd || undefined}
-          onClose={() => setShowCreateThreadDialog(false)}
-          onConfirm={(name, projectCwd) => void handleCreateThread(name, projectCwd)}
-        />
-      ) : null}
 
       {renameDialog ? (
         <RenameDialog

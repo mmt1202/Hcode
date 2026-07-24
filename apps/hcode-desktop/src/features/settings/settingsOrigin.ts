@@ -51,6 +51,18 @@ export function isManagedConfigLayer(source: ConfigLayerSource): boolean {
   return settingsSourceFromConfigLayer(source) === "managed";
 }
 
+export function originMetadataForKey(
+  key: string,
+  origins: Record<string, ConfigLayerMetadata | undefined> | null | undefined,
+): ConfigLayerMetadata | null {
+  if (!origins) return null;
+  const direct = origins[key];
+  if (direct) return direct;
+  return Object.entries(origins)
+    .filter(([originKey, metadata]) => metadata && (key.startsWith(`${originKey}.`) || originKey.startsWith(`${key}.`)))
+    .sort(([left], [right]) => right.length - left.length)[0]?.[1] ?? null;
+}
+
 export function originInfoFromMetadata(metadata: ConfigLayerMetadata | null | undefined): SettingsOriginInfo | null {
   if (!metadata) return null;
   const source = settingsSourceFromConfigLayer(metadata.name);
@@ -68,13 +80,8 @@ export function originInfoForField(
 ): SettingsOriginInfo | null {
   if (!field?.configKeys?.length || !origins) return null;
   for (const key of field.configKeys) {
-    const direct = origins[key];
-    if (direct) return originInfoFromMetadata(direct);
-
-    const parent = Object.entries(origins)
-      .filter(([originKey, metadata]) => metadata && (key.startsWith(`${originKey}.`) || originKey.startsWith(`${key}.`)))
-      .sort(([left], [right]) => right.length - left.length)[0]?.[1];
-    if (parent) return originInfoFromMetadata(parent);
+    const metadata = originMetadataForKey(key, origins);
+    if (metadata) return originInfoFromMetadata(metadata);
   }
   return null;
 }

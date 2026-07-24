@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { parseHCodeDeepLink } from "./app-server/deepLinks";
 import { useAppServerRuntime } from "./app-server/useAppServerRuntime";
+import { useWorkspaceThreadRuntime } from "./app-server/useWorkspaceThreadRuntime";
 import { useBotGatewayRuntime } from "./features/bots/useBotGatewayRuntime";
 import { ComposerModelExperience } from "./features/composer/ComposerModelExperience";
 import { AppShell } from "./features/layout/AppShell";
@@ -21,7 +22,11 @@ export default function App() {
   const [workspaceViewOverride, setWorkspaceViewOverride] = useState<string | null>(null);
   const [settingsPageOverride, setSettingsPageOverride] = useState<string | null>(null);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
-  const runtime = useAppServerRuntime(workspaceCwdOverride ?? undefined);
+  const rawRuntime = useAppServerRuntime(workspaceCwdOverride ?? undefined);
+  const runtime = useWorkspaceThreadRuntime(rawRuntime, {
+    activeWorkspace: workspaceCwdOverride,
+    onOpenWorkspace: openWorkspace,
+  });
   const runtimeRef = useRef(runtime);
   runtimeRef.current = runtime;
   useBotGatewayRuntime(runtime);
@@ -56,19 +61,37 @@ export default function App() {
       setView("settings");
       return;
     }
-    if (deepLinkTarget?.type === "workspace" || deepLinkTarget?.type === "thread") {
+    if (deepLinkTarget?.type === "workspace") {
       setView("workspace");
-      if (deepLinkTarget.type === "workspace") {
-        const cwd = deepLinkTarget.cwd?.trim() || null;
-        setWorkspaceCwdOverride(cwd);
-        if (cwd) {
-          storeRecentWorkspace(cwd);
-          setRecentWorkspaces(readRecentWorkspaces());
-        }
-        setWorkspaceViewOverride(deepLinkTarget.view);
+      const cwd = deepLinkTarget.cwd?.trim() || null;
+      setWorkspaceCwdOverride(cwd);
+      if (cwd) {
+        storeRecentWorkspace(cwd);
+        setRecentWorkspaces(readRecentWorkspaces());
+      }
+      setWorkspaceViewOverride(deepLinkTarget.view);
+      return;
+    }
+    if (deepLinkTarget?.type === "thread") {
+      setView("workspace");
+      setWorkspaceViewOverride("transcript");
+      if (runtime.connection.status === "connected") {
+        void runtimeRef.current.selectThread(deepLinkTarget.threadId).catch((error) => {
+          console.error("[hcode] failed to open thread deep link", error);
+        });
       }
     }
-  }, [deepLinkTarget?.type, latestDeepLink]);
+  }, [deepLinkTarget?.type, latestDeepLink, runtime.connection.status]);
+
+  useEffect(() => {
+    const openSettings = (event: Event) => {
+      const page = (event as CustomEvent<string | null>).detail;
+      setSettingsPageOverride(typeof page === "string" && page.trim() ? page : null);
+      setView("settings");
+    };
+    window.addEventListener("hcode:openSettings", openSettings);
+    return () => window.removeEventListener("hcode:openSettings", openSettings);
+  }, []);
 
   useEffect(() => {
     const openSettings = (event: Event) => {

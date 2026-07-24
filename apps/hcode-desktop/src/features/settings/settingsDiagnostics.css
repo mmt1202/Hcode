@@ -1,0 +1,236 @@
+.settings-workbench-toolbar-actions {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.settings-diagnostics-trigger {
+  border-color: color-mix(in srgb, var(--settings-accent) 24%, var(--border-subtle)) !important;
+  color: var(--settings-accent) !important;
+  background: var(--settings-accent-soft) !important;
+}
+
+.settings-diagnostics-backdrop {
+  position: fixed;
+  z-index: 80;
+  inset: 44px 0 0;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(7 10 16 / 24%);
+  backdrop-filter: blur(4px);
+}
+
+.settings-diagnostics-drawer {
+  width: min(520px, calc(100vw - 24px));
+  height: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 18px;
+  overflow: auto;
+  border-left: 1px solid color-mix(in srgb, var(--settings-accent) 24%, var(--border-subtle));
+  background:
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--settings-accent) 10%, transparent), transparent 30%),
+    var(--surface-overlay);
+  box-shadow: -18px 0 54px rgb(0 0 0 / 18%);
+}
+
+.settings-diagnostics-drawer > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-diagnostics-drawer > header > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.settings-diagnostics-drawer > header span {
+  color: var(--settings-accent);
+  font-size: 9px;
+  font-weight: 760;
+  letter-spacing: .08em;
+}
+
+.settings-diagnostics-drawer h2,
+.settings-diagnostics-drawer h3,
+.settings-diagnostics-drawer p {
+  margin: 0;
+}
+
+.settings-diagnostics-drawer h2 {
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 760;
+}
+
+.settings-diagnostics-drawer > header p,
+.settings-diagnostics-section-header p {
+  color: var(--text-tertiary);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.settings-diagnostics-drawer button {
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 650;
+  background: color-mix(in srgb, var(--surface-raised) 82%, transparent);
+}
+
+.settings-diagnostics-drawer button:hover {
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--settings-accent) 28%, var(--border-subtle));
+}
+
+.settings-diagnostics-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.settings-diagnostics-summary > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-raised) 82%, transparent);
+}
+
+.settings-diagnostics-summary span {
+  color: var(--text-muted);
+  font-size: 8px;
+  font-weight: 650;
+}
+
+.settings-diagnostics-summary strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-diagnostics-drawer > section:not(.settings-diagnostics-summary) {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 90%, transparent);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface-raised) 88%, transparent);
+}
+
+.settings-diagnostics-drawer > section:nth-of-type(4) {
+  overflow: auto;
+}
+
+.settings-diagnostics-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-diagnostics-section-header h3 {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 720;
+}
+
+.settings-diagnostics-list {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.settings-diagnostics-list article {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 8px 9px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 78%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface-sunken) 68%, transparent);
+}
+
+.settings-diagnostics-list article > div {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-diagnostics-list article code,
+.settings-diagnostics-list article strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 680;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-diagnostics-list article code {
+  color: var(--settings-accent);
+  font-family: var(--font-mono);
+}
+
+.settings-diagnostics-list article span {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 9px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-diagnostics-list article.is-error {
+  border-color: color-mix(in srgb, var(--danger) 26%, var(--border-subtle));
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface-sunken));
+}
+
+.settings-diagnostics-empty {
+  padding: 12px;
+  color: var(--text-muted);
+  font-size: 10px;
+  text-align: center;
+}
+
+.settings-diagnostics-drawer > footer {
+  position: sticky;
+  bottom: -18px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  padding: 12px 0 18px;
+  background: linear-gradient(180deg, transparent, var(--surface-overlay) 28%);
+}
+
+@media (max-width: 620px) {
+  .settings-diagnostics-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .settings-diagnostics-drawer {
+    width: 100%;
+  }
+}

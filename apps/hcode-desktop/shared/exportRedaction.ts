@@ -57,7 +57,17 @@ export function redactExportPayload(value: unknown): unknown {
 
 function redactValue(value: unknown, seen: WeakSet<object>): unknown {
   if (typeof value === "string") return redactSensitiveExportText(value);
+  if (typeof value === "bigint") return value.toString();
   if (value === null || typeof value !== "object") return value;
+  if (value instanceof Date) return value.toISOString();
+  if (value instanceof URL) return redactSensitiveExportText(value.toString());
+  if (value instanceof Error) {
+    return {
+      name: value.name,
+      message: redactSensitiveExportText(value.message),
+      stack: value.stack ? redactSensitiveExportText(value.stack) : null,
+    };
+  }
   if (seen.has(value)) return "[Circular]";
   seen.add(value);
 

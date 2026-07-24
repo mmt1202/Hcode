@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import { useT } from "../../i18n/i18n";
 import { ShortcutComboDisplay } from "../../shortcuts/ShortcutComboDisplay";
 import {
@@ -21,7 +20,6 @@ import {
 } from "../desktopSettings";
 import { useRegisterSettingsPageState } from "../SettingsWorkbench";
 import { useSettingsMutation } from "../useSettingsMutation";
-import { SettingsDataList } from "./SettingsDataList";
 
 const sectionOrder: ShortcutSection[] = ["global", "task", "navigation", "view"];
 
@@ -154,48 +152,4 @@ export function KeyboardPreferencesSettings() {
     {mutation.warning ? <p className="settings-warning-note">{mutation.warning}</p> : null}
     {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}
   </section></div>;
-}
-
-export function ProviderSecretsSummary({ runtime }: { runtime: AppServerRuntimeController }) {
-  const providers = runtime.providerDefaults?.data ?? [];
-  const [statuses, setStatuses] = useState<Array<{ configured: boolean; key: string; namespace: string; secretRef: string; source: string }>>([]);
-  const [namespace, setNamespace] = useState("hcode");
-  const [key, setKey] = useState(providers[0]?.id ?? "deepseek");
-  const [envVar, setEnvVar] = useState(providers[0]?.envKey ?? "DEEPSEEK_API_KEY");
-  const mutation = useSettingsMutation();
-  const providerSignature = providers.map((provider) => provider.id).join("|");
-
-  async function refresh() {
-    const secrets = providers.map((provider) => ({ key: provider.id, namespace: "hcode" }));
-    if (!secrets.length) return setStatuses([]);
-    try { setStatuses((await runtime.readSecretValueStatus({ secrets })).statuses); } catch { setStatuses([]); }
-  }
-  useEffect(() => { void refresh(); }, [providerSignature]);
-
-  async function saveReference() {
-    const entry = { envVar: envVar.trim(), key: key.trim(), namespace: namespace.trim() };
-    if (!entry.envVar || !entry.key || !entry.namespace) return mutation.setError("Namespace、Key 和 Env Var 均不能为空");
-    await mutation.mutate(async () => {
-      const existing = runtime.secrets?.secrets ?? [];
-      return runtime.saveSecrets({ secrets: [...existing.filter((item) => item.namespace !== entry.namespace || item.key !== entry.key), entry] });
-    }, { success: (response) => `已保存 ${response.writtenCount} 个 Secret 引用`, reload: false });
-  }
-
-  async function removeValue(item: { key: string; namespace: string; secretRef: string }) {
-    await mutation.mutate(() => runtime.deleteSecretValue({ key: item.key, namespace: item.namespace }), {
-      success: (response) => response.deleted ? `已删除 ${response.secretRef}` : `${response.secretRef} 不存在`,
-      reload: false,
-    });
-    await refresh();
-  }
-
-  return <section className="settings-field-group">
-    <header className="settings-card-header"><div><h2>Provider 密钥与兼容引用</h2><p>上方负责写入 API Key；这里统一查看、清除并管理环境变量兼容映射。</p></div><button type="button" disabled={mutation.busy} onClick={() => void refresh()}>刷新</button></header>
-    <SettingsDataList title="Provider Key 状态" emptyLabel="没有 Provider Secret 状态。" items={statuses.map((item) => ({ id: `${item.namespace}:${item.key}`, label: item.secretRef, meta: item.source, status: item.configured ? "configured" : "missing", badges: [item.namespace] }))} />
-    {statuses.filter((item) => item.configured).map((item) => <div className="settings-inline-action" key={`${item.namespace}:${item.key}:delete`}><span>{item.secretRef}</span><button type="button" disabled={mutation.busy} onClick={() => void removeValue(item)}>清除 Key</button></div>)}
-    <div className="settings-control-grid"><label><span>Namespace</span><input value={namespace} onChange={(event) => setNamespace(event.target.value)} /></label><label><span>Key</span><input value={key} onChange={(event) => setKey(event.target.value)} /></label><label><span>Env Var</span><input value={envVar} onChange={(event) => setEnvVar(event.target.value)} /></label></div>
-    <button type="button" disabled={mutation.busy} onClick={() => void saveReference()}>保存环境变量兼容引用</button>
-    {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}
-    {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}
-  </section>;
 }

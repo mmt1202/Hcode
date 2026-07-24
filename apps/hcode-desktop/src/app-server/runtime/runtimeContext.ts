@@ -5,6 +5,8 @@ import type { createRuntimeClient } from "../runtimeClient";
 
 export type RuntimeClient = ReturnType<typeof createRuntimeClient>;
 
+let activeRuntimeClientRef: MutableRefObject<RuntimeClient | null> | null = null;
+
 export type RuntimeErrorScope =
   | "connection"
   | "thread"
@@ -80,7 +82,16 @@ export function requireWorkspaceRootForAction(
   throw new Error(`请选择工作区后再${action}`);
 }
 
+export function getActiveRuntimeClient() {
+  const client = activeRuntimeClientRef?.current ?? null;
+  if (!client) {
+    throw new Error("app-server 主连接尚未就绪");
+  }
+  return client;
+}
+
 export function bindRuntimeContext(context: RuntimeContext) {
+  activeRuntimeClientRef = context.clientRef;
   return {
     clientRef: context.clientRef,
     commandOutputHandlersRef: context.commandOutputHandlersRef,

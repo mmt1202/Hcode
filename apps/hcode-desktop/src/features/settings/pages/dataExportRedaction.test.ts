@@ -70,6 +70,25 @@ describe("data export redaction", () => {
     expect(redacted).toContain("https://[REDACTED]@example.com/api");
   });
 
+  it("converts bigint, dates, URLs and errors to JSON-safe redacted values", () => {
+    const value = redactExportPayload({
+      count: 123n,
+      createdAt: new Date("2026-07-24T12:00:00.000Z"),
+      callback: new URL("https://alice:password-value@example.com/callback?token=secret-token"),
+      failure: new Error("Authorization: Bearer abcdefghijklmnop"),
+    });
+    expect(value).toMatchObject({
+      count: "123",
+      createdAt: "2026-07-24T12:00:00.000Z",
+      callback: "https://[REDACTED]@example.com/callback?token=[REDACTED]",
+      failure: {
+        name: "Error",
+        message: "Authorization: Bearer [REDACTED]",
+      },
+    });
+    expect(() => JSON.stringify(value)).not.toThrow();
+  });
+
   it("handles nested arrays and circular objects", () => {
     const value: Record<string, unknown> = { nested: [{ token: "secret", name: "safe" }] };
     value.self = value;

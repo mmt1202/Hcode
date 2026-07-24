@@ -1,15 +1,30 @@
-import type { StrictRuntimeSupervisorState } from "./strictRuntimeSupervisor.js";
+export type RuntimeDiagnosticState = {
+  phase: "idle" | "starting" | "running" | "backoff" | "failed" | "stopped" | "external";
+  wsUrl: string | null;
+  pid: number | null;
+  runtimePath: string | null;
+  manifestPath: string | null;
+  restartCountInWindow: number;
+  lastError: string | null;
+  lastExit: { code: number | null; signal: string | null; at: number } | null;
+  integrity: {
+    valid: boolean;
+    issues: string[];
+    sha256: string | null;
+    expectedSha256: string | null;
+  } | null;
+};
 
 export type DiagnosticRuntimeSupervisorSummary = {
-  phase: StrictRuntimeSupervisorState["phase"];
+  phase: RuntimeDiagnosticState["phase"];
   endpoint: { protocol: string; scope: "loopback" | "external" | "invalid" } | null;
   pid: number | null;
   runtimeAvailable: boolean;
   manifestAvailable: boolean;
   restartCountInWindow: number;
   lastError: string | null;
-  lastExit: StrictRuntimeSupervisorState["lastExit"];
-  integrity: StrictRuntimeSupervisorState["integrity"];
+  lastExit: RuntimeDiagnosticState["lastExit"];
+  integrity: RuntimeDiagnosticState["integrity"];
 };
 
 function endpointSummary(value: string | null): DiagnosticRuntimeSupervisorSummary["endpoint"] {
@@ -33,7 +48,7 @@ function replaceLiteral(value: string, literal: string | null, replacement: stri
 
 export function sanitizeRuntimeDiagnosticText(
   value: string | null,
-  state: Pick<StrictRuntimeSupervisorState, "runtimePath" | "manifestPath" | "wsUrl">,
+  state: Pick<RuntimeDiagnosticState, "runtimePath" | "manifestPath" | "wsUrl">,
 ) {
   if (!value) return value;
   return replaceLiteral(
@@ -48,7 +63,7 @@ export function sanitizeRuntimeDiagnosticText(
 }
 
 export function diagnosticRuntimeSupervisorSummary(
-  state: StrictRuntimeSupervisorState,
+  state: RuntimeDiagnosticState,
 ): DiagnosticRuntimeSupervisorSummary {
   return {
     phase: state.phase,

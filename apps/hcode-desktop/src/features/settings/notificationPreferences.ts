@@ -8,6 +8,9 @@ export type NotificationEventId =
   | "integrationIssue"
   | "updateAvailable";
 
+export type NotificationPreferenceScope = "user" | "local";
+export type NotificationReadScope = NotificationPreferenceScope | "effective";
+
 export type NotificationPreferences = {
   version: 1;
   enabled: boolean;
@@ -26,7 +29,7 @@ export type NotificationDecision = {
   reason: "allowed" | "disabled" | "event-disabled" | "focused" | "quiet-hours";
 };
 
-const storageKey = "hcode.desktop.notificationPreferences.v1";
+const legacyStorageKey = "hcode.desktop.notificationPreferences.v1";
 const changeEvent = "hcode:notification-preferences";
 
 export const notificationPreferenceDefaults: NotificationPreferences = {
@@ -50,6 +53,14 @@ export const notificationPreferenceDefaults: NotificationPreferences = {
     updateAvailable: true,
   },
 };
+
+function storageKey(scope: NotificationPreferenceScope) {
+  return `hcode.desktop.notificationPreferences.${scope}.v1`;
+}
+
+function cloneDefaults() {
+  return structuredClone(notificationPreferenceDefaults);
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -91,30 +102,64 @@ export function normalizeNotificationPreferences(value: unknown): NotificationPr
   };
 }
 
-export function readNotificationPreferences(): NotificationPreferences {
-  if (typeof window === "undefined") return structuredClone(notificationPreferenceDefaults);
+function readStoredNotificationPreferences(scope: NotificationPreferenceScope): NotificationPreferences | null {
+  if (typeof window === "undefined") return null;
   try {
-    const value = window.localStorage.getItem(storageKey);
-    return value ? normalizeNotificationPreferences(JSON.parse(value)) : structuredClone(notificationPreferenceDefaults);
+    const value = window.localStorage.getItem(storageKey(scope));
+    if (value) return normalizeNotificationPreferences(JSON.parse(value));
+    if (scope === "user") {
+      const legacy = window.localStorage.getItem(legacyStorageKey);
+      if (legacy) return normalizeNotificationPreferences(JSON.parse(legacy));
+    }
+    return null;
   } catch {
-    return structuredClone(notificationPreferenceDefaults);
+    return null;
   }
 }
 
-export function writeNotificationPreferences(preferences: NotificationPreferences): NotificationPreferences {
+export function hasNotificationPreferenceOverride(scope: NotificationPreferenceScope): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(storageKey(scope)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function readNotificationPreferences(scope: NotificationReadScope = "effective"): NotificationPreferences {
+  if (scope === "local") return readStoredNotificationPreferences("local") ?? readStoredNotificationPreferences("user") ?? cloneDefaults();
+  if (scope === "user") return readStoredNotificationPreferences("user") ?? cloneDefaults();
+  return readStoredNotificationPreferences("local") ?? readStoredNotificationPreferences("user") ?? cloneDefaults();
+}
+
+export function writeNotificationPreferences(
+  preferences: NotificationPreferences,
+  scope: NotificationPreferenceScope = "user",
+): NotificationPreferences {
   const normalized = normalizeNotificationPreferences(preferences);
   if (typeof window !== "undefined") {
-    window.localStorage.setItem(storageKey, JSON.stringify(normalized));
-    window.dispatchEvent(new CustomEvent(changeEvent, { detail: normalized }));
+    window.localStorage.setItem(storageKey(scope), JSON.stringify(normalized));
+    if (scope === "user") window.localStorage.removeItem(legacyStorageKey);
+    window.dispatchEvent(new CustomEvent(changeEvent, { detail: { preferences: normalized, scope } }));
   }
   return normalized;
 }
 
+export function clearNotificationPreferenceOverride(scope: NotificationPreferenceScope): NotificationPreferences {
+  if (typeof window !== "undefined") {
+    window.localStorage.removeItem(storageKey(scope));
+    window.dispatchEvent(new CustomEvent(changeEvent, { detail: { preferences: readNotificationPreferences(), scope } }));
+  }
+  return readNotificationPreferences(scope);
+}
+
 export function onNotificationPreferencesChanged(listener: (preferences: NotificationPreferences) => void): () => void {
   if (typeof window === "undefined") return () => undefined;
-  const handleCustom = (event: Event) => listener(normalizeNotificationPreferences((event as CustomEvent<unknown>).detail));
+  const handleCustom = () => listener(readNotificationPreferences());
   const handleStorage = (event: StorageEvent) => {
-    if (event.key === storageKey) listener(readNotificationPreferences());
+    if (event.key === storageKey("user") || event.key === storageKey("local") || event.key === legacyStorageKey) {
+      listener(readNotificationPreferences());
+    }
   };
   window.addEventListener(changeEvent, handleCustom);
   window.addEventListener("storage", handleStorage);

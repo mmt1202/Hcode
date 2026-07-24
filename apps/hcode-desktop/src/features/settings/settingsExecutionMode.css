@@ -1,0 +1,87 @@
+.settings-advanced-only {
+  display: none !important;
+}
+
+.settings-workbench[data-settings-advanced="true"] .settings-advanced-only {
+  display: grid !important;
+}
+
+.settings-execution-mode-picker {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.settings-execution-mode-picker .settings-choice-grid,
+.settings-execution-mode-picker [role="radiogroup"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.settings-execution-mode-summary {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px 10px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 82%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-sunken) 68%, transparent);
+}
+
+.settings-execution-mode-summary span {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.settings-execution-mode-summary strong {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-permission-preview {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--settings-accent) 18%, var(--border-subtle));
+  border-radius: 10px;
+  color: var(--settings-accent);
+  background: var(--settings-accent-soft);
+}
+
+.settings-permission-preview span {
+  color: var(--text-tertiary);
+  font-size: 9px;
+}
+
+.settings-permission-preview strong {
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+@media (max-width: 980px) {
+  .settings-execution-mode-picker .settings-choice-grid,
+  .settings-execution-mode-picker [role="radiogroup"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .settings-execution-mode-picker .settings-choice-grid,
+  .settings-execution-mode-picker [role="radiogroup"] {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-execution-mode-summary {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}

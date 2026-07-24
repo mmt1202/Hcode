@@ -1,0 +1,29 @@
+.settings-field-target-active {
+  position: relative;
+  outline: 2px solid color-mix(in srgb, var(--accent) 72%, transparent);
+  outline-offset: 4px;
+  border-radius: 12px;
+  animation: settings-field-target-pulse 1.8s ease-out both;
+}
+
+@keyframes settings-field-target-pulse {
+  0% {
+    outline-color: color-mix(in srgb, var(--accent) 92%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  45% {
+    outline-color: color-mix(in srgb, var(--accent) 68%, transparent);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  100% {
+    outline-color: transparent;
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-field-target-active {
+    animation: none;
+    outline-color: var(--accent);
+  }
+}

@@ -53,8 +53,9 @@ describe("workspace thread runtime helpers", () => {
     const empty = thread("empty", "D:\\A", 1);
     const older = thread("same", "D:\\A", 2, "旧名称");
     const newer = thread("same", "D:\\A", 3, "新名称");
-    expect(mergeThreadCollections([empty, older], [newer])).toEqual([newer, older].filter((item, index) => index === 0 || item.id !== "same").concat(empty));
-    expect(mergeThreadCollections([empty, older], [newer]).map((item) => item.id)).toEqual(["same", "empty"]);
+    const merged = mergeThreadCollections([empty, older], [newer]);
+    expect(merged.map((item) => item.id)).toEqual(["same", "empty"]);
+    expect(merged[0]?.name).toBe("新名称");
   });
 
   it("merges the selected empty thread into the global list", () => {

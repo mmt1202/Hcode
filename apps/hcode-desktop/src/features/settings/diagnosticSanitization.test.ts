@@ -33,12 +33,19 @@ describe("diagnostic runtime sanitization", () => {
     });
     const summary = diagnosticRuntimeSupervisorSummary(current);
     expect(summary.endpoint).toEqual({ protocol: "ws", scope: "loopback" });
-    expect(summary.runtimeAvailable).toBe(true);
-    expect(summary.manifestAvailable).toBe(true);
+    expect(summary.runtimeConfigured).toBe(true);
+    expect(summary.manifestConfigured).toBe(true);
     expect(JSON.stringify(summary)).not.toContain("alice");
     expect(JSON.stringify(summary)).not.toContain("127.0.0.1:43180");
     expect(summary.lastError).toContain("<runtime-path>");
     expect(summary.integrity?.issues[0]).toContain("<manifest-path>");
+  });
+
+  it("distinguishes configured paths from integrity verification", () => {
+    const summary = diagnosticRuntimeSupervisorSummary(state({ integrity: null }));
+    expect(summary.runtimeConfigured).toBe(true);
+    expect(summary.manifestConfigured).toBe(true);
+    expect(summary.integrity).toBeNull();
   });
 
   it("reports external endpoints by scope only", () => {

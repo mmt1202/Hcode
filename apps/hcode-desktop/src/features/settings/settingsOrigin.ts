@@ -63,6 +63,21 @@ export function originMetadataForKey(
     .sort(([left], [right]) => right.length - left.length)[0]?.[1] ?? null;
 }
 
+export function isConfigKeyManaged(
+  key: string,
+  origins: Record<string, ConfigLayerMetadata | undefined> | null | undefined,
+): boolean {
+  const metadata = originMetadataForKey(key, origins);
+  return Boolean(metadata && isManagedConfigLayer(metadata.name));
+}
+
+export function areAnyConfigKeysManaged(
+  keys: readonly string[],
+  origins: Record<string, ConfigLayerMetadata | undefined> | null | undefined,
+): boolean {
+  return keys.some((key) => isConfigKeyManaged(key, origins));
+}
+
 export function originInfoFromMetadata(metadata: ConfigLayerMetadata | null | undefined): SettingsOriginInfo | null {
   if (!metadata) return null;
   const source = settingsSourceFromConfigLayer(metadata.name);

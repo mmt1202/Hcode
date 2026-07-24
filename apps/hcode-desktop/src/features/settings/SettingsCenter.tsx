@@ -15,6 +15,7 @@ import {
 import type { SettingsPageDefinition, SettingsPageId } from "./settingsTypes";
 import { SettingsPageIcon, settingsToneForPage } from "./settingsVisuals";
 import {
+  SettingsSaveBar,
   SettingsWorkbenchProvider,
   SettingsWorkbenchToolbar,
   useSettingsWorkbench,
@@ -64,7 +65,7 @@ function SettingsCenterContent({
 }) {
   const t = useT();
   const { locale } = useI18n();
-  const { advancedMode } = useSettingsWorkbench();
+  const { advancedMode, requestNavigation } = useSettingsWorkbench();
   const [query, setQuery] = useState("");
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const page = findPage(activePage);
@@ -115,15 +116,21 @@ function SettingsCenterContent({
       ? "正在连接"
       : runtime.connection.userAgent || "Runtime 已连接";
 
-  function openPage(pageId: SettingsPageId) {
+  async function openPage(pageId: SettingsPageId) {
+    if (pageId === activePage || !(await requestNavigation())) return;
     setSelectedFieldId(null);
     setActivePage(pageId);
   }
 
-  function openField(definition: SettingsFieldDefinition) {
+  async function openField(definition: SettingsFieldDefinition) {
+    if (definition.pageId !== activePage && !(await requestNavigation())) return;
     setActivePage(definition.pageId);
     setSelectedFieldId(definition.id);
     setQuery("");
+  }
+
+  async function backToWorkspace() {
+    if (await requestNavigation()) onBackToWorkspace();
   }
 
   return (
@@ -150,7 +157,7 @@ function SettingsCenterContent({
             </span>
           </div>
 
-          <button className="settings-back" type="button" onClick={onBackToWorkspace}>
+          <button className="settings-back" type="button" onClick={() => void backToWorkspace()}>
             <ChevronLeft size={16} />
             <span>返回工作区</span>
           </button>
@@ -169,7 +176,7 @@ function SettingsCenterContent({
             {query.trim() ? (
               <div className="settings-field-search-results" role="listbox" aria-label="设置字段搜索结果">
                 {fieldMatches.slice(0, 8).map((definition) => (
-                  <button key={definition.id} type="button" role="option" onClick={() => openField(definition)}>
+                  <button key={definition.id} type="button" role="option" onClick={() => void openField(definition)}>
                     <span>
                       <strong>{definition.label}</strong>
                       <small>{settingsPageLabel(findPage(definition.pageId), t)}</small>
@@ -194,7 +201,7 @@ function SettingsCenterContent({
                       className="settings-nav-item"
                       key={item.id}
                       type="button"
-                      onClick={() => openPage(item.id)}
+                      onClick={() => void openPage(item.id)}
                       aria-pressed={activePage === item.id}
                       title={settingsPageDescription(item, t)}
                     >
@@ -230,6 +237,7 @@ function SettingsCenterContent({
             runtime={runtime}
             selectedField={selectedField?.pageId === activePage ? selectedField : null}
           />
+          <SettingsSaveBar />
         </div>
       </div>
     </section>

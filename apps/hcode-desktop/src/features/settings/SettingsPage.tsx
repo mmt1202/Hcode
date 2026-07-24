@@ -24,6 +24,7 @@ import {
 } from "./pages/GeneralAppearanceSettings";
 import { KeyboardPreferencesSettings } from "./pages/KeyboardSecuritySettings";
 import { ModelSettingsWorkbench } from "./pages/ModelSettingsWorkbench";
+import { NotificationSettings } from "./pages/NotificationSettings";
 import { PermissionsPreferencesSettings } from "./pages/PermissionsPreferencesSettings";
 import { McpManagementSettings } from "./pages/McpManagementSettings";
 import { BotManagementSettings } from "./pages/BotManagementSettings";
@@ -56,6 +57,8 @@ export function SettingsPage({
         return <AppearancePreferencesSettings />;
       case "keyboard":
         return <KeyboardPreferencesSettings />;
+      case "notifications":
+        return <NotificationSettings />;
       case "models":
         return <ModelSettingsWorkbench runtime={runtime} selectedFieldId={selectedField?.id} />;
       case "permissions":

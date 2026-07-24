@@ -7,10 +7,16 @@ const sensitiveKeySuffixes = [
   "idtoken",
   "authtoken",
   "bearertoken",
+  "oauthtoken",
+  "sessiontoken",
   "clientsecret",
+  "appsecret",
+  "webhooksecret",
+  "signingsecret",
   "secretvalue",
   "privatekey",
   "password",
+  "passwd",
 ];
 
 const sensitiveExactKeys = new Set([
@@ -34,15 +40,15 @@ export function isSensitiveExportKey(key: string) {
 }
 
 export function redactSensitiveExportText(value: string) {
-  const assignmentKeys = "api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|bearer[_-]?token|client[_-]?secret|secret(?:[_-]?value)?|private[_-]?key|password|authorization|cookie|credentials?";
-  const jsonKeys = "apiKey|accessToken|refreshToken|idToken|authToken|bearerToken|clientSecret|secretValue|privateKey|password|authorization|cookie|credentials?";
+  const assignmentKeys = "api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|bearer[_-]?token|oauth[_-]?token|session[_-]?token|client[_-]?secret|app[_-]?secret|webhook[_-]?secret|signing[_-]?secret|secret(?:[_-]?value)?|private[_-]?key|password|passwd|authorization|cookie|credentials?";
+  const jsonKeys = "api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|bearer[_-]?token|oauth[_-]?token|session[_-]?token|client[_-]?secret|app[_-]?secret|webhook[_-]?secret|signing[_-]?secret|secret[_-]?value|private[_-]?key|password|passwd|authorization|cookie|credentials?";
   return value
     .replace(new RegExp(`^(\\s*(?:${assignmentKeys})\\s*=\\s*).+$`, "gim"), `$1\"${EXPORT_REDACTED_VALUE}\"`)
     .replace(new RegExp(`(\"(?:${jsonKeys})\"\\s*:\\s*)\"(?:\\\\.|[^\"])*\"`, "gi"), `$1\"${EXPORT_REDACTED_VALUE}\"`)
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, `Bearer ${EXPORT_REDACTED_VALUE}`)
     .replace(/\bsk-[A-Za-z0-9_-]{12,}\b/g, EXPORT_REDACTED_VALUE)
-    .replace(/([?&](?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password)=)[^&#\s]+/gi, `$1${EXPORT_REDACTED_VALUE}`)
-    .replace(/(https?:\/\/[^\s/:@]+:)[^\s/@]+@/gi, `$1${EXPORT_REDACTED_VALUE}@`);
+    .replace(/([?&](?:api[_-]?key|access[_-]?token|refresh[_-]?token|oauth[_-]?token|session[_-]?token|token|secret|password)=)[^&#\s]+/gi, `$1${EXPORT_REDACTED_VALUE}`)
+    .replace(/(https?:\/\/)[^\s/@:]+:[^\s/@]+@/gi, `$1${EXPORT_REDACTED_VALUE}@`);
 }
 
 export function redactExportPayload(value: unknown): unknown {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Code2, FileCode2, Hammer, MonitorSmartphone, PackageCheck, RefreshCw, TerminalSquare } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Code2, FileCode2, Hammer, MonitorSmartphone, PackageCheck, RefreshCw, SquareTerminal } from "lucide-react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import type { HcodeToolAction } from "../../../generated/app-server/v2/HcodeToolAction";
 import { HCodeSelect, type HCodeSelectOption } from "../../../ui/select";
@@ -95,13 +95,13 @@ export function HarmonyEnvironmentSettings({ runtime }: { runtime: AppServerRunt
       <div>{reports.length ? reports.map((report) => {
         const metadata = harmonyToolMetadata(report.tool);
         const available = report.status === "available";
-        return <article key={report.tool} className={available ? "is-ready" : "is-missing"}><span className="settings-harmony-tool-icon">{report.tool === "hvigor" ? <Hammer size={18} /> : report.tool === "ohpm" ? <PackageCheck size={18} /> : report.tool === "hdc" ? <MonitorSmartphone size={18} /> : <TerminalSquare size={18} />}</span><div><strong>{metadata.label}{metadata.required ? <em>核心</em> : null}</strong><p>{metadata.purpose}</p><code>{report.detected?.resolvedPath ?? report.candidateCommands.join(", ") || "未检测到候选命令"}</code></div><span>{available ? "可用" : report.status}</span></article>;
+        return <article key={report.tool} className={available ? "is-ready" : "is-missing"}><span className="settings-harmony-tool-icon">{report.tool === "hvigor" ? <Hammer size={18} /> : report.tool === "ohpm" ? <PackageCheck size={18} /> : report.tool === "hdc" ? <MonitorSmartphone size={18} /> : <SquareTerminal size={18} />}</span><div><strong>{metadata.label}{metadata.required ? <em>核心</em> : null}</strong><p>{metadata.purpose}</p><code>{report.detected?.resolvedPath ?? report.candidateCommands.join(", ") || "未检测到候选命令"}</code></div><span>{available ? "可用" : report.status}</span></article>;
       }) : <div className="settings-harmony-empty"><Hammer size={28} /><strong>尚未检测工具链</strong><p>选择工作区后运行检测，查看 Hvigor、OHPM、HDC 和 HiLog 状态。</p></div>}</div>
     </section>
 
     <section className="settings-harmony-command">
       <header><div><h2>安全命令预览</h2><p>由 Runtime 根据工作区与工具检测结果生成命令；这里只预览，不会自动执行。</p></div></header>
-      <div className="settings-harmony-command-form"><HCodeSelect ariaLabel="Harmony 命令" value={commandPreset} options={commandOptions} onChange={setCommandPreset} /><button type="button" disabled={!workspaceRoot} onClick={() => void previewCommand()}><TerminalSquare size={14} />生成预览</button></div>
+      <div className="settings-harmony-command-form"><HCodeSelect ariaLabel="Harmony 命令" value={commandPreset} options={commandOptions} onChange={setCommandPreset} /><button type="button" disabled={!workspaceRoot} onClick={() => void previewCommand()}><SquareTerminal size={14} />生成预览</button></div>
       {commandPreview ? <div className="settings-harmony-command-preview"><span>工具</span><strong>{commandPreview.tool}</strong><span>工作目录</span><strong>{commandPreview.workingDir}</strong><span>命令</span><code>{[commandPreview.program, ...commandPreview.args].join(" ")}</code><p>{commandPreview.actionDescription}</p></div> : null}
     </section>
 

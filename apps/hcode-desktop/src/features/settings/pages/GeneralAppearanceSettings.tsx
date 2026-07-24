@@ -14,6 +14,7 @@ import {
   type DesktopUserSettings,
   writeDesktopSettings,
 } from "../desktopSettings";
+import { useRegisterSettingsPageState } from "../SettingsWorkbench";
 import { useSettingsMutation } from "../useSettingsMutation";
 
 const THEME_STYLE_LABELS: Record<ThemeStyle, { label: string; detail: string }> = {
@@ -43,20 +44,31 @@ const webSearchOptions: HCodeSelectOption<DesktopUserSettings["general"]["webSea
   { value: "live", label: "实时联网", description: "允许发起实时搜索请求", badge: "在线" },
 ];
 
+const shellOptions: HCodeSelectOption<string>[] = [
+  { value: "powershell", label: "PowerShell", description: "Windows 推荐 Shell" },
+  { value: "pwsh", label: "PowerShell 7", description: "使用 pwsh 可执行文件" },
+  { value: "cmd", label: "Command Prompt", description: "Windows cmd.exe" },
+  { value: "bash", label: "Bash", description: "macOS、Linux、Git Bash 或 WSL" },
+  { value: "zsh", label: "Zsh", description: "macOS 和 Unix 常用 Shell" },
+];
+
 function useDesktopSettingsDraft() {
-  const [settings, setSettings] = useState<DesktopUserSettings>(cloneDesktopSettingsDefaults);
+  const defaults = cloneDesktopSettingsDefaults();
+  const [settings, setSettings] = useState<DesktopUserSettings>(defaults);
+  const [savedSettings, setSavedSettings] = useState<DesktopUserSettings>(defaults);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let cancelled = false;
     void readDesktopSettings().then((value) => {
       if (!cancelled) {
         setSettings(value);
+        setSavedSettings(value);
         setLoaded(true);
       }
     });
     return () => { cancelled = true; };
   }, []);
-  return { loaded, settings, setSettings };
+  return { loaded, savedSettings, setSavedSettings, settings, setSettings };
 }
 
 async function writeRuntimePreference(runtime: AppServerRuntimeController, keyPath: string, value: JsonValue) {
@@ -69,8 +81,9 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
 }) {
   const t = useT();
   const i18n = useI18n();
-  const { loaded, settings, setSettings } = useDesktopSettingsDraft();
+  const { loaded, savedSettings, setSavedSettings, settings, setSettings } = useDesktopSettingsDraft();
   const mutation = useSettingsMutation({ reload: runtime.refreshCapabilityState, defaultError: t("settings.mutation.failed") });
+  const dirty = loaded && JSON.stringify(settings.general) !== JSON.stringify(savedSettings.general);
   const languageOptions: HCodeSelectOption<LocalePreference>[] = [
     { value: "system", label: t("settings.general.language.system"), description: "跟随当前操作系统语言" },
     { value: "zh-CN", label: "简体中文", description: "中国大陆简体中文" },
@@ -83,17 +96,27 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
     if (path) setSettings((current) => ({ ...current, general: { ...current.general, defaultWorkspace: path } }));
   }
 
-  async function save() {
-    await mutation.mutate(async () => {
-      const saved = await writeDesktopSettings(settings);
+  async function save(): Promise<boolean> {
+    const saved = await mutation.mutate(async () => {
+      const next = await writeDesktopSettings(settings);
       await Promise.all([
-        writeRuntimePreference(runtime, "approval_policy", saved.general.approvalPolicy),
-        writeRuntimePreference(runtime, "sandbox_mode", saved.general.sandboxMode),
-        writeRuntimePreference(runtime, "web_search", saved.general.webSearch),
+        writeRuntimePreference(runtime, "approval_policy", next.general.approvalPolicy),
+        writeRuntimePreference(runtime, "sandbox_mode", next.general.sandboxMode),
+        writeRuntimePreference(runtime, "web_search", next.general.webSearch),
       ]);
-      i18n.setPreference(saved.general.language);
-      return saved;
+      i18n.setPreference(next.general.language);
+      return next;
     }, { success: t("settings.general.saved") });
+    if (!saved) return false;
+    setSavedSettings(saved);
+    setSettings(saved);
+    return true;
+  }
+
+  function reset() {
+    setSettings(savedSettings);
+    i18n.setPreference(savedSettings.general.language);
+    mutation.clearFeedback();
   }
 
   function setLanguage(language: LocalePreference) {
@@ -101,27 +124,36 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
     i18n.setPreference(language);
   }
 
+  useRegisterSettingsPageState({
+    pageId: "general",
+    dirty,
+    saving: mutation.busy,
+    save,
+    reset,
+  });
+
   return <div className="settings-form-surface">
     <section className="settings-field-group">
       <header className="settings-card-header">
         <div><h2>{t("settings.general.title")}</h2><p>{t("settings.general.description")}</p></div>
-        <button type="button" disabled={!loaded || mutation.busy} onClick={() => void save()}>{mutation.busy ? t("settings.general.saving") : t("common.save")}</button>
+        <span className="settings-state-pill">{dirty ? "未保存" : "已同步"}</span>
       </header>
       <div className="settings-control-grid">
-        <div className="settings-control-field"><span>{t("settings.general.language")}</span><HCodeSelect ariaLabel={t("settings.general.language")} value={settings.general.language} options={languageOptions} onChange={setLanguage} /></div>
-        <label className="settings-wide-control"><span>{t("settings.general.defaultWorkspace")}</span><div className="settings-input-action"><input value={settings.general.defaultWorkspace} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, defaultWorkspace: event.target.value } }))} placeholder="选择常用项目目录" /><button type="button" onClick={() => void chooseWorkspace()}><FolderOpen size={14} /> {t("settings.general.chooseWorkspace")}</button><button type="button" disabled={!settings.general.defaultWorkspace.trim()} onClick={() => onOpenWorkspace(settings.general.defaultWorkspace.trim(), "transcript")}>{t("settings.general.openWorkspace")}</button></div></label>
+        <div className="settings-control-field" data-setting-id="general.language" tabIndex={-1}><span>{t("settings.general.language")}</span><HCodeSelect ariaLabel={t("settings.general.language")} value={settings.general.language} options={languageOptions} onChange={setLanguage} /></div>
+        <div className="settings-control-field" data-setting-id="general.defaultShell" tabIndex={-1}><span>默认 Shell</span><HCodeSelect searchable ariaLabel="默认 Shell" value={settings.general.defaultShell} options={shellOptions} onChange={(defaultShell) => setSettings((current) => ({ ...current, general: { ...current.general, defaultShell } }))} /></div>
+        <label className="settings-wide-control" data-setting-id="general.defaultWorkspace" tabIndex={-1}><span>{t("settings.general.defaultWorkspace")}</span><div className="settings-input-action"><input value={settings.general.defaultWorkspace} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, defaultWorkspace: event.target.value } }))} placeholder="选择常用项目目录" /><button type="button" onClick={() => void chooseWorkspace()}><FolderOpen size={14} /> {t("settings.general.chooseWorkspace")}</button><button type="button" disabled={!settings.general.defaultWorkspace.trim()} onClick={() => onOpenWorkspace(settings.general.defaultWorkspace.trim(), "transcript")}>{t("settings.general.openWorkspace")}</button></div></label>
       </div>
       <div className="settings-toggle-list">
-        <label><input type="checkbox" checked={settings.general.openLastWorkspace} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, openLastWorkspace: event.target.checked } }))} /><span>{t("settings.general.restoreWorkspace")}</span></label>
-        <label><input type="checkbox" checked={settings.general.launchAtLogin} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, launchAtLogin: event.target.checked } }))} /><span>{t("settings.general.launchAtLogin")}</span></label>
+        <label data-setting-id="general.openLastWorkspace" tabIndex={-1}><input type="checkbox" checked={settings.general.openLastWorkspace} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, openLastWorkspace: event.target.checked } }))} /><span>{t("settings.general.restoreWorkspace")}</span></label>
+        <label data-setting-id="general.launchAtLogin" tabIndex={-1}><input type="checkbox" checked={settings.general.launchAtLogin} onChange={(event) => setSettings((current) => ({ ...current, general: { ...current.general, launchAtLogin: event.target.checked } }))} /><span>{t("settings.general.launchAtLogin")}</span></label>
       </div>
       {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}
       {mutation.warning ? <p className="settings-warning-note">{mutation.warning}</p> : null}
       {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}
     </section>
 
-    <section className="settings-field-group">
-      <header className="settings-card-header"><div><h2>任务安全默认值</h2><p>这些值会写入 Codex Runtime，作为新任务的默认审批、沙箱和联网策略。</p></div><span className="settings-card-symbol"><ShieldCheck size={18} /></span></header>
+    <section className="settings-field-group" data-setting-id="general.executionDefaults" tabIndex={-1}>
+      <header className="settings-card-header"><div><h2>任务安全默认值</h2><p>这些值会写入 HCode Runtime，作为新任务的默认审批、沙箱和联网策略。</p></div><span className="settings-card-symbol"><ShieldCheck size={18} /></span></header>
       <div className="settings-control-grid">
         <div className="settings-control-field"><span>{t("settings.general.approval")}</span><HCodeSelect value={settings.general.approvalPolicy} options={approvalOptions} onChange={(approvalPolicy) => setSettings((current) => ({ ...current, general: { ...current.general, approvalPolicy } }))} /></div>
         <div className="settings-control-field"><span>{t("settings.general.sandbox")}</span><HCodeSelect value={settings.general.sandboxMode} options={sandboxOptions} onChange={(sandboxMode) => setSettings((current) => ({ ...current, general: { ...current.general, sandboxMode } }))} /></div>
@@ -133,12 +165,22 @@ export function GeneralPreferencesSettings({ onOpenWorkspace, runtime }: {
 
 export function AppearancePreferencesSettings() {
   const t = useT();
-  const { loaded, settings, setSettings } = useDesktopSettingsDraft();
+  const { loaded, savedSettings, setSavedSettings, settings, setSettings } = useDesktopSettingsDraft();
   const mutation = useSettingsMutation({ defaultError: t("settings.mutation.failed") });
+  const dirty = loaded && JSON.stringify(settings.appearance) !== JSON.stringify(savedSettings.appearance);
   useEffect(() => { if (loaded) applyDesktopSettings(settings); }, [loaded, settings]);
 
-  async function save() {
-    await mutation.mutate(() => writeDesktopSettings(settings), { success: t("settings.appearance.saved"), reload: false });
+  async function save(): Promise<boolean> {
+    const saved = await mutation.mutate(() => writeDesktopSettings(settings), { success: t("settings.appearance.saved"), reload: false });
+    if (!saved) return false;
+    setSavedSettings(saved);
+    setSettings(saved);
+    return true;
+  }
+
+  function reset() {
+    setSettings(savedSettings);
+    mutation.clearFeedback();
   }
 
   function updateAppearance(patch: Partial<DesktopUserSettings["appearance"]>) {
@@ -154,6 +196,14 @@ export function AppearancePreferencesSettings() {
     });
   }
 
+  useRegisterSettingsPageState({
+    pageId: "appearance",
+    dirty,
+    saving: mutation.busy,
+    save,
+    reset,
+  });
+
   const themeModes: Array<{ id: ThemePreference; label: string; detail: string; icon: typeof Monitor }> = [
     { id: "system", label: t("settings.appearance.theme.system"), detail: "随系统浅色或深色变化", icon: Monitor },
     { id: "light", label: t("settings.appearance.theme.light"), detail: "明亮、清晰的工作区", icon: Sun },
@@ -161,14 +211,14 @@ export function AppearancePreferencesSettings() {
   ];
 
   return <div className="settings-form-surface">
-    <section className="settings-field-group">
-      <header className="settings-card-header"><div><h2>{t("settings.appearance.title")}</h2><p>{t("settings.appearance.description")}</p></div><button type="button" disabled={!loaded || mutation.busy} onClick={() => void save()}>{t("common.save")}</button></header>
+    <section className="settings-field-group" data-setting-id="appearance.theme" tabIndex={-1}>
+      <header className="settings-card-header"><div><h2>{t("settings.appearance.title")}</h2><p>{t("settings.appearance.description")}</p></div><span className="settings-state-pill">{dirty ? "未保存" : "已同步"}</span></header>
       <div className="settings-choice-grid settings-choice-grid--three">
         {themeModes.map(({ detail, icon: Icon, id, label }) => <button className="settings-choice-card" aria-pressed={settings.appearance.theme === id} key={id} onClick={() => updateAppearance({ theme: id })} type="button"><span className="settings-choice-card-icon"><Icon size={18} /></span><span><strong>{label}</strong><small>{detail}</small></span>{settings.appearance.theme === id ? <Check className="settings-choice-check" size={15} /> : null}</button>)}
       </div>
     </section>
 
-    <section className="settings-field-group">
+    <section className="settings-field-group" data-setting-id="appearance.themeStyle" tabIndex={-1}>
       <header className="settings-card-header"><div><h2>视觉风格</h2><p>保留 HCode 的 Design Token，只切换色彩、表面层级和强调色。</p></div></header>
       <div className="settings-theme-style-grid">
         {THEME_STYLES.map((style) => <button className="settings-theme-style-card" data-theme-preview={style} aria-pressed={settings.appearance.themeStyle === style} key={style} onClick={() => updateAppearance({ themeStyle: style })} type="button"><span className="settings-theme-style-preview"><i /><i /><i /><b /></span><span><strong>{THEME_STYLE_LABELS[style].label}</strong><small>{THEME_STYLE_LABELS[style].detail}</small></span>{settings.appearance.themeStyle === style ? <Check className="settings-choice-check" size={15} /> : null}</button>)}
@@ -178,16 +228,16 @@ export function AppearancePreferencesSettings() {
     <section className="settings-field-group">
       <header className="settings-card-header"><div><h2>排版与布局</h2><p>修改会实时预览；保存后同步到所有工作区和后续启动。</p></div></header>
       <div className="settings-control-grid">
-        <label><span>{t("settings.appearance.font")}</span><input value={settings.appearance.fontFamily} onChange={(event) => updateAppearance({ fontFamily: event.target.value })} /></label>
-        <label><span>{t("settings.appearance.monoFont")}</span><input value={settings.appearance.monoFontFamily} onChange={(event) => updateAppearance({ monoFontFamily: event.target.value })} /></label>
-        <div className="settings-control-field"><span>{t("settings.appearance.density")}</span><SegmentedControl value={settings.appearance.density} options={[{ value: "comfortable", label: t("settings.appearance.density.comfortable") }, { value: "compact", label: t("settings.appearance.density.compact") }]} onChange={(density) => updateAppearance({ density })} /></div>
-        <div className="settings-control-field"><span>{t("settings.appearance.conversationWidth")}</span><SegmentedControl value={settings.appearance.conversationWidth} options={CONVERSATION_WIDTHS.map((width) => ({ value: width, label: t(`settings.appearance.width.${width}` as never) }))} onChange={(conversationWidth) => updateAppearance({ conversationWidth })} /></div>
-        <label className="settings-range-field"><span>{t("settings.appearance.textSize", { size: settings.appearance.fontSize })}</span><div><input type="range" min="11" max="22" value={settings.appearance.fontSize} onChange={(event) => updateAppearance({ fontSize: Number(event.target.value) })} /><output>{settings.appearance.fontSize}px</output></div></label>
-        <label className="settings-range-field"><span>{t("settings.appearance.zoom", { percent: Math.round(settings.appearance.zoom * 100) })}</span><div><input type="range" min="0.75" max="1.5" step="0.05" value={settings.appearance.zoom} onChange={(event) => updateAppearance({ zoom: Number(event.target.value) })} /><output>{Math.round(settings.appearance.zoom * 100)}%</output></div></label>
+        <label data-setting-id="appearance.fontFamily" tabIndex={-1}><span>{t("settings.appearance.font")}</span><input value={settings.appearance.fontFamily} onChange={(event) => updateAppearance({ fontFamily: event.target.value })} /></label>
+        <label data-setting-id="appearance.monoFontFamily" tabIndex={-1}><span>{t("settings.appearance.monoFont")}</span><input value={settings.appearance.monoFontFamily} onChange={(event) => updateAppearance({ monoFontFamily: event.target.value })} /></label>
+        <div className="settings-control-field" data-setting-id="appearance.density" tabIndex={-1}><span>{t("settings.appearance.density")}</span><SegmentedControl value={settings.appearance.density} options={[{ value: "comfortable", label: t("settings.appearance.density.comfortable") }, { value: "compact", label: t("settings.appearance.density.compact") }]} onChange={(density) => updateAppearance({ density })} /></div>
+        <div className="settings-control-field" data-setting-id="appearance.conversationWidth" tabIndex={-1}><span>{t("settings.appearance.conversationWidth")}</span><SegmentedControl value={settings.appearance.conversationWidth} options={CONVERSATION_WIDTHS.map((width) => ({ value: width, label: t(`settings.appearance.width.${width}` as never) }))} onChange={(conversationWidth) => updateAppearance({ conversationWidth })} /></div>
+        <label className="settings-range-field" data-setting-id="appearance.fontSize" tabIndex={-1}><span>{t("settings.appearance.textSize", { size: settings.appearance.fontSize })}</span><div><input type="range" min="11" max="22" value={settings.appearance.fontSize} onChange={(event) => updateAppearance({ fontSize: Number(event.target.value) })} /><output>{settings.appearance.fontSize}px</output></div></label>
+        <label className="settings-range-field" data-setting-id="appearance.zoom" tabIndex={-1}><span>{t("settings.appearance.zoom", { percent: Math.round(settings.appearance.zoom * 100) })}</span><div><input type="range" min="0.75" max="1.5" step="0.05" value={settings.appearance.zoom} onChange={(event) => updateAppearance({ zoom: Number(event.target.value) })} /><output>{Math.round(settings.appearance.zoom * 100)}%</output></div></label>
       </div>
     </section>
 
-    <section className="settings-field-group">
+    <section className="settings-field-group" data-setting-id="appearance.statusBar" tabIndex={-1}>
       <header className="settings-card-header"><div><h2>{t("settings.appearance.statusBar")}</h2><p>选择在底部状态栏中持续显示的运行信息。</p></div></header>
       <div className="settings-toggle-list"><label><input type="checkbox" checked={settings.appearance.showStatusBar} onChange={(event) => updateAppearance({ showStatusBar: event.target.checked })} /><span>显示状态栏</span></label></div>
       {settings.appearance.showStatusBar ? <div className="settings-status-items">{STATUS_BAR_ITEM_IDS.map((item) => <label key={item}><input type="checkbox" checked={settings.appearance.statusBarItems.includes(item)} onChange={(event) => toggleStatusBarItem(item, event.target.checked)} /><span>{item}</span></label>)}</div> : null}

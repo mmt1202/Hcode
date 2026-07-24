@@ -6,17 +6,19 @@ import { runtimeBuildOptions, stageHcodeRuntime } from "./stage-hcode-runtime.mj
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const desktopRoot = resolve(scriptDir, "..");
 const repoRoot = resolve(desktopRoot, "..", "..");
-const cargoManifest = resolve(repoRoot, "codex-rs", "Cargo.toml");
+const rustWorkspace = resolve(repoRoot, "codex-rs");
+const cargoManifest = resolve(rustWorkspace, "Cargo.toml");
 const options = runtimeBuildOptions();
 const cargoArgs = [
   "build",
   "--manifest-path",
   cargoManifest,
-  "-p",
-  "codex-hcode-cli",
-  // `codex-cli` 是 HCode 内部引擎，由 hcode 拉起，不作为独立入口分发给用户。
-  "-p",
-  "codex-cli",
+  "--bin",
+  "hcode",
+  // The second binary is an internal engine staged beside HCode. Users should
+  // build and run through the public HCode commands instead of invoking it.
+  "--bin",
+  "codex",
 ];
 
 if (options.profile === "release") {
@@ -29,10 +31,37 @@ if (options.cargoTarget) {
   cargoArgs.push("--target", options.cargoTarget);
 }
 
+function runtimeEnvironment() {
+  const env = {
+    ...process.env,
+    // Release is already non-incremental, but forcing this here also protects
+    // custom runtime profiles from the Windows metadata encoder ICE.
+    CARGO_INCREMENTAL: "0",
+  };
+
+  if (options.platform !== "win32") {
+    return env;
+  }
+
+  const windowsFlags = [
+    "-C link-arg=/STACK:8388608",
+    "-C target-feature=+crt-static",
+  ];
+  if (options.arch === "arm64") {
+    windowsFlags.push("-C link-arg=/arm64hazardfree");
+  }
+  env.RUSTFLAGS = [process.env.RUSTFLAGS?.trim(), ...windowsFlags]
+    .filter(Boolean)
+    .join(" ");
+  return env;
+}
+
 const result = spawnSync(
   "cargo",
   cargoArgs,
   {
+    cwd: rustWorkspace,
+    env: runtimeEnvironment(),
     shell: process.platform === "win32",
     stdio: "inherit",
   },

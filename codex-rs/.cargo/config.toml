@@ -1,5 +1,21 @@
+[build]
+# Rust 1.95 on Windows could ICE while encoding incremental metadata for this
+# large workspace. Keep development builds deterministic until the compiler
+# issue is proven fixed across the supported Windows toolchains.
+incremental = false
+
+[alias]
+# Public HCode commands. Internal package and binary names stay implementation details.
+hcode = "run --bin hcode --"
+hcode-build = "build --bin hcode --bin codex"
+hcode-release = "build --release --bin hcode --bin codex"
+hcode-check = "check --bin hcode --bin codex"
+hcode-test = "test --manifest-path hcode-cli/Cargo.toml"
+
 [target.'cfg(all(windows, target_env = "msvc"))']
-rustflags = ["-C", "link-arg=/STACK:8388608", "-C", "target-feature=+crt-static"]
+# Keep the larger linker stack for the workspace. Static CRT is enabled only by
+# the desktop runtime packaging script, not for local cargo build/run commands.
+rustflags = ["-C", "link-arg=/STACK:8388608"]
 
 # MSVC emits a warning about code that may trip "Cortex-A53 MPCore processor bug #843419" (see
 # https://developer.arm.com/documentation/epm048406/latest) which is sometimes emitted by LLVM.

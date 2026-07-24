@@ -1,71 +1,81 @@
-<p align="center"><strong>Codex CLI</strong> is a coding agent from OpenAI that runs locally on your computer.
-<p align="center">
-  <img src="https://github.com/openai/codex/blob/main/.github/codex-cli-splash.png" alt="Codex CLI splash" width="80%" />
-</p>
-</br>
-If you want Codex in your code editor (VS Code, Cursor, Windsurf), <a href="https://developers.openai.com/codex/ide">install in your IDE.</a>
-</br>If you want the desktop app experience, run <code>codex app</code> or visit <a href="https://chatgpt.com/codex?app-landing-page=true">the Codex App page</a>.
-</br>If you are looking for the <em>cloud-based agent</em> from OpenAI, <strong>Codex Web</strong>, go to <a href="https://chatgpt.com/codex">chatgpt.com/codex</a>.</p>
+# HCode
 
----
+HCode 是面向本地项目、HarmonyOS/OpenHarmony 开发与迁移工作流的桌面 AI 编程工作台。
 
-## Quickstart
+## 统一命令
 
-### Installing and running Codex CLI
+在仓库根目录执行，日常开发只需要下面这组命令：
 
-Run the following on Mac or Linux to install Codex CLI:
+```powershell
+# 检查 Rust、Cargo 与项目工具链
+pnpm hcode:doctor
 
-```shell
-curl -fsSL https://chatgpt.com/codex/install.sh | sh
+# 构建完整 HCode Rust Runtime（开发版本）
+pnpm hcode:build
+
+# 构建完整 HCode Rust Runtime（Release 版本）
+pnpm hcode:build:release
+
+# 运行 HCode 命令行入口
+pnpm hcode:run
+
+# 检查与测试 Rust Runtime
+pnpm hcode:check
+pnpm hcode:test
+
+# 构建、暂存 Runtime 并启动 HCode 桌面客户端
+pnpm hcode:desktop
+
+# 打包当前平台桌面安装包
+pnpm hcode:package
+
+# Windows 安装包
+pnpm hcode:package:win
 ```
 
-Run the following on Windows to install Codex CLI:
+需要向 HCode 命令行传递参数时：
 
-```shell
-powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
+```powershell
+pnpm hcode:run -- app-server --listen ws://127.0.0.1:4222
 ```
 
-Codex CLI can also be installed via the following package managers:
+## Rust 子项目命令
 
-```shell
-# Install using npm
-npm install -g @openai/codex
+进入 Rust workspace 后，也只使用 HCode 别名：
+
+```powershell
+cd codex-rs
+cargo hcode-build
+cargo hcode-release
+cargo hcode
+cargo hcode-check
+cargo hcode-test
 ```
 
-```shell
-# Install using Homebrew
-brew install --cask codex
+不要再使用内部 Cargo 包名作为开发或打包命令。`hcode.exe` 是公开入口；完整 Runtime 所需的内部引擎会由 HCode 构建命令自动生成。
+
+## Windows 编译器崩溃恢复
+
+项目锁定 Rust `1.97.1`，并关闭开发增量编译，以规避 Windows 上 Rust 1.95 的增量元数据编码 ICE。第一次拉取修复后执行：
+
+```powershell
+rustup toolchain install 1.97.1-x86_64-pc-windows-msvc --component clippy --component rustfmt --component rust-src
+pnpm hcode:clean
+pnpm hcode:build
 ```
 
-Then simply run `codex` to get started.
+本地开发构建不再强制静态 CRT。正式桌面 Runtime 打包会由构建脚本自动启用静态 CRT，不需要手工设置 `RUSTFLAGS`。
 
-<details>
-<summary>You can also go to the <a href="https://github.com/openai/codex/releases/latest">latest GitHub Release</a> and download the appropriate binary for your platform.</summary>
+## 目录
 
-Each GitHub Release contains many executables, but in practice, you likely want one of these:
+- `apps/hcode-desktop`：Electron/React 桌面客户端
+- `codex-rs/hcode-cli`：HCode Rust 公开命令行入口
+- `codex-rs/app-server`：桌面客户端使用的本地 Runtime 服务
+- `codex-rs/hcode-*`：HCode Provider、Harmony、迁移、工具、密钥等能力
+- `skills/hcode`：HCode 内置技能
 
-- macOS
-  - Apple Silicon/arm64: `codex-aarch64-apple-darwin.tar.gz`
-  - x86_64 (older Mac hardware): `codex-x86_64-apple-darwin.tar.gz`
-- Linux
-  - x86_64: `codex-x86_64-unknown-linux-musl.tar.gz`
-  - arm64: `codex-aarch64-unknown-linux-musl.tar.gz`
+更多说明见 [HCode 构建与运行指南](./docs/hcode-build.md)。
 
-Each archive contains a single entry with the platform baked into the name (e.g., `codex-x86_64-unknown-linux-musl`), so you likely want to rename it to `codex` after extracting it.
+## License
 
-</details>
-
-### Using Codex with your ChatGPT plan
-
-Run `codex` and select **Sign in with ChatGPT**. We recommend signing into your ChatGPT account to use Codex as part of your Plus, Pro, Business, Edu, or Enterprise plan. [Learn more about what's included in your ChatGPT plan](https://help.openai.com/en/articles/11369540-codex-in-chatgpt).
-
-You can also use Codex with an API key, but this requires [additional setup](https://developers.openai.com/codex/auth#sign-in-with-an-api-key).
-
-## Docs
-
-- [**Codex Documentation**](https://developers.openai.com/codex)
-- [**Contributing**](./docs/contributing.md)
-- [**Installing & building**](./docs/install.md)
-- [**Open source fund**](./docs/open-source-fund.md)
-
-This repository is licensed under the [Apache-2.0 License](LICENSE).
+Apache-2.0

@@ -19,6 +19,7 @@ import {
   type DesktopUserSettings,
   writeDesktopSettings,
 } from "../desktopSettings";
+import { useRegisterSettingsPageState } from "../SettingsWorkbench";
 import { useSettingsMutation } from "../useSettingsMutation";
 import { SettingsDataList } from "./SettingsDataList";
 
@@ -26,7 +27,9 @@ const sectionOrder: ShortcutSection[] = ["global", "task", "navigation", "view"]
 
 export function KeyboardPreferencesSettings() {
   const t = useT();
-  const [settings, setSettings] = useState<DesktopUserSettings>(cloneDesktopSettingsDefaults);
+  const defaults = cloneDesktopSettingsDefaults();
+  const [settings, setSettings] = useState<DesktopUserSettings>(defaults);
+  const [savedSettings, setSavedSettings] = useState<DesktopUserSettings>(defaults);
   const [loaded, setLoaded] = useState(false);
   const [recorderError, setRecorderError] = useState<string | null>(null);
   const mutation = useSettingsMutation({ defaultError: t("settings.mutation.failed") });
@@ -37,6 +40,7 @@ export function KeyboardPreferencesSettings() {
     void readDesktopSettings().then((value) => {
       if (!cancelled) {
         setSettings(value);
+        setSavedSettings(value);
         setLoaded(true);
       }
     });
@@ -46,6 +50,14 @@ export function KeyboardPreferencesSettings() {
   const definitions = shortcutDefinitions();
   const conflicts = useMemo(() => shortcutConflicts(settings.keyboard.bindings, platform), [platform, settings.keyboard.bindings]);
   const actionLabels = useMemo(() => Object.fromEntries(definitions.map((definition) => [definition.action, t(definition.labelKey as never)])), [definitions, t]);
+  const dirty = loaded && JSON.stringify(settings.keyboard) !== JSON.stringify(savedSettings.keyboard);
+  const validationErrors = [
+    ...conflicts.map(({ combo, actions }) => t("settings.shortcuts.conflict", {
+      shortcut: formatShortcutCombo(combo, platform),
+      actions: actions.map((action) => actionLabels[action]).join("、"),
+    })),
+    ...(recorderError ? [recorderError] : []),
+  ];
 
   function setBinding(action: ShortcutAction, combo: ReturnType<typeof comboFromKeyboardEvent> | null) {
     setSettings((current) => {
@@ -56,20 +68,42 @@ export function KeyboardPreferencesSettings() {
     });
   }
 
-  async function save() {
-    if (conflicts.length) {
-      mutation.setError(t("settings.shortcuts.conflictBlocked"));
-      return;
-    }
-    await mutation.mutate(() => writeDesktopSettings(settings), { success: t("settings.shortcuts.saved"), reload: false });
+  async function save(): Promise<boolean> {
+    if (validationErrors.length) return false;
+    const saved = await mutation.mutate(() => writeDesktopSettings(settings), {
+      success: t("settings.shortcuts.saved"),
+      reload: false,
+    });
+    if (!saved) return false;
+    setSettings(saved);
+    setSavedSettings(saved);
+    return true;
   }
 
-  return <div className="settings-form-surface"><section className="settings-field-group">
+  function reset() {
+    setSettings(savedSettings);
+    setRecorderError(null);
+    mutation.clearFeedback();
+  }
+
+  useRegisterSettingsPageState({
+    pageId: "keyboard",
+    dirty,
+    saving: mutation.busy,
+    validationErrors,
+    save,
+    reset,
+  });
+
+  return <div className="settings-form-surface"><section className="settings-field-group" data-setting-id="keyboard.bindings" tabIndex={-1}>
     <header className="settings-card-header">
       <div><h2>{t("settings.shortcuts.title")}</h2><p>{t("settings.shortcuts.description")}</p></div>
       <div className="settings-button-row">
-        <button type="button" disabled={mutation.busy} onClick={() => setSettings((current) => ({ ...current, keyboard: { bindings: {} } }))}>{t("settings.shortcuts.restore")}</button>
-        <button type="button" disabled={!loaded || conflicts.length > 0 || mutation.busy} onClick={() => void save()}>{t("common.save")}</button>
+        <span className="settings-state-pill">{dirty ? "未保存" : "已同步"}</span>
+        <button type="button" disabled={mutation.busy} onClick={() => {
+          setRecorderError(null);
+          setSettings((current) => ({ ...current, keyboard: { bindings: {} } }));
+        }}>{t("settings.shortcuts.restore")}</button>
       </div>
     </header>
 
@@ -115,8 +149,7 @@ export function KeyboardPreferencesSettings() {
       </div>;
     })}
 
-    {recorderError ? <p className="settings-error-note">{recorderError}</p> : null}
-    {conflicts.map(({ combo, actions }) => <p className="settings-error-note" key={formatShortcutCombo(combo, platform)}>{t("settings.shortcuts.conflict", { shortcut: formatShortcutCombo(combo, platform), actions: actions.map((action) => actionLabels[action]).join("、") })}</p>)}
+    {validationErrors.map((error) => <p className="settings-error-note" key={error}>{error}</p>)}
     {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}
     {mutation.warning ? <p className="settings-warning-note">{mutation.warning}</p> : null}
     {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}

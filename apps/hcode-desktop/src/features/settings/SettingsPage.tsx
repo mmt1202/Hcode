@@ -13,8 +13,6 @@ import { useSettingsWorkbench } from "./SettingsWorkbench";
 import { PluginsSettings } from "./pages/PluginsSettings";
 import { SkillsSettings } from "./pages/SkillsSettings";
 import {
-  DocsSettingsPanel,
-  HarmonySettingsPanel,
   LicenseTelemetrySettingsPanel,
   VersionSettingsPanel,
 } from "./pages/ProductSettingsPanels";
@@ -29,6 +27,8 @@ import { PermissionsPreferencesSettings } from "./pages/PermissionsPreferencesSe
 import { McpManagementSettings } from "./pages/McpManagementSettings";
 import { BotManagementSettings } from "./pages/BotManagementSettings";
 import { HooksManagementSettings } from "./pages/HooksManagementSettings";
+import { HarmonyEnvironmentSettings } from "./pages/HarmonyEnvironmentSettings";
+import { DocsIndexSettings } from "./pages/DocsIndexSettings";
 import {
   DataExportSettings,
   TelemetrySettings,
@@ -72,9 +72,9 @@ export function SettingsPage({
       case "hooks":
         return <HooksManagementSettings runtime={runtime} />;
       case "harmony":
-        return <HarmonySettingsPanel runtime={runtime} />;
+        return <HarmonyEnvironmentSettings runtime={runtime} />;
       case "openharmonyDocs":
-        return <DocsSettingsPanel runtime={runtime} />;
+        return <DocsIndexSettings runtime={runtime} />;
       case "skills":
         return <SkillsSettings runtime={runtime} />;
       case "data":

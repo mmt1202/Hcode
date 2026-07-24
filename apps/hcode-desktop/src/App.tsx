@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { parseHCodeDeepLink } from "./app-server/deepLinks";
 import { useAppServerRuntime } from "./app-server/useAppServerRuntime";
+import { useWorkspaceThreadRuntime } from "./app-server/useWorkspaceThreadRuntime";
 import { useBotGatewayRuntime } from "./features/bots/useBotGatewayRuntime";
 import { ComposerModelExperience } from "./features/composer/ComposerModelExperience";
 import { AppShell } from "./features/layout/AppShell";
@@ -21,7 +22,11 @@ export default function App() {
   const [workspaceViewOverride, setWorkspaceViewOverride] = useState<string | null>(null);
   const [settingsPageOverride, setSettingsPageOverride] = useState<string | null>(null);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
-  const runtime = useAppServerRuntime(workspaceCwdOverride ?? undefined);
+  const rawRuntime = useAppServerRuntime(workspaceCwdOverride ?? undefined);
+  const runtime = useWorkspaceThreadRuntime(rawRuntime, {
+    activeWorkspace: workspaceCwdOverride,
+    onOpenWorkspace: openWorkspace,
+  });
   const runtimeRef = useRef(runtime);
   runtimeRef.current = runtime;
   useBotGatewayRuntime(runtime);

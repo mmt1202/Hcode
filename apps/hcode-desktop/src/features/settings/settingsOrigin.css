@@ -13,3 +13,14 @@
   background: color-mix(in srgb, var(--warning) 8%, transparent);
   font-weight: 700;
 }
+
+.settings-diagnostics-list article.is-managed {
+  border-color: color-mix(in srgb, var(--warning) 28%, var(--border-subtle));
+  background: color-mix(in srgb, var(--warning) 6%, var(--surface-sunken));
+}
+
+.settings-diagnostics-list article.is-managed code,
+.settings-diagnostics-list article.is-managed strong,
+.settings-diagnostics-list article.is-managed > div > svg {
+  color: var(--warning);
+}

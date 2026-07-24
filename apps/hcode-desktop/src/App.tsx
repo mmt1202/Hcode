@@ -75,9 +75,13 @@ export default function App() {
     if (deepLinkTarget?.type === "thread") {
       setView("workspace");
       setWorkspaceViewOverride("transcript");
-      void runtimeRef.current.selectThread(deepLinkTarget.threadId);
+      if (runtime.connection.status === "connected") {
+        void runtimeRef.current.selectThread(deepLinkTarget.threadId).catch((error) => {
+          console.error("[hcode] failed to open thread deep link", error);
+        });
+      }
     }
-  }, [deepLinkTarget?.type, latestDeepLink]);
+  }, [deepLinkTarget?.type, latestDeepLink, runtime.connection.status]);
 
   useEffect(() => {
     const openSettings = (event: Event) => {

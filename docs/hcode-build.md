@@ -16,7 +16,7 @@
 cd D:\Hcode
 corepack enable
 pnpm install
-rustup toolchain install 1.97.1-x86_64-pc-windows-msvc --component clippy rustfmt rust-src
+rustup toolchain install 1.97.1-x86_64-pc-windows-msvc --component clippy --component rustfmt --component rust-src
 pnpm hcode:doctor
 ```
 

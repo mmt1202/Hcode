@@ -113,7 +113,7 @@ export function SettingsPage({
         {selectedField ? (
           <section
             className={`settings-field-location${selectedOrigin?.locked ? " is-locked" : ""}`}
-            data-setting-id={selectedField.id}
+            data-search-field-id={selectedField.id}
             tabIndex={-1}
             aria-label={`已定位到 ${selectedField.label}`}
           >

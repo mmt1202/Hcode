@@ -39,6 +39,8 @@ export function createWebSocketTransport(url: string, options: { onDisconnect?: 
     const listeners = new Set<(message: unknown) => void>();
     let nextId = 1;
     let opened = false;
+    let intentionallyClosed = false;
+    let disconnectReported = false;
 
     function rejectPending(error: Error) {
       for (const request of pending.values()) {
@@ -47,18 +49,34 @@ export function createWebSocketTransport(url: string, options: { onDisconnect?: 
       pending.clear();
     }
 
+    function reportDisconnect(reason: string, error = new Error(reason)) {
+      rejectPending(error);
+      if (!opened || intentionallyClosed || disconnectReported) return;
+      disconnectReported = true;
+      options.onDisconnect?.(reason);
+    }
+
+    function sendPayload(payload: unknown) {
+      if (socket.readyState !== WebSocket.OPEN) {
+        throw new Error(`app-server websocket is not open (state=${socket.readyState})`);
+      }
+      socket.send(JSON.stringify(payload));
+    }
+
     socket.addEventListener("open", () => {
       opened = true;
       resolve({
         close() {
-          socket.close();
+          intentionallyClosed = true;
+          rejectPending(new Error("app-server websocket closed by client"));
+          socket.close(1000, "client shutdown");
         },
         notify(method, params) {
           const payload = params === undefined ? { method } : { method, params };
-          socket.send(JSON.stringify(payload));
+          sendPayload(payload);
         },
         respond(id, result) {
-          socket.send(JSON.stringify({ id, result }));
+          sendPayload({ id, result });
         },
         request<TParams, TResult>(method: string, params: TParams) {
           const id = nextId;
@@ -72,7 +90,12 @@ export function createWebSocketTransport(url: string, options: { onDisconnect?: 
                 requestResolve(value as TResult);
               },
             });
-            socket.send(JSON.stringify(payload));
+            try {
+              sendPayload(payload);
+            } catch (error) {
+              pending.delete(id);
+              requestReject(error instanceof Error ? error : new Error(String(error)));
+            }
           });
         },
         subscribe(listener) {
@@ -85,7 +108,18 @@ export function createWebSocketTransport(url: string, options: { onDisconnect?: 
     });
 
     socket.addEventListener("message", (event) => {
-      const message = JSON.parse(event.data as string) as WireMessage;
+      let message: WireMessage;
+      try {
+        message = JSON.parse(event.data as string) as WireMessage;
+      } catch (error) {
+        reportDisconnect(
+          "app-server websocket returned invalid JSON",
+          error instanceof Error ? error : new Error(String(error)),
+        );
+        socket.close(1002, "invalid JSON");
+        return;
+      }
+
       if ("id" in message && message.id !== undefined && "result" in message) {
         const request = pending.get(message.id);
         if (request) {
@@ -113,14 +147,19 @@ export function createWebSocketTransport(url: string, options: { onDisconnect?: 
       const error = new Error(`Unable to connect to app-server websocket at ${url}`);
       if (!opened) {
         reject(error);
+        rejectPending(error);
+        return;
       }
-      rejectPending(error);
-      if (opened) options.onDisconnect?.(error.message);
+      reportDisconnect(error.message, error);
     });
 
-    socket.addEventListener("close", () => {
-      rejectPending(new Error("app-server websocket connection closed"));
-      if (opened) options.onDisconnect?.("app-server websocket connection closed");
+    socket.addEventListener("close", (event) => {
+      const details = [
+        `code=${event.code}`,
+        `clean=${event.wasClean ? "yes" : "no"}`,
+        event.reason ? `reason=${event.reason}` : null,
+      ].filter(Boolean).join(", ");
+      reportDisconnect(`app-server websocket closed (${details})`);
     });
   });
 }

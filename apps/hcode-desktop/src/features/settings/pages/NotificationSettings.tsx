@@ -8,16 +8,19 @@ import {
   ShieldCheck,
   TestTube2,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  clearNotificationPreferenceOverride,
+  hasNotificationPreferenceOverride,
   isNotificationQuietTime,
   notificationPreferenceDefaults,
   readNotificationPreferences,
   type NotificationEventId,
+  type NotificationPreferenceScope,
   type NotificationPreferences,
   writeNotificationPreferences,
 } from "../notificationPreferences";
-import { useRegisterSettingsPageState } from "../SettingsWorkbench";
+import { useRegisterSettingsPageState, useSettingsWorkbench } from "../SettingsWorkbench";
 
 const notificationEvents: Array<{
   id: NotificationEventId;
@@ -46,9 +49,12 @@ function clonePreferences(value: NotificationPreferences): NotificationPreferenc
 }
 
 export function NotificationSettings() {
-  const initial = readNotificationPreferences();
+  const { activeScope } = useSettingsWorkbench();
+  const preferenceScope: NotificationPreferenceScope = activeScope === "local" ? "local" : "user";
+  const initial = readNotificationPreferences(preferenceScope);
   const [preferences, setPreferences] = useState<NotificationPreferences>(() => clonePreferences(initial));
   const [savedPreferences, setSavedPreferences] = useState<NotificationPreferences>(() => clonePreferences(initial));
+  const [localOverride, setLocalOverride] = useState(() => hasNotificationPreferenceOverride("local"));
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [testState, setTestState] = useState<"idle" | "supported" | "unsupported" | "error">("idle");
@@ -65,14 +71,24 @@ export function NotificationSettings() {
     items: notificationEvents.filter((event) => event.group === group),
   })), []);
 
+  useEffect(() => {
+    const next = readNotificationPreferences(preferenceScope);
+    setPreferences(clonePreferences(next));
+    setSavedPreferences(clonePreferences(next));
+    setLocalOverride(hasNotificationPreferenceOverride("local"));
+    setFeedback(null);
+    setTestState("idle");
+  }, [preferenceScope]);
+
   async function save(): Promise<boolean> {
     if (validationErrors.length) return false;
     setSaving(true);
     try {
-      const next = writeNotificationPreferences(preferences);
+      const next = writeNotificationPreferences(preferences, preferenceScope);
       setPreferences(clonePreferences(next));
       setSavedPreferences(clonePreferences(next));
-      setFeedback("通知偏好已保存并立即生效");
+      setLocalOverride(hasNotificationPreferenceOverride("local"));
+      setFeedback(preferenceScope === "local" ? "本机通知覆盖已保存并立即生效" : "用户通知默认值已保存并立即生效");
       return true;
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "保存通知偏好失败");
@@ -119,6 +135,14 @@ export function NotificationSettings() {
     setFeedback("已恢复默认草稿，保存后生效");
   }
 
+  function removeLocalOverride() {
+    const next = clearNotificationPreferenceOverride("local");
+    setPreferences(clonePreferences(next));
+    setSavedPreferences(clonePreferences(next));
+    setLocalOverride(false);
+    setFeedback("已移除本机覆盖，当前继承用户通知默认值");
+  }
+
   async function testNotification() {
     setFeedback("正在验证当前系统的原生通知能力…");
     setTestState("idle");
@@ -151,7 +175,7 @@ export function NotificationSettings() {
         <div><span>启用事件</span><strong>{enabledEvents} / {notificationEvents.length}</strong></div>
         <div><span>勿扰状态</span><strong>{preferences.quietHours.enabled ? quietNow ? "当前生效" : "已安排" : "未启用"}</strong></div>
       </div>
-      <span className="settings-state-pill">{dirty ? "未保存" : "本机偏好"}</span>
+      <span className="settings-state-pill">{dirty ? "未保存" : preferenceScope === "local" ? localOverride ? "本机覆盖" : "继承用户默认" : "用户默认"}</span>
     </section>
 
     <section className="settings-field-group" data-setting-id="notifications.channels" tabIndex={-1}>
@@ -161,7 +185,7 @@ export function NotificationSettings() {
         <label><input type="checkbox" disabled={!preferences.enabled} checked={preferences.systemNotifications} onChange={(event) => update({ systemNotifications: event.target.checked })} /><span>发送原生系统通知</span></label>
         <label data-setting-id="notifications.foreground" tabIndex={-1}><input type="checkbox" disabled={!preferences.enabled || !preferences.systemNotifications} checked={preferences.notifyWhenFocused} onChange={(event) => update({ notifyWhenFocused: event.target.checked })} /><span>HCode 位于前台时仍发送系统通知</span></label>
       </div>
-      <p className="integration-note">默认情况下，HCode 位于前台时不会重复发送系统通知，避免界面内状态与系统弹窗同时打扰。</p>
+      <p className="integration-note">{preferenceScope === "local" ? localOverride ? "当前设备使用独立覆盖，优先于用户默认值。" : "当前设备尚未设置覆盖，正在继承用户默认值。" : "用户默认值会应用到没有本机覆盖的环境。"}</p>
     </section>
 
     <section className="settings-field-group" data-setting-id="notifications.events" tabIndex={-1}>
@@ -199,7 +223,11 @@ export function NotificationSettings() {
           {testState === "supported" ? <CheckCircle2 size={16} /> : testState === "unsupported" || testState === "error" ? <AlertTriangle size={16} /> : <ShieldCheck size={16} />}
           <span>{testState === "supported" ? "系统通知可用" : testState === "unsupported" ? "系统通知不受支持" : testState === "error" ? "测试通知失败" : "尚未测试当前系统"}</span>
         </div>
-        <div className="settings-button-row"><button type="button" onClick={restoreDefaults}>恢复默认草稿</button><button className="is-primary" type="button" onClick={() => void testNotification()}>发送测试通知</button></div>
+        <div className="settings-button-row">
+          {preferenceScope === "local" && localOverride ? <button type="button" onClick={removeLocalOverride}>移除本机覆盖</button> : null}
+          <button type="button" onClick={restoreDefaults}>恢复默认草稿</button>
+          <button className="is-primary" type="button" onClick={() => void testNotification()}>发送测试通知</button>
+        </div>
       </div>
       {feedback ? <p className="integration-note">{feedback}</p> : null}
     </section>

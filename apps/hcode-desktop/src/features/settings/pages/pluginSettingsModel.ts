@@ -57,7 +57,7 @@ export function filterPluginEntries(
 export function pluginPermissionPreview(detail: PluginDetail | null, plugin: PluginSummary) {
   const capabilities = plugin.interface?.capabilities ?? [];
   return {
-    authRequired: plugin.authPolicy !== "none",
+    authRequired: true,
     authPolicy: plugin.authPolicy,
     skills: detail?.skills.length ?? 0,
     hooks: detail?.hooks.length ?? 0,

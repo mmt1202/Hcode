@@ -49,6 +49,22 @@ describe("workspace thread runtime helpers", () => {
     expect(deriveAutomaticThreadTitle("a".repeat(50))).toBe(`${"a".repeat(36)}…`);
   });
 
+  it("uses the real request instead of orchestration boilerplate for titles", () => {
+    expect(deriveAutomaticThreadTitle([
+      "[HCode 计划模式]",
+      "先检查已有计划。",
+      "不要重复已完成工作。",
+      "",
+      "修复登录状态恢复问题",
+    ].join("\n"))).toBe("修复登录状态恢复问题");
+    expect(deriveAutomaticThreadTitle([
+      "[HCode 目标模式]",
+      "持续目标：让所有桌面端测试通过",
+      "围绕目标持续规划和执行。",
+      "本轮指令：开始推进。",
+    ].join("\n"))).toBe("让所有桌面端测试通过");
+  });
+
   it("keeps empty threads and deduplicates them by latest recency", () => {
     const empty = thread("empty", "D:\\A", 1);
     const older = thread("same", "D:\\A", 2, "旧名称");

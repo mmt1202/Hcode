@@ -24,15 +24,18 @@ pnpm hcode:doctor
 
 | 目标 | 命令 |
 | --- | --- |
-| 构建 Rust 运行时 | `pnpm hcode:build` |
+| 构建完整开发 Runtime | `pnpm hcode:build` |
+| 构建完整 Release Runtime | `pnpm hcode:build:release` |
 | 运行 HCode CLI | `pnpm hcode:run` |
 | Rust 检查 | `pnpm hcode:check` |
 | Rust 测试 | `pnpm hcode:test` |
 | 清理 Rust 产物 | `pnpm hcode:clean` |
 | 检查工具链 | `pnpm hcode:doctor` |
-| 启动桌面客户端 | `pnpm hcode:desktop` |
+| 构建并启动桌面客户端 | `pnpm hcode:desktop` |
 | 打包当前平台 | `pnpm hcode:package` |
 | 打包 Windows | `pnpm hcode:package:win` |
+
+`pnpm hcode:build` 和 `pnpm hcode:build:release` 会生成 HCode 公开入口及其运行所需的内部引擎。内部二进制名称不属于用户命令。
 
 传递 HCode 参数：
 
@@ -46,12 +49,13 @@ pnpm hcode:run -- app-server --listen ws://127.0.0.1:4222
 ```powershell
 cd D:\Hcode\codex-rs
 cargo hcode-build
+cargo hcode-release
 cargo hcode
 cargo hcode-check
 cargo hcode-test
 ```
 
-Cargo 别名定义在 `codex-rs/.cargo/config.toml`。公开命令围绕 `hcode` 二进制，不需要使用内部包名。
+Cargo 别名定义在 `codex-rs/.cargo/config.toml`。公开命令围绕 HCode，不需要使用内部包名。
 
 ## Windows rustc ICE
 
@@ -90,11 +94,22 @@ pnpm hcode:build
 
 不要长期设置全局 `RUSTFLAGS=-C target-feature=+crt-static` 或 `CARGO_INCREMENTAL=1`，它们会覆盖仓库的稳定配置。
 
+## 桌面启动流程
+
+`pnpm hcode:desktop` 会依次执行：
+
+1. 构建完整 Debug Runtime；
+2. 暂存 Runtime 到桌面资源目录；
+3. 构建 Electron Renderer/Main；
+4. 启动 HCode 桌面客户端。
+
+因此不需要先手工执行其他构建或暂存命令。
+
 ## 桌面打包流程
 
 `pnpm hcode:package` 会依次执行：
 
-1. 构建 HCode Rust Runtime；
+1. 构建完整 HCode Release Runtime；
 2. 验证 Runtime 二进制和 manifest；
 3. 构建 Electron Renderer/Main；
 4. 使用 electron-builder 生成安装包。
@@ -103,7 +118,7 @@ Windows 正式 Runtime 在这一流程中自动使用静态 CRT。本地 `pnpm h
 
 ## 输出位置
 
-- Rust 开发二进制：`codex-rs/target/debug/hcode.exe`
-- Rust Release 二进制：`codex-rs/target/release/hcode.exe`
+- Rust 开发公开入口：`codex-rs/target/debug/hcode.exe`
+- Rust Release 公开入口：`codex-rs/target/release/hcode.exe`
 - 桌面 Runtime：`apps/hcode-desktop/resources/bin/<platform>-<arch>/`
 - 桌面安装包：`apps/hcode-desktop/release/`

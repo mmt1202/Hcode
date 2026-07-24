@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, screen } from "electron";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
+import { diagnosticRuntimeSupervisorSummary } from "./diagnosticSanitization.js";
 import { getStrictRuntimeSupervisorState, restartStrictRuntime } from "./strictRuntimeSupervisor.js";
 
 const CHANNEL = {
@@ -152,22 +153,23 @@ function verifyRuntimeIntegrity(input: { runtimePath: string; manifestPath: stri
 
 function diagnosticSnapshot() {
   const memory = process.memoryUsage();
+  const runtimeSupervisor = diagnosticRuntimeSupervisorSummary(getStrictRuntimeSupervisorState());
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     generatedAt: new Date().toISOString(),
-    privacy: "仅包含运行状态、版本、进程、窗口和恢复元数据；不包含 prompt、文件内容、工作区路径或凭据。",
+    privacy: "仅包含运行状态、版本、进程、窗口和恢复元数据；Runtime 路径与 Endpoint 已摘要化，不包含 prompt、文件内容、工作区路径或凭据。",
     app: { name: app.getName(), version: app.getVersion(), packaged: app.isPackaged, locale: app.getLocale() },
     platform: { platform: process.platform, arch: process.arch, versions: process.versions },
     process: { pid: process.pid, uptimeSeconds: process.uptime(), memory },
     windows: BrowserWindow.getAllWindows().map((window) => ({ id: window.id, visible: window.isVisible(), focused: window.isFocused(), maximized: window.isMaximized(), minimized: window.isMinimized(), destroyed: window.isDestroyed() })),
     recovery: readRecoveryState(),
-    runtimeSupervisor: getStrictRuntimeSupervisorState(),
+    runtimeSupervisor,
   };
 }
 
 function registerIpc() {
   ipcMain.handle(CHANNEL.snapshot, () => diagnosticSnapshot());
-  ipcMain.handle(CHANNEL.getRecoveryState, () => ({ ...readRecoveryState(), runtimeSupervisor: getStrictRuntimeSupervisorState() }));
+  ipcMain.handle(CHANNEL.getRecoveryState, () => ({ ...readRecoveryState(), runtimeSupervisor: diagnosticRuntimeSupervisorSummary(getStrictRuntimeSupervisorState()) }));
   ipcMain.handle(CHANNEL.verifyRuntime, (_event, input) => verifyRuntimeIntegrity(input));
   ipcMain.handle(CHANNEL.restartRuntime, async () => {
     const before = getStrictRuntimeSupervisorState();
@@ -176,12 +178,12 @@ function registerIpc() {
     recovery.runtimeRestarts.push({ at: Date.now(), previousPid: before.pid, nextPid: after.pid });
     recovery.runtimeRestarts = recovery.runtimeRestarts.slice(-50);
     writeRecoveryState(recovery);
-    sendRuntimeEvent({ type: "runtime-restarted", before, after, at: Date.now() });
-    return { restarted: true, state: after };
+    sendRuntimeEvent({ type: "runtime-restarted", before: diagnosticRuntimeSupervisorSummary(before), after: diagnosticRuntimeSupervisorSummary(after), at: Date.now() });
+    return { restarted: true, state: diagnosticRuntimeSupervisorSummary(after) };
   });
   ipcMain.handle(CHANNEL.checkpoint, (_event, metadata: Record<string, unknown> = {}) => {
     const path = join(recoveryDir(), UPGRADE_CHECKPOINT_FILE);
-    writeJsonAtomic(path, { schemaVersion: 1, createdAt: new Date().toISOString(), appVersion: app.getVersion(), runtimeSupervisor: getStrictRuntimeSupervisorState(), metadata });
+    writeJsonAtomic(path, { schemaVersion: 1, createdAt: new Date().toISOString(), appVersion: app.getVersion(), runtimeSupervisor: diagnosticRuntimeSupervisorSummary(getStrictRuntimeSupervisorState()), metadata });
     return { path };
   });
   ipcMain.handle(CHANNEL.exportDiagnostics, async () => {
@@ -189,7 +191,7 @@ function registerIpc() {
       type: "question",
       title: "导出 HCode 诊断",
       message: "导出脱敏诊断元数据？",
-      detail: "文件不包含 prompt、项目文件内容、工作区路径或凭据。",
+      detail: "文件不包含 prompt、项目文件内容、工作区路径、Runtime 安装路径、Endpoint 主机或凭据。",
       buttons: ["取消", "导出"],
       defaultId: 1,
       cancelId: 0,
@@ -216,6 +218,6 @@ export function installDesktopDiagnosticsAndRecovery() {
     state.mainCrashes = state.mainCrashes.filter((at) => Date.now() - at < CRASH_WINDOW_MS);
     state.rendererCrashes = state.rendererCrashes.filter((entry) => Date.now() - entry.at < CRASH_WINDOW_MS).slice(-50);
     writeRecoveryState(state);
-    sendRuntimeEvent({ type: "desktop-recovery-ready", runtimeSupervisor: getStrictRuntimeSupervisorState(), at: Date.now() });
+    sendRuntimeEvent({ type: "desktop-recovery-ready", runtimeSupervisor: diagnosticRuntimeSupervisorSummary(getStrictRuntimeSupervisorState()), at: Date.now() });
   });
 }

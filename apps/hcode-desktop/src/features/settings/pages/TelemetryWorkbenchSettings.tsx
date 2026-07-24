@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, AlertTriangle, BarChart3, Bug, CheckCircle2, EyeOff, Gauge, LockKeyhole, Save, ShieldCheck } from "lucide-react";
+import { Activity, AlertTriangle, BarChart3, Bug, CheckCircle2, EyeOff, Gauge, LockKeyhole, Save, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
 import {
   cloneDesktopSettingsDefaults,
@@ -11,7 +11,7 @@ import { useSettingsMutation } from "../useSettingsMutation";
 import { TELEMETRY_CATEGORIES, telemetryEnabledCount, type TelemetryCategoryId } from "./dataGovernanceModel";
 import "../settingsTelemetryWorkbench.css";
 
-const categoryIcons: Record<TelemetryCategoryId, typeof Bug> = {
+const categoryIcons: Record<TelemetryCategoryId, LucideIcon> = {
   errors: Bug,
   performance: Gauge,
   usage: BarChart3,
@@ -24,6 +24,12 @@ export function TelemetryWorkbenchSettings({ runtime }: { runtime: AppServerRunt
   const telemetry = settings.telemetry;
   const enabledCount = useMemo(() => telemetryEnabledCount(telemetry), [telemetry]);
   const runtimeAnalytics = runtime.config?.config.analytics;
+  const taskTokenTotal = runtime.selectedThread
+    ? runtime.selectedThread.usage.promptTokens
+      + runtime.selectedThread.usage.completionTokens
+      + runtime.selectedThread.usage.reasoningTokens
+      + runtime.selectedThread.usage.cacheWriteTokens
+    : null;
 
   function categoryChecked(id: TelemetryCategoryId) {
     if (id === "errors") return telemetry.errorReports;
@@ -95,7 +101,7 @@ export function TelemetryWorkbenchSettings({ runtime }: { runtime: AppServerRunt
 
     <section className="settings-telemetry-runtime">
       <header><div><h2>当前运行信号</h2><p>下面仅用于本地说明当前状态，不代表这些数据已经上传。</p></div></header>
-      <dl><div><dt>Runtime analytics</dt><dd><code>{runtimeAnalytics ? JSON.stringify(runtimeAnalytics).slice(0, 360) : "未返回"}</code></dd></div><div><dt>当前任务 Token</dt><dd>{runtime.selectedThread ? runtime.selectedThread.usage.totalTokens.toLocaleString("zh-CN") : "未选择任务"}</dd></div><div><dt>缓存命中率</dt><dd>{runtime.selectedThread ? `${Math.round((runtime.selectedThread.usage.cacheReadTokens / Math.max(1, runtime.selectedThread.usage.promptTokens)) * 100)}%` : "--"}</dd></div><div><dt>当前 Provider 成本</dt><dd>{runtime.selectedThread?.usage.totalCostUsd ? `$${runtime.selectedThread.usage.totalCostUsd.toFixed(4)}` : "--"}</dd></div></dl>
+      <dl><div><dt>Runtime analytics</dt><dd><code>{runtimeAnalytics ? JSON.stringify(runtimeAnalytics).slice(0, 360) : "未返回"}</code></dd></div><div><dt>当前任务 Token</dt><dd>{taskTokenTotal === null ? "未选择任务" : taskTokenTotal.toLocaleString("zh-CN")}</dd></div><div><dt>缓存命中率</dt><dd>{runtime.selectedThread ? `${Math.round((runtime.selectedThread.usage.cacheReadTokens / Math.max(1, runtime.selectedThread.usage.promptTokens)) * 100)}%` : "--"}</dd></div><div><dt>当前 Provider 成本</dt><dd>{runtime.selectedThread?.usage.totalCostUsd ? `$${runtime.selectedThread.usage.totalCostUsd.toFixed(4)}` : "--"}</dd></div></dl>
       <p className="settings-telemetry-runtime-note"><AlertTriangle size={14} />当前 Runtime 没有提供遥测事件明细或上传历史 RPC，因此本页不会伪造“最近上传”列表。</p>
     </section>
   </div>;

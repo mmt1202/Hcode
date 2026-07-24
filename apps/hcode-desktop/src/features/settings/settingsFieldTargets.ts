@@ -54,3 +54,11 @@ export function settingsFieldTargetSelector(fieldId: string) {
 export function settingsFieldTargetIds() {
   return Object.keys(SETTINGS_FIELD_TARGET_SELECTORS);
 }
+
+export function findSettingsFieldTarget(fieldId: string, root: ParentNode = document): HTMLElement | null {
+  const mappedSelector = settingsFieldTargetSelector(fieldId);
+  const mappedTarget = mappedSelector ? root.querySelector<HTMLElement>(mappedSelector) : null;
+  if (mappedTarget) return mappedTarget;
+  const escaped = fieldId.replace(/"/g, "\\\"");
+  return root.querySelector<HTMLElement>(`[data-setting-id="${escaped}"]`);
+}

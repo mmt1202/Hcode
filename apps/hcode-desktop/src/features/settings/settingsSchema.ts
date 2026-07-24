@@ -89,6 +89,12 @@ export const settingsFieldDefinitions: SettingsFieldDefinition[] = [
   field("keyboard", "conflicts", "快捷键冲突", "检查多个命令是否使用了相同的快捷键。", { keywords: ["冲突", "重复"] }),
   field("keyboard", "restore", "恢复默认快捷键", "移除自定义绑定并恢复平台默认快捷键。", { keywords: ["重置", "默认"] }),
 
+  field("notifications", "channels", "通知渠道", "控制 HCode 是否发送原生系统通知。", { keywords: ["系统通知", "桌面通知", "Notification"], scopes: userLocalScopes() }),
+  field("notifications", "events", "通知事件", "选择任务完成、失败、审批、目标、长任务、集成和更新事件。", { keywords: ["任务完成", "失败", "审批", "目标", "更新"], scopes: userLocalScopes() }),
+  field("notifications", "quietHours", "勿扰时间", "在指定时间段内暂停系统通知。", { keywords: ["Do Not Disturb", "安静时间", "夜间"], scopes: userLocalScopes() }),
+  field("notifications", "foreground", "前台通知", "控制 HCode 位于前台时是否仍发送系统通知。", { keywords: ["聚焦", "前台", "窗口"], scopes: userLocalScopes() }),
+  field("notifications", "test", "测试通知", "发送原生系统通知，验证当前平台与通知权限。", { keywords: ["测试", "提醒", "原生通知"], scopes: userLocalScopes() }),
+
   field("models", "providers", "服务商", "添加、选择、验证和管理模型服务商。", { keywords: ["Provider", "DeepSeek", "OpenAI", "Anthropic"], configKeys: ["model_provider"], scopes: userWorkspace }),
   field("models", "defaultModel", "默认执行模型", "选择普通任务默认使用的模型。", { keywords: ["模型", "model"], configKeys: ["model"], scopes: userWorkspace }),
   field("models", "planningModel", "规划模型", "选择计划生成和代码审查使用的模型。", { keywords: ["计划", "review model"], configKeys: ["review_model"], scopes: userWorkspace }),
@@ -105,10 +111,10 @@ export const settingsFieldDefinitions: SettingsFieldDefinition[] = [
   field("permissions", "approvalHistory", "审批记录", "查看任务申请的权限、用户决定和授权作用域。", { keywords: ["审计", "授权", "撤销"] }),
 
   field("mcp", "servers", "MCP Server", "添加、编辑、启用和删除 MCP Server。", { keywords: ["Model Context Protocol", "服务器"], configKeys: ["mcp_servers"], scopes: userWorkspace }),
-  field("mcp", "transport", "MCP Transport", "配置 stdio、HTTP、SSE 或 Streamable HTTP 连接。", { keywords: ["stdio", "HTTP", "SSE"], scopes: userWorkspace }),
-  field("mcp", "authentication", "MCP 认证", "配置 OAuth、Bearer Token 和环境变量凭据。", { keywords: ["OAuth", "Token", "登录"], scopes: userWorkspace }),
-  field("mcp", "capabilities", "Tools 与 Resources", "查看并控制 Server 暴露的工具、资源和模板。", { keywords: ["tools", "resources", "prompts"], scopes: userWorkspace }),
-  field("mcp", "runtime", "MCP 运行状态", "查看连接状态、错误、延迟和重载结果。", { keywords: ["连接失败", "重试", "日志"] }),
+  field("mcp", "transport", "MCP Transport", "配置 stdio、HTTP 或 SSE 连接。", { keywords: ["stdio", "HTTP", "SSE"], scopes: userWorkspace }),
+  field("mcp", "authentication", "MCP 认证", "配置 OAuth、Bearer Token 环境变量和登录状态。", { keywords: ["OAuth", "Token", "登录"], scopes: userWorkspace }),
+  field("mcp", "capabilities", "Tools 与 Resources", "查看 Server 暴露的工具、资源和模板。", { keywords: ["tools", "resources", "prompts"], scopes: userWorkspace }),
+  field("mcp", "runtime", "MCP 运行状态", "查看连接状态、错误和重载结果。", { keywords: ["连接失败", "重试", "日志"] }),
 
   field("plugins", "marketplaces", "插件市场源", "添加、移除和升级插件 Marketplace。", { keywords: ["Marketplace", "插件源"], scopes: user }),
   field("plugins", "installed", "已安装插件", "启用、停用、升级和卸载插件。", { keywords: ["扩展", "extension"], scopes: userWorkspace }),
@@ -147,7 +153,7 @@ export const settingsFieldDefinitions: SettingsFieldDefinition[] = [
 
   field("telemetry", "enabled", "聚合遥测", "控制 HCode 是否发送聚合质量数据。", { keywords: ["隐私", "analytics"], configKeys: ["analytics.enabled"] }),
   field("telemetry", "errors", "错误报告", "允许发送脱敏错误类别和崩溃计数。", { keywords: ["崩溃", "crash"] }),
-  field("telemetry", "performance", "性能数据", "允许发送启动、连接和工具调用耗时区间。", { keywords: ["延迟", "性能" ] }),
+  field("telemetry", "performance", "性能数据", "允许发送启动、连接和工具调用耗时区间。", { keywords: ["延迟", "性能"] }),
   field("telemetry", "usage", "功能用量", "允许发送功能次数、Token 聚合和缓存命中率。", { keywords: ["Token", "使用统计"] }),
 
   field("updates", "channel", "更新通道", "选择 Stable、Beta 或 Canary。", { keywords: ["稳定版", "测试版"], configKeys: ["updates.channel"] }),

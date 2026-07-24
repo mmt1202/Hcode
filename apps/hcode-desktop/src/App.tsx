@@ -61,17 +61,21 @@ export default function App() {
       setView("settings");
       return;
     }
-    if (deepLinkTarget?.type === "workspace" || deepLinkTarget?.type === "thread") {
+    if (deepLinkTarget?.type === "workspace") {
       setView("workspace");
-      if (deepLinkTarget.type === "workspace") {
-        const cwd = deepLinkTarget.cwd?.trim() || null;
-        setWorkspaceCwdOverride(cwd);
-        if (cwd) {
-          storeRecentWorkspace(cwd);
-          setRecentWorkspaces(readRecentWorkspaces());
-        }
-        setWorkspaceViewOverride(deepLinkTarget.view);
+      const cwd = deepLinkTarget.cwd?.trim() || null;
+      setWorkspaceCwdOverride(cwd);
+      if (cwd) {
+        storeRecentWorkspace(cwd);
+        setRecentWorkspaces(readRecentWorkspaces());
       }
+      setWorkspaceViewOverride(deepLinkTarget.view);
+      return;
+    }
+    if (deepLinkTarget?.type === "thread") {
+      setView("workspace");
+      setWorkspaceViewOverride("transcript");
+      void runtimeRef.current.selectThread(deepLinkTarget.threadId);
     }
   }, [deepLinkTarget?.type, latestDeepLink]);
 

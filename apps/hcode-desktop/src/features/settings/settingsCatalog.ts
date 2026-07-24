@@ -8,6 +8,7 @@ export const settingsSections: SettingsSectionDefinition[] = [
       { id: "general", label: "常规", description: "语言、默认工作区、Shell、启动行为和任务安全默认值。" },
       { id: "appearance", label: "外观", description: "主题、字体、字号、缩放、密度和状态栏。" },
       { id: "keyboard", label: "键盘快捷键", description: "录制、保存、恢复并检查全局快捷键冲突。" },
+      { id: "notifications", label: "通知", description: "任务状态、审批、目标、集成和更新的系统通知与勿扰时间。" },
     ],
   },
   {

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { redactExportPayload } from "../shared/exportRedaction.js";
 
@@ -19,14 +19,25 @@ function safeExportFilename(value: unknown) {
 
 function writeJsonAtomic(path: string, value: unknown) {
   mkdirSync(dirname(path), { recursive: true });
-  const temporary = `${path}.${randomUUID()}.tmp`;
+  const nonce = randomUUID();
+  const temporary = `${path}.${nonce}.tmp`;
+  const backup = `${path}.${nonce}.bak`;
+  const hadExistingFile = existsSync(path);
+  let backupCreated = false;
   try {
     writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { encoding: "utf8", flag: "wx" });
-    rmSync(path, { force: true });
+    if (hadExistingFile) {
+      renameSync(path, backup);
+      backupCreated = true;
+    }
     renameSync(temporary, path);
+    rmSync(backup, { force: true });
   } catch (error) {
     rmSync(temporary, { force: true });
+    if (backupCreated && !existsSync(path) && existsSync(backup)) renameSync(backup, path);
     throw error;
+  } finally {
+    rmSync(backup, { force: true });
   }
 }
 

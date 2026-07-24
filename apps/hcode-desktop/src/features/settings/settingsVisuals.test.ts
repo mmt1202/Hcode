@@ -8,6 +8,7 @@ describe("settingsToneForPage", () => {
     expect(settingsToneForPage("bots")).toBe("orange");
     expect(settingsToneForPage("appearance")).toBe("pink");
     expect(settingsToneForPage("harmony")).toBe("emerald");
+    expect(settingsToneForPage("notifications")).toBe("cyan");
   });
 
   it("falls back to the HCode blue tone", () => {

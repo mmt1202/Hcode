@@ -9,9 +9,6 @@ import {
 import type { SettingsPageDefinition } from "./settingsTypes";
 import { SettingsPageIcon, settingsToneForPage } from "./settingsVisuals";
 import { useSettingsWorkbench } from "./SettingsWorkbench";
-import { ModelProviderSettings } from "./pages/ModelProviderSettings";
-import { ProviderModelIntelligence } from "./pages/ProviderModelIntelligence";
-import { ProviderRuntimeRestartCard } from "./pages/ProviderRuntimeRestartCard";
 import { PluginsSettings } from "./pages/PluginsSettings";
 import { SkillsSettings } from "./pages/SkillsSettings";
 import {
@@ -26,8 +23,8 @@ import {
 } from "./pages/GeneralAppearanceSettings";
 import {
   KeyboardPreferencesSettings,
-  ProviderSecretsSummary,
 } from "./pages/KeyboardSecuritySettings";
+import { ModelSettingsWorkbench } from "./pages/ModelSettingsWorkbench";
 import { PermissionsPreferencesSettings } from "./pages/PermissionsPreferencesSettings";
 import { McpManagementSettings } from "./pages/McpManagementSettings";
 import { BotManagementSettings } from "./pages/BotManagementSettings";
@@ -60,14 +57,7 @@ export function SettingsPage({
       case "keyboard":
         return <KeyboardPreferencesSettings />;
       case "models":
-        return (
-          <div className="settings-form-surface">
-            <ModelProviderSettings runtime={runtime} />
-            <ProviderRuntimeRestartCard runtime={runtime} />
-            <ProviderModelIntelligence runtime={runtime} />
-            <ProviderSecretsSummary runtime={runtime} />
-          </div>
-        );
+        return <ModelSettingsWorkbench runtime={runtime} />;
       case "permissions":
         return <PermissionsPreferencesSettings runtime={runtime} />;
       case "mcp":

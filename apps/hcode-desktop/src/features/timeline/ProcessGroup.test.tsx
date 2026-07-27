@@ -25,6 +25,10 @@ describe("ProcessGroup", () => {
       status: "completed",
       thoughtCount: 0,
       toolCount: 1,
+      explorationCount: 1,
+      modificationCount: 0,
+      shellCount: 0,
+      delegationCount: 0,
       turnId: "turn-1",
     }} />);
 

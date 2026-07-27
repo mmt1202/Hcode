@@ -54,13 +54,15 @@ impl Prompt {
         &self,
         use_responses_lite: bool,
     ) -> Vec<ResponseItem> {
-        codex_api::stage_chat_completions_tools(chat_completions_function_tools(&self.tools));
-
         let mut input = self.input.clone();
         if use_responses_lite {
             strip_image_details(&mut input);
         }
         input
+    }
+
+    pub(crate) fn chat_completions_tools(&self) -> Vec<Value> {
+        chat_completions_function_tools(&self.tools)
     }
 }
 
@@ -76,11 +78,31 @@ fn chat_completions_function_tools(tools: &[ToolSpec]) -> Vec<Value> {
                     "parameters": function.parameters,
                 },
             })),
-            // Chat Completions providers such as DeepSeek currently accept
-            // function tools only. Responses-only namespaces, freeform tools,
-            // hosted web search, and image generation remain unavailable on
-            // this compatibility transport instead of being sent in an invalid
-            // shape that would reject the entire request.
+            // Chat Completions has no freeform/custom-tool wire shape. Expose
+            // apply_patch as a regular function and translate it back to a
+            // CustomToolCall when its streamed result is decoded. This keeps
+            // the existing Codex patch/approval runtime as the sole writer.
+            ToolSpec::Freeform(tool) if tool.name == "apply_patch" => Some(json!({
+                "type": "function",
+                "function": {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "patch": {
+                                "type": "string",
+                                "description": "The complete apply_patch payload, beginning with *** Begin Patch and ending with *** End Patch."
+                            }
+                        },
+                        "required": ["patch"],
+                        "additionalProperties": false
+                    },
+                },
+            })),
+            // Responses-only namespaces, other freeform tools, hosted web
+            // search, and image generation remain unavailable on this
+            // compatibility transport instead of invalidating the request.
             ToolSpec::Namespace(_)
             | ToolSpec::ToolSearch { .. }
             | ToolSpec::ImageGeneration { .. }

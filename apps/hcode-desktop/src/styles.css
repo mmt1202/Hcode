@@ -1056,6 +1056,8 @@ button {
 .timeline-tool-kind small { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--text-tertiary); font-weight: 500; letter-spacing: 0; text-transform: none; }
 .timeline-tool-detail { padding: 8px 10px; border-left: 2px solid var(--border-strong); border-radius: 0 7px 7px 0; background: color-mix(in srgb, var(--surface-muted) 58%, transparent); }
 .timeline-tool-detail--exploration { border-left-color: #4f86c6; }
+.timeline-tool-detail--modification { border-left-color: #c97725; }
+.timeline-tool-detail--shell { border-left-color: #52606d; }
 .timeline-tool-detail--mcp { border-left-color: #7c5ce0; }
 .timeline-tool-detail--skill { border-left-color: #d58828; }
 .timeline-tool-detail--subAgent { border-left-color: #23a17f; }

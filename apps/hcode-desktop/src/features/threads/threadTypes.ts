@@ -34,7 +34,7 @@ export type TranscriptItemContent =
       type: "toolCall";
       id: string;
       name: string;
-      category?: "exploration" | "mcp" | "skill" | "subAgent" | "web" | "generic";
+      category?: "exploration" | "modification" | "shell" | "mcp" | "skill" | "subAgent" | "web" | "generic";
       status: "queued" | "running" | "completed" | "failed";
       input: string;
       output: string;

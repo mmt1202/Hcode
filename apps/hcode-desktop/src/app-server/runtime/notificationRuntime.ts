@@ -482,6 +482,21 @@ export function createNotificationRuntime(context: RuntimeContext): Notification
         ...previous,
         selectedThread: applyTurnCompletedNotification(previous.selectedThread, notification),
       }));
+      // A turn can finish before the optimistic selected-thread state has caught
+      // up with `thread/started`.  The notification alone is then insufficient
+      // to render the completed user/agent items.  Re-read the persisted thread
+      // as a completion fallback so the transcript always converges on the
+      // app-server source of truth.
+      void client.threadRead({ includeTurns: true, threadId: notification.threadId }).then((threadRead) => {
+        setState((previous) => previous.selectedThreadId === notification.threadId
+          ? {
+              ...previous,
+              selectedThread: mapThreadToThreadState(threadRead.thread),
+              threadList: addOrReplaceThreadListItem(previous.threadList, threadRead.thread),
+              threadRead,
+            }
+          : previous);
+      }).catch(() => undefined);
       if ((document.hidden || !document.hasFocus()) && window.hcodeDesktop?.notify) {
         void window.hcodeDesktop.notify({
           body: notificationBody,

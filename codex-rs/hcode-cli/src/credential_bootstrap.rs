@@ -133,13 +133,18 @@ fn resolve_credential(
         refs.push(conventional);
     }
 
+    let mut managed_secret_error = None;
     for secret_ref in refs {
-        if let Some(value) = load_managed_secret(home, &secret_ref)? {
-            return Ok(Some(ResolvedProviderCredential {
-                env_key,
-                value,
-                source: CredentialSource::ManagedSecret,
-            }));
+        match load_managed_secret(home, &secret_ref) {
+            Ok(Some(value)) => {
+                return Ok(Some(ResolvedProviderCredential {
+                    env_key,
+                    value,
+                    source: CredentialSource::ManagedSecret,
+                }));
+            }
+            Ok(None) => {}
+            Err(error) => managed_secret_error = Some(error),
         }
     }
 
@@ -183,6 +188,12 @@ fn resolve_credential(
                 source: CredentialSource::Environment,
             }));
         }
+    }
+
+    if let Some(error) = managed_secret_error {
+        return Err(error.context(
+            "managed HCode secret is unavailable and no legacy keyring or environment fallback was found",
+        ));
     }
     Ok(None)
 }

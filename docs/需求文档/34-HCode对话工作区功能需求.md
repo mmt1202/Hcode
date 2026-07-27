@@ -5,6 +5,10 @@
 状态：实施基线  
 适用客户端：`apps/hcode-desktop`
 
+执行清单：[`35-HCode对话工作区Reasonix功能迁移执行清单.md`](./35-HCode对话工作区Reasonix功能迁移执行清单.md)
+
+第35号文档负责逐功能标注Reasonix源码、迁移方式、HCode接入点、当前状态和里程碑；后续开发以第35号执行清单为准。
+
 ## 1. 文档目的
 
 本文档定义 HCode Desktop 对话工作区的完整产品能力、交互行为、数据边界、验收标准和当前完成状态。目标不是实现一个普通聊天窗口，而是交付达到 Codex Desktop、Reasonix 等成熟 Agent 客户端水平的任务执行工作区。

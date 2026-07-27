@@ -6,6 +6,8 @@ use codex_hcode_provider::HcodeProviderConfig;
 use codex_hcode_provider::HcodeProviderProfile;
 use codex_hcode_provider::parse_provider_config_toml;
 use codex_hcode_provider::validate_provider_config;
+use codex_keyring_store::DefaultKeyringStore;
+use codex_keyring_store::KeyringStore;
 use serde_json::Value as JsonValue;
 use serde_json::json;
 
@@ -14,6 +16,7 @@ use super::hcode_secrets_processor::resolve_hcode_secret_ref;
 use super::invalid_request;
 
 const HCODE_PROVIDER_PREFIX: &str = "hcode:";
+const HCODE_KEYRING_SERVICE: &str = "hcode-provider-api-key";
 
 pub(crate) async fn apply_hcode_provider_overrides(
     codex_home: &Path,
@@ -27,13 +30,31 @@ pub(crate) async fn apply_hcode_provider_overrides(
         return Ok(());
     };
     let profile = read_hcode_provider_profile(codex_home, profile_id).await?;
+    let runtime_env_key = profile
+        .env_key
+        .clone()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| generated_provider_env_key(&profile.id));
+    let has_injected_environment_credential = std::env::var_os(&runtime_env_key)
+        .is_some_and(|value| !value.is_empty());
     let secret_value = match profile.secret_ref.as_deref() {
-        Some(secret_ref) if !secret_ref.trim().is_empty() => {
-            Some(resolve_hcode_secret_ref(codex_home, secret_ref)?)
-        }
+        _ if has_injected_environment_credential => None,
+        Some(secret_ref) if !secret_ref.trim().is_empty() => match resolve_hcode_secret_ref(
+            codex_home,
+            secret_ref,
+        ) {
+            Ok(value) => Some(value),
+            Err(managed_secret_error) => match load_legacy_provider_secret(&profile.id)? {
+                Some(value) => Some(value),
+                None => return Err(managed_secret_error),
+            },
+        },
         Some(_) | None => None,
     };
     let mut runtime_profile = profile.clone();
+    if runtime_profile.env_key.is_none() {
+        runtime_profile.env_key = Some(runtime_env_key);
+    }
     if secret_value.is_some() && runtime_profile.env_key.is_none() {
         runtime_profile.env_key = Some("HCODE_RUNTIME_MANAGED_SECRET".to_owned());
     }
@@ -59,6 +80,41 @@ pub(crate) async fn apply_hcode_provider_overrides(
         typesafe_overrides.model = model;
     }
     Ok(())
+}
+
+fn load_legacy_provider_secret(
+    provider_id: &str,
+) -> Result<Option<String>, JSONRPCErrorError> {
+    DefaultKeyringStore
+        .load(
+            HCODE_KEYRING_SERVICE,
+            &format!("provider:{provider_id}"),
+        )
+        .map_err(|err| {
+            invalid_request(format!(
+                "failed to load secure credential for HCode provider `{provider_id}`: {err}"
+            ))
+        })
+        .map(|value| {
+            value.and_then(|value| {
+                let value = value.trim();
+                (!value.is_empty()).then(|| value.to_owned())
+            })
+        })
+}
+
+fn generated_provider_env_key(provider_id: &str) -> String {
+    let id = provider_id
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() {
+                ch.to_ascii_uppercase()
+            } else {
+                '_'
+            }
+        })
+        .collect::<String>();
+    format!("HCODE_{id}_API_KEY")
 }
 
 fn requested_hcode_provider_name(overrides: &ConfigOverrides) -> Option<&str> {

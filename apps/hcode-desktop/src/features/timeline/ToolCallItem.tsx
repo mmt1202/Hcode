@@ -1,6 +1,6 @@
 import type { TranscriptItem } from "../threads/threadTypes";
 import type { AppServerRuntimeController } from "../../app-server/runtimeTypes";
-import { Bot, Braces, Clock3, Globe2, Plug, RotateCcw, Search, Sparkles } from "lucide-react";
+import { Bot, Braces, Clock3, FilePenLine, Globe2, Plug, RotateCcw, Search, Sparkles, TerminalSquare } from "lucide-react";
 import { MessageAttachments } from "./MessageAttachments";
 import { TerminalOutput } from "./TerminalOutput";
 
@@ -13,7 +13,14 @@ export function ToolCallItem({ item, runtime }: { item: ToolTimelineItem; runtim
 
   const category = item.category ?? (/read|search|find|list|glob|grep|scan/i.test(item.name) ? "exploration" : "generic");
   const input = category === "exploration" ? explorationSummary(item.input) : item.input;
-  const Icon = category === "mcp" ? Plug : category === "skill" ? Sparkles : category === "subAgent" ? Bot : category === "web" ? Globe2 : category === "exploration" ? Search : Braces;
+  const Icon = category === "mcp" ? Plug
+    : category === "skill" ? Sparkles
+    : category === "subAgent" ? Bot
+    : category === "web" ? Globe2
+    : category === "exploration" ? Search
+    : category === "modification" ? FilePenLine
+    : category === "shell" ? TerminalSquare
+    : Braces;
   const retryMcp = category === "mcp" && runtime ? async () => {
     const separator = item.name.indexOf(".");
     if (separator < 1) return;
@@ -37,7 +44,7 @@ export function ToolCallItem({ item, runtime }: { item: ToolTimelineItem; runtim
 
   return (
     <div className={`timeline-card-detail timeline-tool-detail timeline-tool-detail--${category}`} data-item-key={item.key}>
-      <div className="timeline-tool-kind"><Icon size={13} /><span>{category === "mcp" ? "MCP" : category === "skill" ? "Skill" : category === "subAgent" ? "子 Agent" : category === "web" ? "Web" : category === "exploration" ? "探索" : "工具"}</span>{item.durationMs ? <small><Clock3 size={11} />{formatDuration(item.durationMs)}</small> : null}</div>
+      <div className="timeline-tool-kind"><Icon size={13} /><span>{category === "mcp" ? "MCP" : category === "skill" ? "Skill" : category === "subAgent" ? "子 Agent" : category === "web" ? "Web" : category === "exploration" ? "探索" : category === "modification" ? "文件修改" : category === "shell" ? "命令" : "工具"}</span>{item.durationMs ? <small><Clock3 size={11} />{formatDuration(item.durationMs)}</small> : null}</div>
       {input ? <section><h4>{category === "exploration" ? "目标" : "输入"}</h4><pre>{input}</pre></section> : null}
       {item.output ? <section><h4>{item.status === "failed" ? "失败原因" : "输出"}</h4><TerminalOutput output={item.output} running={item.status === "running"} title={`${safeLogName(item.name)}.log`} /></section> : item.status === "running" ? <p className="timeline-muted">等待工具输出…</p> : null}
       {item.status === "failed" && (retryMcp || retryThroughAgent) ? <button className="timeline-retry-tool" onClick={() => void (retryMcp ?? retryThroughAgent)?.()} type="button"><RotateCcw size={12} />{retryMcp ? "重试 MCP 调用" : "重试失败工具"}</button> : null}

@@ -909,10 +909,10 @@ impl ModelClient {
 
         let mut messages = Vec::new();
         if !prompt.base_instructions.text.trim().is_empty() {
-            messages.push(ChatCompletionsMessage {
-                role: "system".to_string(),
-                content: prompt.base_instructions.text.clone(),
-            });
+            messages.push(ChatCompletionsMessage::text(
+                "system",
+                prompt.base_instructions.text.clone(),
+            ));
         }
 
         messages.extend(
@@ -928,6 +928,7 @@ impl ModelClient {
             stream_options: Some(ChatCompletionsStreamOptions {
                 include_usage: true,
             }),
+            tools: prompt.chat_completions_tools(),
         }
     }
 
@@ -2047,10 +2048,10 @@ fn chat_completions_message_from_response_item(
             if content.trim().is_empty() {
                 None
             } else {
-                Some(ChatCompletionsMessage {
-                    role: chat_completions_role(role),
+                Some(ChatCompletionsMessage::text(
+                    chat_completions_role(role),
                     content,
-                })
+                ))
             }
         }
         ResponseItem::AgentMessage {
@@ -2060,10 +2061,10 @@ fn chat_completions_message_from_response_item(
             if content.trim().is_empty() {
                 None
             } else {
-                Some(ChatCompletionsMessage {
-                    role: chat_completions_role(author),
+                Some(ChatCompletionsMessage::text(
+                    chat_completions_role(author),
                     content,
-                })
+                ))
             }
         }
         ResponseItem::FunctionCallOutput {
@@ -2073,29 +2074,32 @@ fn chat_completions_message_from_response_item(
             call_id, output, ..
         } => {
             let output_text = output.body.to_text()?;
-            Some(ChatCompletionsMessage {
-                role: "user".to_string(),
-                content: format!("Tool result ({call_id}):\n{output_text}"),
-            })
+            Some(ChatCompletionsMessage::tool_result(call_id, output_text))
         }
         ResponseItem::FunctionCall {
             name,
             arguments,
             call_id,
             ..
-        } => Some(ChatCompletionsMessage {
-            role: "assistant".to_string(),
-            content: format!("Tool call {name} ({call_id}):\n{arguments}"),
-        }),
+        } => Some(ChatCompletionsMessage::function_call(
+            name,
+            call_id,
+            arguments,
+        )),
         ResponseItem::CustomToolCall {
             name,
             input,
             call_id,
             ..
-        } => Some(ChatCompletionsMessage {
-            role: "assistant".to_string(),
-            content: format!("Tool call {name} ({call_id}):\n{input}"),
-        }),
+        } => Some(ChatCompletionsMessage::function_call(
+            name,
+            call_id,
+            if name == "apply_patch" {
+                serde_json::json!({ "patch": input }).to_string()
+            } else {
+                input.clone()
+            },
+        )),
         ResponseItem::Reasoning { .. }
         | ResponseItem::AdditionalTools { .. }
         | ResponseItem::LocalShellCall { .. }

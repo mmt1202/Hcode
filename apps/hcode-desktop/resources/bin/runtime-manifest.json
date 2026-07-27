@@ -7,10 +7,10 @@
   ],
   "cargoTarget": null,
   "hashes": {
-    "hcode.exe": "a9d63468d13c67e9466f7b5605deada7afeb7eeb5e30ff99cfa7b0d05caa6405",
-    "codex.exe": "180d2edfa3303d379540bf73b5ac2f70f821a7ff98121135ea23d05d243668f0"
+    "hcode.exe": "5fd1a0ae0e4cdb6de6200078bdbb075147a475ce21647650eff081d5e1231310",
+    "codex.exe": "d9314476b2e0370461662113e1c4edb664baec23b37fd90cc6d4c3ee2bb0fd6d"
   },
   "platform": "win32",
-  "profile": "release",
-  "generatedAt": "2026-07-21T12:46:08.115Z"
+  "profile": "debug",
+  "generatedAt": "2026-07-27T07:06:24.290Z"
 }

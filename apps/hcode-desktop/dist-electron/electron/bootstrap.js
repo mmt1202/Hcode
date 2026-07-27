@@ -2,6 +2,7 @@ import { app } from "electron";
 import { installDesktopDiagnosticsAndRecovery } from "./diagnosticsRecovery.js";
 import { installDesktopShortcuts } from "./desktopShortcuts.js";
 import { installNativeAppearanceIpc } from "./nativeAppearance.js";
+import { installSecureDataExportIpc } from "./secureDataExport.js";
 import { prepareStrictRuntimeSupervisor } from "./strictRuntimeSupervisor.js";
 import { installUserConfigurationIpc } from "./userConfiguration.js";
 const allowMultipleInstances = process.env.HCODE_DESKTOP_ALLOW_MULTIPLE_INSTANCES === "1";
@@ -15,6 +16,7 @@ else {
     if (!allowMultipleInstances)
         process.env.HCODE_DESKTOP_ALLOW_MULTIPLE_INSTANCES = "1";
     installUserConfigurationIpc();
+    installSecureDataExportIpc();
     installDesktopShortcuts();
     installNativeAppearanceIpc();
     installDesktopDiagnosticsAndRecovery();

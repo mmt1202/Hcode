@@ -47,6 +47,8 @@ async fn process_chat_completions_sse(
     let mut stream = stream.eventsource();
     let mut text = String::new();
     let mut active_message = false;
+    let mut reasoning = String::new();
+    let mut active_reasoning = false;
     let mut response_id: Option<String> = None;
     let mut token_usage: Option<TokenUsage> = None;
     let mut tool_calls = BTreeMap::<usize, ToolCallAccumulator>::new();
@@ -86,6 +88,11 @@ async fn process_chat_completions_sse(
         trace!(elapsed_ms = %start.elapsed().as_millis(), "chat completions SSE event");
 
         if sse.data.trim() == "[DONE]" {
+            if active_reasoning
+                && send_reasoning_item_done(&tx_event, &reasoning).await.is_err()
+            {
+                return;
+            }
             if active_message && send_output_item_done(&tx_event, &text).await.is_err() {
                 return;
             }
@@ -137,6 +144,30 @@ async fn process_chat_completions_sse(
         }
 
         for choice in event.choices {
+            if let Some(delta) = choice.delta.reasoning_content {
+                if !active_reasoning {
+                    active_reasoning = true;
+                    if tx_event
+                        .send(Ok(ResponseEvent::OutputItemAdded(reasoning_item(""))))
+                        .await
+                        .is_err()
+                    {
+                        return;
+                    }
+                }
+                reasoning.push_str(&delta);
+                if tx_event
+                    .send(Ok(ResponseEvent::ReasoningContentDelta {
+                        delta,
+                        content_index: 0,
+                    }))
+                    .await
+                    .is_err()
+                {
+                    return;
+                }
+            }
+
             if let Some(delta) = choice.delta.content {
                 if !active_message {
                     active_message = true;
@@ -178,6 +209,16 @@ async fn send_output_item_done(
         .map_err(|_| ())
 }
 
+async fn send_reasoning_item_done(
+    tx_event: &mpsc::Sender<Result<ResponseEvent, ApiError>>,
+    text: &str,
+) -> Result<(), ()> {
+    tx_event
+        .send(Ok(ResponseEvent::OutputItemDone(reasoning_item(text))))
+        .await
+        .map_err(|_| ())
+}
+
 async fn send_tool_call_done(
     tx_event: &mpsc::Sender<Result<ResponseEvent, ApiError>>,
     item: ResponseItem,
@@ -200,6 +241,18 @@ fn assistant_message(text: &str) -> ResponseItem {
             text: text.to_string(),
         }],
         phase: None,
+        internal_chat_message_metadata_passthrough: None,
+    }
+}
+
+fn reasoning_item(text: &str) -> ResponseItem {
+    ResponseItem::Reasoning {
+        id: None,
+        summary: Vec::new(),
+        content: Some(vec![codex_protocol::models::ReasoningItemContent::ReasoningText {
+            text: text.to_string(),
+        }]),
+        encrypted_content: None,
         internal_chat_message_metadata_passthrough: None,
     }
 }
@@ -243,6 +296,27 @@ impl ToolCallAccumulator {
             self.arguments
         };
 
+        if self.name == "apply_patch" {
+            let patch = serde_json::from_str::<serde_json::Value>(&arguments)
+                .ok()
+                .and_then(|value| value.get("patch").and_then(|patch| patch.as_str()).map(str::to_string))
+                .ok_or_else(|| {
+                    ApiError::Stream(
+                        "chat completion apply_patch call did not include a string patch argument"
+                            .to_string(),
+                    )
+                })?;
+            return Ok(ResponseItem::CustomToolCall {
+                id: None,
+                status: None,
+                call_id,
+                name: self.name,
+                namespace: None,
+                input: patch,
+                internal_chat_message_metadata_passthrough: None,
+            });
+        }
+
         Ok(ResponseItem::FunctionCall {
             id: None,
             name: self.name,
@@ -282,6 +356,7 @@ struct ChatCompletionsChoice {
 #[derive(Debug, Default, Deserialize)]
 struct ChatCompletionsDelta {
     content: Option<String>,
+    reasoning_content: Option<String>,
     #[serde(default)]
     tool_calls: Vec<ChatCompletionsToolCallDelta>,
 }

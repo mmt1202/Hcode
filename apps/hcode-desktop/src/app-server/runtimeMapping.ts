@@ -40,6 +40,16 @@ function mapExecutionStatus(status: string, success?: boolean | null): "queued" 
   return "failed";
 }
 
+function classifyDynamicTool(namespace: string | null, tool: string) {
+  const value = `${namespace ?? ""}.${tool}`;
+  if (/skill/i.test(value)) return "skill" as const;
+  if (/(?:sub.?agent|delegate|spawn|task|research|review)/i.test(value)) return "subAgent" as const;
+  if (/(?:^|[._-])(?:read|search|find|list|glob|grep|scan|inspect|explore)(?:$|[._-])/i.test(value)) return "exploration" as const;
+  if (/(?:^|[._-])(?:write|edit|patch|apply|delete|remove|move|rename|replace|notebook)(?:$|[._-])/i.test(value)) return "modification" as const;
+  if (/(?:^|[._-])(?:bash|shell|exec|command|terminal|process)(?:$|[._-])/i.test(value)) return "shell" as const;
+  return "generic" as const;
+}
+
 function emptyUsage(): UsageStats {
   return {
     cacheReadTokens: 0,
@@ -114,7 +124,7 @@ function normalizeItemContent(item: ThreadItem, createdAt = 0): TranscriptItemCo
   }
   if (item.type === "dynamicToolCall") {
     return {
-      category: /skill/i.test(item.namespace ?? item.tool) ? "skill" as const : "generic" as const,
+      category: classifyDynamicTool(item.namespace, item.tool),
       createdAt,
       id: item.id,
       input: stringifyJson(item.arguments),

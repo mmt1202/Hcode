@@ -367,7 +367,10 @@ async function startAppServer() {
   const runtimeCommand = appServerCommand();
   process.stdout.write(`[hcode-desktop] spawning app-server: ${runtimeCommand.command} app-server --listen ${appServerWsUrl} (source=${runtimeCommand.source})\n`);
   const child = spawn(runtimeCommand.command, ["app-server", "--listen", appServerWsUrl], {
-    env: process.env,
+    env: {
+      ...process.env,
+      RUST_MIN_STACK: process.env.RUST_MIN_STACK ?? "16777216",
+    },
     shell: process.platform === "win32" && !existsSync(runtimeCommand.command),
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
@@ -564,10 +567,28 @@ function attachWindowNavigationGuards(window: BrowserWindow) {
 
 function installAppServerWebSocketHeaderPolicy() {
   const endpoint = new URL(appServerWsUrl);
-  const urls = [`${endpoint.protocol}//${endpoint.host}/*`];
+  const expectedHost = endpoint.host.toLowerCase();
 
-  session.defaultSession.webRequest.onBeforeSendHeaders({ urls }, (details, callback) => {
+  // Chromium's WebSocket request matching has changed across Electron
+  // versions, and a ws:// URLPattern did not reliably capture file://
+  // renderer handshakes. Observe all requests, then narrowly mutate only the
+  // managed loopback WebSocket endpoint.
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ["<all_urls>"] }, (details, callback) => {
     const requestHeaders = { ...details.requestHeaders };
+    let requestUrl: URL | null = null;
+    try {
+      requestUrl = new URL(details.url);
+    } catch {
+      callback({ requestHeaders });
+      return;
+    }
+    if (
+      !["ws:", "wss:"].includes(requestUrl.protocol)
+      || requestUrl.host.toLowerCase() !== expectedHost
+    ) {
+      callback({ requestHeaders });
+      return;
+    }
     for (const name of Object.keys(requestHeaders)) {
       if (name.toLowerCase() === "origin") {
         delete requestHeaders[name];
@@ -854,9 +875,6 @@ function createWindow() {
     },
     width: 1440,
   });
-
-  // 自动打开 DevTools 用于调试
-  mainWindow.webContents.openDevTools();
 
   attachWindowNavigationGuards(mainWindow);
 

@@ -51,6 +51,7 @@ codex-hcode-harmony = { workspace = true }
 codex-hcode-memory = { workspace = true }
 codex-hcode-migration = { workspace = true }
 codex-hcode-provider = { workspace = true }
+codex-keyring-store = { workspace = true }
 codex-hcode-secrets = { workspace = true }
 codex-hcode-tools = { workspace = true }
 codex-git-utils = { workspace = true }

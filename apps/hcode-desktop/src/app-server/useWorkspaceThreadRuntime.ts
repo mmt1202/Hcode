@@ -222,7 +222,14 @@ export function useWorkspaceThreadRuntime(
       });
     }
 
-    if (rawRuntimeRef.current.selectedThreadId !== threadId) {
+    // `thread/start` can establish the selected id before a full
+    // `thread/read` snapshot exists.  Treat that partial state as unselected:
+    // otherwise a newly-created task stays visually empty even though its
+    // completed turns are persisted by app-server.
+    const current = rawRuntimeRef.current;
+    const needsThreadSnapshot = current.selectedThreadId !== threadId
+      || current.threadRead?.thread.id !== threadId;
+    if (needsThreadSnapshot) {
       await rawRuntimeRef.current.selectThread(threadId);
       await waitUntil(() => rawRuntimeRef.current.selectedThreadId === threadId);
     }

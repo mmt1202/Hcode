@@ -98,7 +98,12 @@ function externalWebSocketUrl(value: string) {
   if (!["ws:", "wss:"].includes(url.protocol)) throw new Error("外部 app-server URL 必须使用 ws:// 或 wss://");
   if (url.username || url.password || url.hash) throw new Error("外部 app-server URL 不得包含凭据或片段");
   if (!url.hostname) throw new Error("外部 app-server URL 缺少主机名");
+  if (url.pathname !== "/" || url.search) throw new Error("app-server URL 不得包含路径或查询参数");
   return url;
+}
+
+function webSocketEndpoint(url: URL) {
+  return `${url.protocol}//${url.host}`;
 }
 
 function loopbackUrl(value: string) {
@@ -196,12 +201,21 @@ async function spawnRuntime() {
   if (integrity && !integrity.valid) throw new Error(`Runtime 完整性校验失败：${integrity.issues.join("；")}`);
   setState({ phase: "starting", runtimePath: command.command, manifestPath: command.staged ? pathToManifest : null, integrity, lastError: null });
   const spawned = spawn(command.command, ["app-server", "--listen", state.wsUrl], {
-    env: { ...process.env, HCODE_DESKTOP_PARENT_PID: String(process.pid), HCODE_DESKTOP_RUNTIME_OWNERSHIP: "strict-supervisor" },
+    env: {
+      ...process.env,
+      // thread/list currently exceeds Tokio's 2 MiB Windows worker-stack
+      // default while materializing the desktop task index.
+      RUST_MIN_STACK: process.env.RUST_MIN_STACK ?? "16777216",
+      HCODE_DESKTOP_PARENT_PID: String(process.pid),
+      HCODE_DESKTOP_RUNTIME_OWNERSHIP: "strict-supervisor",
+    },
     shell: process.platform === "win32" && !existsSync(command.command),
-    stdio: "ignore",
+    stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
   });
   child = spawned;
+  spawned.stdout?.on("data", (data) => process.stdout.write(`[strict app-server stdout] ${data}`));
+  spawned.stderr?.on("data", (data) => process.stderr.write(`[strict app-server stderr] ${data}`));
   let launchError: Error | null = null;
   setState({ pid: spawned.pid ?? null });
   spawned.once("error", (error) => {
@@ -279,11 +293,13 @@ export async function prepareStrictRuntimeSupervisor() {
   const manageOverride = process.env.HCODE_DESKTOP_MANAGE_APP_SERVER;
   const shouldManage = manageOverride === undefined ? configured === null : manageOverride !== "0";
   if (!shouldManage && configured) {
-    const url = externalWebSocketUrl(configured).toString();
+    const url = webSocketEndpoint(externalWebSocketUrl(configured));
     setState({ phase: "external", wsUrl: url, lastError: null });
     return getStrictRuntimeSupervisorState();
   }
-  const url = configured ? loopbackUrl(configured).toString() : await allocateLoopbackUrl();
+  const url = configured
+    ? webSocketEndpoint(loopbackUrl(configured))
+    : await allocateLoopbackUrl();
   state.wsUrl = url;
   process.env.HCODE_APP_SERVER_WS_URL = url;
   process.env.HCODE_DESKTOP_MANAGE_APP_SERVER = "0";

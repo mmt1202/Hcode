@@ -11,7 +11,10 @@ use codex_protocol::protocol::W3cTraceContext;
 use futures::Stream;
 use serde::Deserialize;
 use serde::Serialize;
+use serde::Serializer;
 use serde_json::Value;
+use serde_json::json;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::pin::Pin;
 use std::task::Context;
@@ -20,6 +23,28 @@ use tokio::sync::mpsc;
 
 pub const WS_REQUEST_HEADER_TRACEPARENT_CLIENT_METADATA_KEY: &str = "ws_request_header_traceparent";
 pub const WS_REQUEST_HEADER_TRACESTATE_CLIENT_METADATA_KEY: &str = "ws_request_header_tracestate";
+
+thread_local! {
+    static CHAT_COMPLETIONS_TOOLS: RefCell<Vec<Value>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Stages the function definitions that must accompany the next synchronous
+/// Chat Completions request serialization on this worker thread.
+///
+/// `ModelClient::build_chat_completions_request` predates native tool support
+/// and only owns the message-shaped request fields. Prompt construction calls
+/// this immediately before that request is built, and request encoding happens
+/// synchronously before the transport yields. Keeping the compatibility state
+/// thread-local avoids leaking one turn's tools into another concurrent turn.
+pub fn stage_chat_completions_tools(tools: Vec<Value>) {
+    CHAT_COMPLETIONS_TOOLS.with(|staged| {
+        *staged.borrow_mut() = tools;
+    });
+}
+
+fn staged_chat_completions_tools() -> Vec<Value> {
+    CHAT_COMPLETIONS_TOOLS.with(|staged| staged.borrow().clone())
+}
 
 /// Canonical input payload for the compaction endpoint.
 #[derive(Debug, Clone, Serialize)]
@@ -229,12 +254,11 @@ pub struct ResponsesApiRequest {
     pub client_metadata: Option<HashMap<String, String>>,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ChatCompletionsApiRequest {
     pub model: String,
     pub messages: Vec<ChatCompletionsMessage>,
     pub stream: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub stream_options: Option<ChatCompletionsStreamOptions>,
 }
 
@@ -247,6 +271,89 @@ pub struct ChatCompletionsMessage {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ChatCompletionsStreamOptions {
     pub include_usage: bool,
+}
+
+#[derive(Serialize)]
+struct ChatCompletionsApiRequestWire<'a> {
+    model: &'a str,
+    messages: Vec<Value>,
+    stream: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stream_options: Option<&'a ChatCompletionsStreamOptions>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tools: Option<Vec<Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tool_choice: Option<&'static str>,
+}
+
+impl Serialize for ChatCompletionsApiRequest {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let tools = staged_chat_completions_tools();
+        let has_tools = !tools.is_empty();
+        ChatCompletionsApiRequestWire {
+            model: &self.model,
+            messages: self
+                .messages
+                .iter()
+                .map(chat_completions_message_json)
+                .collect(),
+            stream: self.stream,
+            stream_options: self.stream_options.as_ref(),
+            tools: has_tools.then_some(tools),
+            tool_choice: has_tools.then_some("auto"),
+        }
+        .serialize(serializer)
+    }
+}
+
+fn chat_completions_message_json(message: &ChatCompletionsMessage) -> Value {
+    if message.role == "assistant"
+        && let Some((name, call_id, arguments)) = parse_historical_tool_call(&message.content)
+    {
+        return json!({
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [{
+                "id": call_id,
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "arguments": arguments,
+                },
+            }],
+        });
+    }
+
+    if message.role == "user"
+        && let Some((call_id, output)) = parse_historical_tool_result(&message.content)
+    {
+        return json!({
+            "role": "tool",
+            "tool_call_id": call_id,
+            "content": output,
+        });
+    }
+
+    json!({
+        "role": message.role,
+        "content": message.content,
+    })
+}
+
+fn parse_historical_tool_call(content: &str) -> Option<(&str, &str, &str)> {
+    let rest = content.strip_prefix("Tool call ")?;
+    let (name, rest) = rest.split_once(" (")?;
+    let (call_id, arguments) = rest.split_once("):\n")?;
+    (!name.is_empty() && !call_id.is_empty()).then_some((name, call_id, arguments))
+}
+
+fn parse_historical_tool_result(content: &str) -> Option<(&str, &str)> {
+    let rest = content.strip_prefix("Tool result (")?;
+    let (call_id, output) = rest.split_once("):\n")?;
+    (!call_id.is_empty()).then_some((call_id, output))
 }
 
 impl From<&ResponsesApiRequest> for ResponseCreateWsRequest {
@@ -361,5 +468,60 @@ impl Stream for ResponseStream {
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         self.rx_event.poll_recv(cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chat_completions_request_serializes_native_tools() {
+        stage_chat_completions_tools(vec![json!({
+            "type": "function",
+            "function": {
+                "name": "update_plan",
+                "description": "Update the task plan",
+                "parameters": {"type": "object"},
+            },
+        })]);
+        let request = ChatCompletionsApiRequest {
+            model: "deepseek-chat".to_string(),
+            messages: vec![ChatCompletionsMessage {
+                role: "user".to_string(),
+                content: "Read this project".to_string(),
+            }],
+            stream: true,
+            stream_options: None,
+        };
+
+        let value = serde_json::to_value(request).expect("request should serialize");
+        assert_eq!(value["tool_choice"], "auto");
+        assert_eq!(value["tools"][0]["function"]["name"], "update_plan");
+    }
+
+    #[test]
+    fn chat_completions_request_restores_structured_tool_history() {
+        stage_chat_completions_tools(Vec::new());
+        let request = ChatCompletionsApiRequest {
+            model: "deepseek-chat".to_string(),
+            messages: vec![
+                ChatCompletionsMessage {
+                    role: "assistant".to_string(),
+                    content: "Tool call update_plan (call_1):\n{\"plan\":[]}".to_string(),
+                },
+                ChatCompletionsMessage {
+                    role: "user".to_string(),
+                    content: "Tool result (call_1):\nPlan updated".to_string(),
+                },
+            ],
+            stream: true,
+            stream_options: None,
+        };
+
+        let value = serde_json::to_value(request).expect("request should serialize");
+        assert_eq!(value["messages"][0]["tool_calls"][0]["id"], "call_1");
+        assert_eq!(value["messages"][1]["role"], "tool");
+        assert_eq!(value["messages"][1]["tool_call_id"], "call_1");
     }
 }

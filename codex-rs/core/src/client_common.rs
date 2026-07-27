@@ -7,6 +7,7 @@ use codex_protocol::models::ResponseItem;
 use codex_tools::ToolSpec;
 use futures::Stream;
 use serde_json::Value;
+use serde_json::json;
 use std::pin::Pin;
 use std::task::Context;
 use std::task::Poll;
@@ -53,12 +54,40 @@ impl Prompt {
         &self,
         use_responses_lite: bool,
     ) -> Vec<ResponseItem> {
+        codex_api::stage_chat_completions_tools(chat_completions_function_tools(&self.tools));
+
         let mut input = self.input.clone();
         if use_responses_lite {
             strip_image_details(&mut input);
         }
         input
     }
+}
+
+fn chat_completions_function_tools(tools: &[ToolSpec]) -> Vec<Value> {
+    tools
+        .iter()
+        .filter_map(|tool| match tool {
+            ToolSpec::Function(function) => Some(json!({
+                "type": "function",
+                "function": {
+                    "name": function.name,
+                    "description": function.description,
+                    "parameters": function.parameters,
+                },
+            })),
+            // Chat Completions providers such as DeepSeek currently accept
+            // function tools only. Responses-only namespaces, freeform tools,
+            // hosted web search, and image generation remain unavailable on
+            // this compatibility transport instead of being sent in an invalid
+            // shape that would reject the entire request.
+            ToolSpec::Namespace(_)
+            | ToolSpec::ToolSearch { .. }
+            | ToolSpec::ImageGeneration { .. }
+            | ToolSpec::WebSearch { .. }
+            | ToolSpec::Freeform(_) => None,
+        })
+        .collect()
 }
 
 fn strip_image_details(items: &mut [ResponseItem]) {

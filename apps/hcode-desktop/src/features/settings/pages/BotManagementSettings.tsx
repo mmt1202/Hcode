@@ -1,33 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Bot, CheckCircle2, KeyRound, Network, RefreshCw, Save, ShieldCheck, Users } from "lucide-react";
 import type { AppServerRuntimeController } from "../../../app-server/runtimeTypes";
-import { HCodeSelect, type HCodeSelectOption } from "../../../ui/select";
 import { botPlatformProfiles, botSecretRef, readinessLabel } from "../../bots/botIntegrationModels";
-import { useT } from "../../i18n/i18n";
 import { InlineConfirmButton } from "../components/InlineConfirmButton";
+import { useSettingsWorkbench } from "../SettingsWorkbench";
 import { useSettingsMutation } from "../useSettingsMutation";
+import { botAccessSummary, botConnectionCompletion, isSafeBotEndpoint, type BotAccessControlModel, type BotConnectionModel, type BotPlatformId } from "./botSettingsModel";
+import "../settingsBotWorkbench.css";
 
-type BotPlatform = "qq" | "weChat" | "feishu";
-
-type BotConnectionDraft = {
-  platform: BotPlatform;
-  enabled: boolean;
-  secretRef: string;
-  accountId: string;
-  endpoint: string;
-};
-
-type AccessControlDraft = {
-  allowedUsers: string;
-  allowedGroups: string;
-  approvers: string;
-  admins: string;
-};
-
-const platformOptions: HCodeSelectOption<BotPlatform>[] = [
-  { value: "feishu", label: "飞书 / Lark", description: "企业应用机器人与事件回调", badge: "推荐" },
-  { value: "weChat", label: "微信", description: "微信机器人或本地网关连接" },
-  { value: "qq", label: "QQ", description: "QQ Bot 与群聊连接" },
-];
+type BotPlatform = BotPlatformId;
+type BotConnectionDraft = BotConnectionModel;
+type AccessControlDraft = BotAccessControlModel;
 
 function stringField(block: string, key: string, fallback = "") {
   return block.match(new RegExp(`^\\s*${key}\\s*=\\s*"([^"]*)"`, "m"))?.[1] ?? fallback;
@@ -57,6 +40,10 @@ function parseConnections(configToml: string): BotConnectionDraft[] {
     accountId: stringField(block, "account_id"),
     endpoint: stringField(block, "endpoint"),
   }));
+}
+
+function escapeToml(value: string) {
+  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]/g, " ");
 }
 
 function renderConnection(connection: BotConnectionDraft) {
@@ -119,19 +106,6 @@ function patchAccessControl(configToml: string, access: AccessControlDraft) {
   return `${configToml.slice(0, section.start)}${rendered}\n${configToml.slice(section.end)}`.trimEnd() + "\n";
 }
 
-function escapeToml(value: string) {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]/g, " ");
-}
-
-function validEndpoint(value: string) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || (url.protocol === "http:" && ["127.0.0.1", "localhost", "::1", "[::1]"].includes(url.hostname));
-  } catch {
-    return false;
-  }
-}
-
 const fallbackConfig = `enabled = false
 default_model = "hcode:deepseek"
 default_approval_mode = "onRequest"
@@ -150,7 +124,7 @@ admins = []
 `;
 
 export function BotManagementSettings({ runtime }: { runtime: AppServerRuntimeController }) {
-  const t = useT();
+  const { advancedMode } = useSettingsWorkbench();
   const initial = runtime.botConfig?.configToml || fallbackConfig;
   const [configToml, setConfigToml] = useState(initial);
   const [draft, setDraft] = useState<BotConnectionDraft>({ platform: "feishu", enabled: false, secretRef: "secret::hcode::bot-feishu", accountId: "", endpoint: "http://127.0.0.1:43180/feishu" });
@@ -165,6 +139,13 @@ export function BotManagementSettings({ runtime }: { runtime: AppServerRuntimeCo
 
   const connections = useMemo(() => parseConnections(configToml), [configToml]);
   const runtimeConnections = runtime.botStatus?.connections ?? [];
+  const accessSummary = useMemo(() => botAccessSummary(access), [access]);
+  const selectedProfile = botPlatformProfiles.find((item) => item.platform === draft.platform) ?? botPlatformProfiles[0];
+  const selectedRuntime = runtimeConnections.find((item) => item.platform === draft.platform);
+  const completion = botConnectionCompletion(draft, Boolean(selectedRuntime?.credentialConfigured));
+  const masterEnabled = runtime.botStatus?.enabled ?? boolField(configToml, "enabled");
+  const pairingRequired = boolField(configToml, "pairing_required", true);
+  const readyCount = runtimeConnections.filter((item) => item.readiness === "ready").length;
 
   async function persist(nextToml: string, success: string) {
     const result = await mutation.mutate(async () => {
@@ -179,9 +160,9 @@ export function BotManagementSettings({ runtime }: { runtime: AppServerRuntimeCo
 
   async function saveConnection() {
     mutation.clearFeedback();
-    if (!validEndpoint(draft.endpoint)) return mutation.setError("远程 Bot endpoint 必须使用 HTTPS，本机 endpoint 可使用 HTTP");
+    if (!isSafeBotEndpoint(draft.endpoint)) return mutation.setError("远程 Bot Endpoint 必须使用 HTTPS，本机 Endpoint 可使用 HTTP");
     if (!draft.secretRef.trim()) return mutation.setError("Secret Ref 不能为空");
-    await persist(upsertConnection(configToml, draft), `${draft.platform} 连接已保存`);
+    await persist(upsertConnection(configToml, draft), `${selectedProfile.label} 连接已保存`);
   }
 
   async function remove(platform: BotPlatform) {
@@ -226,47 +207,74 @@ export function BotManagementSettings({ runtime }: { runtime: AppServerRuntimeCo
     mutation.clearFeedback();
   }
 
-  return <div className="settings-form-surface">
-    <section className="settings-field-group">
-      <header className="settings-card-header"><div><h2>{t("settings.bot.title")}</h2><p>Gateway、Pairing、访问控制和平台连接写入真实 bots.toml；修改后重新读取 Runtime 状态。</p></div><div className="settings-button-row"><button type="button" disabled={mutation.busy} onClick={() => void setMasterEnabled(true)}>启用 Gateway</button><button type="button" disabled={mutation.busy} onClick={() => void setMasterEnabled(false)}>停用 Gateway</button><button type="button" disabled={mutation.busy} onClick={() => void validate(null)}>校验全部</button></div></header>
-      <div className="settings-button-row"><button type="button" disabled={mutation.busy} onClick={() => void setPairing(true)}>要求 Pairing</button><button type="button" disabled={mutation.busy} onClick={() => void setPairing(false)}>关闭 Pairing</button></div>
-      <div className="settings-metric-row"><div><span>Enabled</span><strong>{runtime.botStatus?.enabled ? "yes" : "no"}</strong></div><div><span>Connections</span><strong>{connections.length}</strong></div><div><span>Ready</span><strong>{runtimeConnections.filter((item) => item.readiness === "ready").length}</strong></div><div><span>Issues</span><strong>{runtime.botStatus?.issues.length ?? 0}</strong></div></div>
-      {mutation.error ? <p className="settings-error-note">{mutation.error}</p> : null}
-      {mutation.warning ? <p className="settings-warning-note">{mutation.warning}</p> : null}
-      {mutation.success ? <p className="integration-note">{mutation.success}</p> : null}
+  return <div className="settings-form-surface settings-bot-workbench" data-setting-id="bots.gateway" tabIndex={-1}>
+    <section className="settings-bot-overview">
+      <div><span className="settings-bot-overview-icon"><Bot size={22} /></span><div><h2>机器人与消息渠道</h2><p>连接飞书、微信和 QQ，让任务、审批和通知进入团队消息流。</p></div></div>
+      <div className="settings-bot-master-actions"><span className={masterEnabled ? "is-running" : ""}>{masterEnabled ? "Gateway 运行中" : "Gateway 已停止"}</span><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void validate(null)}><RefreshCw size={14} />校验全部</button><button type="button" disabled={mutation.busy} onClick={() => void setMasterEnabled(!masterEnabled)}>{masterEnabled ? "停用 Gateway" : "启用 Gateway"}</button></div>
     </section>
 
-    <section className="settings-field-group">
-      <header className="settings-card-header"><div><h2>平台连接</h2><p>Token 只保存在临时输入状态；提交后写入本机 Secret，不写进 TOML。</p></div></header>
-      <div className="settings-control-grid">
-        <div className="settings-control-field"><span>平台</span><HCodeSelect ariaLabel="Bot 平台" value={draft.platform} options={platformOptions} onChange={selectPlatform} /></div>
-        <label><span>Account ID</span><input value={draft.accountId} onChange={(event) => setDraft((current) => ({ ...current, accountId: event.target.value }))} /></label>
-        <label className="settings-wide-control"><span>Endpoint</span><input value={draft.endpoint} onChange={(event) => setDraft((current) => ({ ...current, endpoint: event.target.value }))} /></label>
-        <label className="settings-wide-control"><span>Secret Ref</span><input value={draft.secretRef} onChange={(event) => setDraft((current) => ({ ...current, secretRef: event.target.value }))} /></label>
-        <label className="settings-wide-control"><span>Token</span><input type="password" autoComplete="off" value={secretValue} onChange={(event) => setSecretValue(event.target.value)} /></label>
+    <section className="settings-bot-metrics">
+      <div><span>平台连接</span><strong>{connections.length}</strong></div>
+      <div><span>已就绪</span><strong>{readyCount}</strong></div>
+      <div><span>待处理问题</span><strong>{runtime.botStatus?.issues.length ?? 0}</strong></div>
+      <div><span>Pairing</span><strong>{pairingRequired ? "开启" : "关闭"}</strong></div>
+    </section>
+
+    <section className="settings-bot-platforms">
+      <header><div><h2>选择平台</h2><p>每个平台独立保存连接信息和本机加密凭据。</p></div><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void setPairing(!pairingRequired)}><ShieldCheck size={14} />{pairingRequired ? "关闭 Pairing" : "启用 Pairing"}</button></header>
+      <div className="settings-bot-platform-tabs">{botPlatformProfiles.map((profile) => {
+        const connection = connections.find((item) => item.platform === profile.platform);
+        const runtimeRow = runtimeConnections.find((item) => item.platform === profile.platform);
+        const percent = botConnectionCompletion(connection ?? { platform: profile.platform, enabled: false, accountId: "", endpoint: profile.endpoint, secretRef: botSecretRef(profile) }, Boolean(runtimeRow?.credentialConfigured));
+        return <button type="button" key={profile.platform} className={draft.platform === profile.platform ? "is-active" : ""} onClick={() => selectPlatform(profile.platform)}><span className="settings-bot-platform-icon"><Bot size={17} /></span><span><strong>{profile.label}</strong><small>{connection ? readinessLabel(runtimeRow?.readiness ?? "notReturned") : "尚未配置"}</small></span><em>{percent}%</em></button>;
+      })}</div>
+    </section>
+
+    <section className="settings-bot-onboarding">
+      <header><div><small>平台配置</small><h2>{selectedProfile.label}</h2><p>按顺序完成应用身份、回调地址、凭据和连接验证。</p></div><span>{completion}%</span></header>
+      <div className="settings-bot-onboarding-layout">
+        <ol className="settings-bot-steps">
+          <li className={draft.accountId.trim() ? "is-complete" : ""}><span>{draft.accountId.trim() ? <CheckCircle2 size={16} /> : "1"}</span><div><strong>应用身份</strong><p>填写平台的 App ID、Account ID 或机器人账号。</p></div></li>
+          <li className={isSafeBotEndpoint(draft.endpoint) ? "is-complete" : ""}><span>{isSafeBotEndpoint(draft.endpoint) ? <CheckCircle2 size={16} /> : "2"}</span><div><strong>事件回调</strong><p>远程地址必须使用 HTTPS，本机网关允许 Loopback HTTP。</p></div></li>
+          <li className={selectedRuntime?.credentialConfigured ? "is-complete" : ""}><span>{selectedRuntime?.credentialConfigured ? <CheckCircle2 size={16} /> : "3"}</span><div><strong>安全凭据</strong><p>Token 保存到 HCode Secret，不写入 bots.toml。</p></div></li>
+          <li className={selectedRuntime?.readiness === "ready" ? "is-complete" : ""}><span>{selectedRuntime?.readiness === "ready" ? <CheckCircle2 size={16} /> : "4"}</span><div><strong>连接验证</strong><p>验证平台配置、凭据和 Gateway 可达性。</p></div></li>
+        </ol>
+
+        <div className="settings-bot-connection-form">
+          <label><span>Account ID</span><input value={draft.accountId} onChange={(event) => setDraft((current) => ({ ...current, accountId: event.target.value }))} placeholder="平台应用或机器人标识" /></label>
+          <label><span>Endpoint</span><input value={draft.endpoint} onChange={(event) => setDraft((current) => ({ ...current, endpoint: event.target.value }))} /></label>
+          <label><span>Secret Ref</span><input value={draft.secretRef} onChange={(event) => setDraft((current) => ({ ...current, secretRef: event.target.value }))} /></label>
+          <label><span>Token / Secret</span><input type="password" autoComplete="off" value={secretValue} onChange={(event) => setSecretValue(event.target.value)} placeholder={selectedRuntime?.credentialConfigured ? "已配置，输入新值可替换" : "输入平台凭据"} /></label>
+          <label className="settings-bot-enabled"><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft((current) => ({ ...current, enabled: event.target.checked }))} /><span>保存连接后启用</span></label>
+          <div className="settings-button-row"><button type="button" disabled={mutation.busy} onClick={() => void saveConnection()}><Save size={14} />保存连接</button><button type="button" className="settings-secondary-action" disabled={mutation.busy || !secretValue.trim()} onClick={() => void saveToken()}><KeyRound size={14} />保存凭据</button><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void validate(draft.platform)}><Network size={14} />测试连接</button></div>
+        </div>
       </div>
-      <div className="settings-toggle-list"><label><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft((current) => ({ ...current, enabled: event.target.checked }))} /><span>保存后启用</span></label></div>
-      <div className="settings-button-row"><button type="button" disabled={mutation.busy} onClick={() => void saveConnection()}>保存连接</button><button type="button" disabled={mutation.busy || !secretValue.trim()} onClick={() => void saveToken()}>保存 Token</button></div>
+      {mutation.error ? <p className="settings-bot-feedback is-error"><AlertTriangle size={15} />{mutation.error}</p> : null}
+      {mutation.warning ? <p className="settings-bot-feedback is-warning"><AlertTriangle size={15} />{mutation.warning}</p> : null}
+      {mutation.success ? <p className="settings-bot-feedback"><CheckCircle2 size={15} />{mutation.success}</p> : null}
     </section>
 
-    <section className="settings-field-group">
-      <header className="settings-card-header"><div><h2>{t("settings.bot.allowlist")}</h2><p>每行一个用户、群组或审批身份；保存到 bots.toml 的 access_control。</p></div><button type="button" disabled={mutation.busy} onClick={() => void saveAccessControl()}>{t("common.save")}</button></header>
-      <div className="settings-control-grid">
-        <label><span>Allowed users</span><textarea value={access.allowedUsers} onChange={(event) => setAccess((current) => ({ ...current, allowedUsers: event.target.value }))} /></label>
-        <label><span>Allowed groups</span><textarea value={access.allowedGroups} onChange={(event) => setAccess((current) => ({ ...current, allowedGroups: event.target.value }))} /></label>
-        <label><span>Approvers</span><textarea value={access.approvers} onChange={(event) => setAccess((current) => ({ ...current, approvers: event.target.value }))} /></label>
-        <label><span>Admins</span><textarea value={access.admins} onChange={(event) => setAccess((current) => ({ ...current, admins: event.target.value }))} /></label>
-      </div>
+    <section className="settings-bot-connections">
+      <header><div><h2>已配置连接</h2><p>查看平台状态、启停连接、重新验证或删除配置。</p></div><span>{connections.length} 个</span></header>
+      <div>{connections.length ? connections.map((connection) => {
+        const runtimeRow = runtimeConnections.find((item) => item.platform === connection.platform);
+        const profile = botPlatformProfiles.find((item) => item.platform === connection.platform);
+        const issues = runtime.botStatus?.issues.filter((issue) => !issue.platform || issue.platform === connection.platform) ?? [];
+        return <article key={connection.platform} className={runtimeRow?.readiness === "ready" ? "is-ready" : ""}><span className="settings-bot-platform-icon"><Bot size={17} /></span><div><strong>{profile?.label ?? connection.platform}</strong><p>{connection.endpoint}</p><span className="settings-bot-tags"><span>{connection.enabled ? "已启用" : "已停用"}</span><span>{readinessLabel(runtimeRow?.readiness ?? "notReturned")}</span><span>{runtimeRow?.credentialConfigured ? "凭据就绪" : "缺少凭据"}</span></span>{issues.length ? <ul>{issues.map((issue) => <li key={`${issue.field}:${issue.message}`}><strong>{issue.field}</strong> {issue.message}</li>)}</ul> : null}</div><div><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => selectPlatform(connection.platform)}>编辑</button><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void toggle(connection)}>{connection.enabled ? "停用" : "启用"}</button><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void validate(connection.platform)}>测试</button><InlineConfirmButton className="settings-danger-button" disabled={mutation.busy} confirmLabel="确认删除" onConfirm={() => remove(connection.platform)}>删除</InlineConfirmButton></div></article>;
+      }) : <div className="settings-bot-empty"><Bot size={28} /><strong>尚未配置机器人连接</strong><p>选择平台并完成上方四步向导。</p></div>}</div>
     </section>
 
-    <section className="settings-field-group"><h2>已配置连接</h2><div className="settings-data-list">{connections.map((connection) => {
-      const runtimeRow = runtimeConnections.find((item) => item.platform === connection.platform);
-      const issues = runtime.botStatus?.issues.filter((issue) => !issue.platform || issue.platform === connection.platform) ?? [];
-      return <article className="settings-data-row" key={connection.platform}><div><strong>{runtimeRow?.label ?? connection.platform}</strong><p>{connection.endpoint}</p><div className="settings-chip-row"><span>{connection.enabled ? "enabled" : "disabled"}</span><span>{readinessLabel(runtimeRow?.readiness ?? "notReturned")}</span><span>{runtimeRow?.credentialConfigured ? "credential ready" : "credential missing"}</span></div>{issues.length ? <ul className="settings-issue-list">{issues.map((issue) => <li key={`${issue.field}:${issue.message}`}><strong>{issue.field}</strong> {issue.message}</li>)}</ul> : null}</div><div className="settings-row-actions"><button type="button" disabled={mutation.busy} onClick={() => selectPlatform(connection.platform)}>{t("common.edit")}</button><button type="button" disabled={mutation.busy} onClick={() => void toggle(connection)}>{connection.enabled ? t("common.disable") : t("common.enable")}</button><button type="button" disabled={mutation.busy} onClick={() => void validate(connection.platform)}>{t("common.test")}</button><InlineConfirmButton className="settings-danger-button" disabled={mutation.busy} confirmLabel="确认删除" onConfirm={() => remove(connection.platform)}>{t("common.delete")}</InlineConfirmButton></div></article>;
-    })}{!connections.length ? <p className="integration-note">尚未配置平台连接。</p> : null}</div></section>
+    <section className="settings-bot-access" data-setting-id="bots.access" tabIndex={-1}>
+      <header><div><h2>访问控制</h2><p>限制哪些用户、群组和审批者可以通过机器人调用 HCode。</p></div><button type="button" disabled={mutation.busy} onClick={() => void saveAccessControl()}><Users size={14} />保存访问控制</button></header>
+      <div className="settings-bot-access-summary"><span>用户 <strong>{accessSummary.users}</strong></span><span>群组 <strong>{accessSummary.groups}</strong></span><span>审批者 <strong>{accessSummary.approvers}</strong></span><span>管理员 <strong>{accessSummary.admins}</strong></span></div>
+      <div className="settings-bot-access-grid"><label><span>允许的用户</span><textarea value={access.allowedUsers} onChange={(event) => setAccess((current) => ({ ...current, allowedUsers: event.target.value }))} placeholder="每行一个用户 ID" /></label><label><span>允许的群组</span><textarea value={access.allowedGroups} onChange={(event) => setAccess((current) => ({ ...current, allowedGroups: event.target.value }))} placeholder="每行一个群组 ID" /></label><label><span>审批者</span><textarea value={access.approvers} onChange={(event) => setAccess((current) => ({ ...current, approvers: event.target.value }))} placeholder="可以处理审批的身份" /></label><label><span>管理员</span><textarea value={access.admins} onChange={(event) => setAccess((current) => ({ ...current, admins: event.target.value }))} placeholder="可以管理机器人配置的身份" /></label></div>
+    </section>
 
-    <section className="settings-field-group"><header className="settings-card-header"><div><h2>{t("settings.bot.diagnostics")}</h2><p>状态来自 hcodeBot/status/read，验证动作来自 hcodeBot/control。</p></div><button type="button" disabled={mutation.busy} onClick={() => void validate(null)}>{t("common.refresh")}</button></header><div className="settings-data-list">{runtimeConnections.map((connection) => <article className="settings-data-row" key={connection.platform}><div><strong>{connection.label}</strong><p>{connection.endpoint ?? "未返回 endpoint"}</p><div className="settings-chip-row"><span>{connection.readiness}</span><span>{connection.configured ? "configured" : "not configured"}</span><span>{connection.credentialConfigured ? "credential ready" : "credential missing"}</span></div></div></article>)}</div></section>
+    <section className="settings-bot-diagnostics">
+      <header><div><h2>运行诊断</h2><p>状态来自 hcodeBot/status/read，测试动作来自 hcodeBot/control。</p></div><button type="button" className="settings-secondary-action" disabled={mutation.busy} onClick={() => void validate(null)}><RefreshCw size={14} />刷新诊断</button></header>
+      <div>{runtimeConnections.length ? runtimeConnections.map((connection) => <article key={connection.platform}><span className={connection.readiness === "ready" ? "is-ready" : ""}><Network size={16} /></span><div><strong>{connection.label}</strong><p>{connection.endpoint ?? "未返回 Endpoint"}</p></div><em>{readinessLabel(connection.readiness)}</em></article>) : <div className="settings-bot-empty"><Network size={28} /><strong>Runtime 尚未返回连接状态</strong><p>启用 Gateway 或刷新 Runtime 后再试。</p></div>}</div>
+    </section>
 
-    <section className="settings-field-group provider-config-editor"><header className="settings-card-header"><div><h2>高级配置</h2><p>保留完整 TOML 编辑入口；保存前由 Runtime 校验。</p></div><button type="button" disabled={mutation.busy} onClick={() => void persist(configToml, "高级 Bot 配置已保存")}>保存 TOML</button></header><textarea className="settings-toml-editor" value={configToml} onChange={(event) => setConfigToml(event.target.value)} /></section>
+    {advancedMode ? <section className="settings-bot-advanced"><header><div><h2>高级 TOML</h2><p>仅高级模式显示。保存前仍由 Runtime 校验，不会绕过安全规则。</p></div><button type="button" disabled={mutation.busy} onClick={() => void persist(configToml, "高级 Bot 配置已保存")}><Save size={14} />保存 TOML</button></header><textarea value={configToml} onChange={(event) => setConfigToml(event.target.value)} /></section> : null}
   </div>;
 }

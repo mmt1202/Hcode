@@ -1,0 +1,349 @@
+.settings-telemetry-workbench {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-telemetry-overview,
+.settings-telemetry-master,
+.settings-telemetry-categories,
+.settings-telemetry-never,
+.settings-telemetry-runtime {
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: var(--surface-raised);
+  box-shadow: 0 12px 36px color-mix(in srgb, #000 7%, transparent);
+}
+
+.settings-telemetry-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.settings-telemetry-overview > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.settings-telemetry-overview-icon,
+.settings-telemetry-categories article > header > span {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+  color: var(--accent);
+}
+
+.settings-telemetry-overview-icon {
+  width: 42px;
+  height: 42px;
+}
+
+.settings-telemetry-overview h2,
+.settings-telemetry-categories h2,
+.settings-telemetry-never h2,
+.settings-telemetry-runtime h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.settings-telemetry-overview p,
+.settings-telemetry-categories p,
+.settings-telemetry-never p,
+.settings-telemetry-runtime p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.settings-telemetry-overview > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-telemetry-overview > div:last-child > span {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.settings-telemetry-overview > div:last-child > span.is-enabled {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.settings-telemetry-overview button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.settings-telemetry-master {
+  padding: 13px 16px;
+}
+
+.settings-telemetry-master label {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+}
+
+.settings-telemetry-master label > span {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--surface-muted);
+  color: var(--text-tertiary);
+}
+
+.settings-telemetry-master label > span.is-enabled {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.settings-telemetry-master strong {
+  font-size: 11px;
+}
+
+.settings-telemetry-master p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.settings-telemetry-master input,
+.settings-telemetry-categories input {
+  width: 16px;
+  height: 16px;
+}
+
+.settings-telemetry-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-telemetry-metrics > div {
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-muted) 82%, var(--surface-raised));
+}
+
+.settings-telemetry-metrics span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.settings-telemetry-metrics strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 18px;
+  letter-spacing: -.03em;
+}
+
+.settings-telemetry-feedback {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--success) 24%, var(--border-subtle));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--success) 6%, var(--surface-raised));
+  color: var(--success);
+  font-size: 9px;
+}
+
+.settings-telemetry-feedback.is-error {
+  border-color: color-mix(in srgb, var(--danger) 24%, var(--border-subtle));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface-raised));
+  color: var(--danger);
+}
+
+.settings-telemetry-categories,
+.settings-telemetry-never,
+.settings-telemetry-runtime {
+  padding: 16px;
+}
+
+.settings-telemetry-categories > header,
+.settings-telemetry-never > header,
+.settings-telemetry-runtime > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-telemetry-categories > header > svg,
+.settings-telemetry-never > header > svg {
+  color: var(--accent);
+}
+
+.settings-telemetry-categories > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 13px;
+}
+
+.settings-telemetry-categories article {
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 13px;
+  background: var(--surface-muted);
+}
+
+.settings-telemetry-categories article.is-enabled {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border-subtle));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.settings-telemetry-categories article > header {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+}
+
+.settings-telemetry-categories article > header > span {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.settings-telemetry-categories article strong {
+  font-size: 10px;
+}
+
+.settings-telemetry-categories article p {
+  font-size: 8px;
+}
+
+.settings-telemetry-boundaries {
+  display: grid;
+  gap: 8px;
+  margin-top: 11px;
+}
+
+.settings-telemetry-boundaries > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.settings-telemetry-boundaries > div > span {
+  width: 100%;
+  color: var(--text-tertiary);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.settings-telemetry-boundaries em {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 7px;
+  font-style: normal;
+}
+
+.settings-telemetry-boundaries > div:last-child em {
+  color: var(--danger);
+}
+
+.settings-telemetry-never > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 13px;
+}
+
+.settings-telemetry-never > div > span {
+  padding: 6px 9px;
+  border: 1px solid color-mix(in srgb, var(--danger) 18%, var(--border-subtle));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--danger) 5%, var(--surface-muted));
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.settings-telemetry-runtime dl {
+  display: grid;
+  gap: 8px;
+  margin: 13px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.settings-telemetry-runtime dl div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 9px;
+}
+
+.settings-telemetry-runtime dt {
+  color: var(--text-tertiary);
+}
+
+.settings-telemetry-runtime dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-telemetry-runtime-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 12px !important;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warning) 7%, var(--surface-muted));
+  color: var(--warning) !important;
+  font-size: 9px !important;
+}
+
+@media (max-width: 980px) {
+  .settings-telemetry-categories > div { grid-template-columns: 1fr; }
+  .settings-telemetry-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 680px) {
+  .settings-telemetry-overview,
+  .settings-telemetry-categories > header,
+  .settings-telemetry-never > header,
+  .settings-telemetry-runtime > header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .settings-telemetry-overview > div:last-child { align-items: stretch; flex-direction: column; }
+  .settings-telemetry-runtime dl div { grid-template-columns: 1fr; }
+}

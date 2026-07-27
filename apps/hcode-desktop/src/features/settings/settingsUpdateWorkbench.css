@@ -1,0 +1,444 @@
+.settings-update-workbench {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-update-overview,
+.settings-update-policy,
+.settings-update-current,
+.settings-update-release,
+.settings-update-runtime,
+.settings-update-progress {
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: var(--surface-raised);
+  box-shadow: 0 12px 36px color-mix(in srgb, #000 7%, transparent);
+}
+
+.settings-update-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.settings-update-overview > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.settings-update-overview-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+  color: var(--accent);
+}
+
+.settings-update-overview h2,
+.settings-update-policy h2,
+.settings-update-current h2,
+.settings-update-release h2,
+.settings-update-runtime h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.settings-update-overview p,
+.settings-update-policy p,
+.settings-update-current p,
+.settings-update-release p,
+.settings-update-runtime p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.settings-update-overview > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-update-overview > div:last-child > span {
+  max-width: 260px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.settings-update-overview > div:last-child > span.is-ready {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.settings-update-overview > div:last-child > span.is-error {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+}
+
+.settings-update-overview button,
+.settings-update-policy button,
+.settings-update-release button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.settings-update-pipeline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  padding: 13px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-muted) 74%, var(--surface-raised));
+}
+
+.settings-update-pipeline article {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 5px;
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+.settings-update-pipeline article > span {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.settings-update-pipeline article > strong {
+  font-size: 9px;
+}
+
+.settings-update-pipeline article > i {
+  position: absolute;
+  top: 15px;
+  left: calc(50% + 19px);
+  width: calc(100% - 38px);
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.settings-update-pipeline article.is-complete,
+.settings-update-pipeline article.is-active {
+  color: var(--accent);
+}
+
+.settings-update-pipeline article.is-complete > span {
+  border-color: color-mix(in srgb, var(--success) 35%, var(--border-subtle));
+  background: color-mix(in srgb, var(--success) 10%, var(--surface-raised));
+  color: var(--success);
+}
+
+.settings-update-pipeline article.is-active > span {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+}
+
+.settings-update-pipeline article.is-active svg {
+  animation: settings-update-spin 1.1s linear infinite;
+}
+
+.settings-update-pipeline article.is-error {
+  color: var(--danger);
+}
+
+.settings-update-pipeline article.is-error > span {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border-subtle));
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface-raised));
+}
+
+@keyframes settings-update-spin {
+  to { transform: rotate(360deg); }
+}
+
+.settings-update-progress {
+  padding: 13px 16px;
+}
+
+.settings-update-progress > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 9px;
+}
+
+.settings-update-progress progress {
+  width: 100%;
+  height: 8px;
+  margin-top: 8px;
+}
+
+.settings-update-progress p {
+  margin: 5px 0 0;
+  color: var(--text-tertiary);
+  font-size: 8px;
+}
+
+.settings-update-feedback {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--success) 24%, var(--border-subtle));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--success) 6%, var(--surface-raised));
+  color: var(--success);
+  font-size: 9px;
+}
+
+.settings-update-feedback.is-error {
+  border-color: color-mix(in srgb, var(--danger) 24%, var(--border-subtle));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface-raised));
+  color: var(--danger);
+}
+
+.settings-update-policy,
+.settings-update-current,
+.settings-update-release,
+.settings-update-runtime {
+  padding: 16px;
+}
+
+.settings-update-policy > header,
+.settings-update-current > header,
+.settings-update-release > header,
+.settings-update-runtime > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-update-current > header > svg,
+.settings-update-release > header > svg {
+  color: var(--accent);
+}
+
+.settings-update-policy-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, .8fr) minmax(0, 1.2fr);
+  gap: 12px;
+  margin-top: 13px;
+}
+
+.settings-update-channel,
+.settings-update-manifest {
+  display: grid;
+  gap: 6px;
+}
+
+.settings-update-channel > span,
+.settings-update-manifest > span {
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.settings-update-manifest input {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  font-size: 10px;
+}
+
+.settings-update-manifest small {
+  color: var(--text-tertiary);
+  font-size: 8px;
+}
+
+.settings-update-toggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.settings-update-toggles label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  background: var(--surface-muted);
+}
+
+.settings-update-toggles strong {
+  display: block;
+  font-size: 9px;
+}
+
+.settings-update-toggles small {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.settings-update-version-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.settings-update-version-grid > div {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  background: var(--surface-muted);
+}
+
+.settings-update-version-grid span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.settings-update-version-grid strong {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-update-current dl,
+.settings-update-runtime dl {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.settings-update-current dl div,
+.settings-update-runtime dl div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 9px;
+}
+
+.settings-update-current dt,
+.settings-update-runtime dt {
+  color: var(--text-tertiary);
+}
+
+.settings-update-current dd,
+.settings-update-runtime dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-update-release pre {
+  max-height: 300px;
+  margin: 13px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.settings-update-release > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.settings-update-no-notes {
+  margin-top: 13px !important;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.settings-update-empty {
+  display: grid;
+  place-items: center;
+  min-height: 170px;
+  margin-top: 13px;
+  padding: 24px;
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+.settings-update-empty strong {
+  margin-top: 8px;
+  color: var(--text-primary);
+  font-size: 10px;
+}
+
+.settings-update-empty p {
+  max-width: 340px;
+  font-size: 9px;
+}
+
+@media (max-width: 900px) {
+  .settings-update-policy-grid { grid-template-columns: 1fr; }
+  .settings-update-version-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 680px) {
+  .settings-update-overview,
+  .settings-update-policy > header,
+  .settings-update-current > header,
+  .settings-update-release > header,
+  .settings-update-runtime > header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .settings-update-overview > div:last-child { align-items: stretch; flex-direction: column; }
+  .settings-update-toggles { grid-template-columns: 1fr; }
+  .settings-update-pipeline { grid-template-columns: 1fr; gap: 8px; }
+  .settings-update-pipeline article { grid-template-columns: 30px minmax(0, 1fr); justify-items: start; text-align: left; }
+  .settings-update-pipeline article > i { display: none; }
+  .settings-update-current dl div,
+  .settings-update-runtime dl div { grid-template-columns: 1fr; }
+}

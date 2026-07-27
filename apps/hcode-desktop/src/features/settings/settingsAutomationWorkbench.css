@@ -1,0 +1,386 @@
+.settings-automation-workbench {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-automation-overview,
+.settings-automation-templates,
+.settings-automation-editor,
+.settings-automation-list,
+.settings-automation-runtime,
+.settings-automation-readonly,
+.settings-automation-policy {
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: var(--surface-raised);
+  box-shadow: 0 12px 36px color-mix(in srgb, #000 7%, transparent);
+}
+
+.settings-automation-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.settings-automation-overview > div {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.settings-automation-overview-icon,
+.settings-automation-row-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+  color: var(--accent);
+}
+
+.settings-automation-overview-icon {
+  width: 42px;
+  height: 42px;
+}
+
+.settings-automation-overview h2,
+.settings-automation-templates h2,
+.settings-automation-editor h2,
+.settings-automation-list h2,
+.settings-automation-runtime h2,
+.settings-automation-readonly h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.settings-automation-overview p,
+.settings-automation-templates p,
+.settings-automation-editor p,
+.settings-automation-list p,
+.settings-automation-runtime p,
+.settings-automation-readonly p,
+.settings-automation-policy p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.settings-automation-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-automation-metrics > div {
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-muted) 82%, var(--surface-raised));
+}
+
+.settings-automation-metrics span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.settings-automation-metrics strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 18px;
+  letter-spacing: -.03em;
+}
+
+.settings-automation-policy,
+.settings-automation-readonly {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 16px;
+}
+
+.settings-automation-policy {
+  border-color: color-mix(in srgb, var(--warning) 28%, var(--border-subtle));
+  background: color-mix(in srgb, var(--warning) 6%, var(--surface-raised));
+  color: var(--warning);
+}
+
+.settings-automation-policy strong,
+.settings-automation-readonly strong {
+  color: var(--text-primary);
+  font-size: 11px;
+}
+
+.settings-automation-templates,
+.settings-automation-editor,
+.settings-automation-list,
+.settings-automation-runtime {
+  padding: 16px;
+}
+
+.settings-automation-templates > header,
+.settings-automation-editor > header,
+.settings-automation-list > header,
+.settings-automation-runtime > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-automation-templates > header > svg {
+  color: var(--accent);
+}
+
+.settings-automation-templates > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.settings-automation-templates button {
+  display: grid;
+  min-height: 96px;
+  padding: 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.settings-automation-templates button:hover {
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface-muted));
+}
+
+.settings-automation-templates strong {
+  font-size: 10px;
+}
+
+.settings-automation-templates span {
+  margin-top: 5px;
+  color: var(--text-secondary);
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.settings-automation-templates small {
+  align-self: end;
+  justify-self: start;
+  margin-top: 9px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--accent);
+  font-size: 8px;
+}
+
+.settings-automation-editor > header > span {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.settings-automation-editor > header > span.is-enabled {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.settings-automation-editor .settings-control-grid {
+  margin-top: 14px;
+}
+
+.settings-automation-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.settings-automation-validation {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--success) 24%, var(--border-subtle));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--success) 6%, var(--surface-raised));
+  color: var(--success);
+  font-size: 9px;
+}
+
+.settings-automation-editor .settings-button-row {
+  margin-top: 12px;
+}
+
+.settings-automation-editor .settings-button-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-automation-path {
+  margin-top: 10px !important;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--surface-muted);
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 8px !important;
+}
+
+.settings-automation-list > header > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-automation-list > header label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 260px;
+  min-height: 31px;
+  padding: 0 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--surface-muted);
+  color: var(--text-tertiary);
+}
+
+.settings-automation-list > header input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 9px;
+}
+
+.settings-automation-list > div,
+.settings-automation-runtime > div {
+  display: grid;
+  gap: 7px;
+  margin-top: 13px;
+}
+
+.settings-automation-list article,
+.settings-automation-runtime article {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  background: var(--surface-muted);
+}
+
+.settings-automation-list article.is-disabled {
+  opacity: .66;
+}
+
+.settings-automation-row-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.settings-automation-list article strong,
+.settings-automation-runtime article strong {
+  font-size: 10px;
+}
+
+.settings-automation-list article p,
+.settings-automation-runtime article p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 8px;
+}
+
+.settings-automation-list article > div:last-child {
+  display: flex;
+  gap: 6px;
+}
+
+.settings-automation-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.settings-automation-tags span {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-raised));
+  color: var(--text-tertiary);
+  font-size: 8px;
+}
+
+.settings-automation-runtime > header > span {
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.settings-automation-empty {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  padding: 24px;
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+.settings-automation-empty strong {
+  margin-top: 8px;
+  color: var(--text-primary);
+  font-size: 10px;
+}
+
+.settings-automation-empty p {
+  max-width: 320px;
+  font-size: 9px;
+}
+
+.settings-automation-readonly {
+  min-height: 110px;
+  align-items: center;
+  color: var(--accent);
+}
+
+@media (max-width: 880px) {
+  .settings-automation-templates > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-automation-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 680px) {
+  .settings-automation-overview,
+  .settings-automation-templates > header,
+  .settings-automation-editor > header,
+  .settings-automation-list > header,
+  .settings-automation-runtime > header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .settings-automation-templates > div { grid-template-columns: 1fr; }
+  .settings-automation-list > header > div:last-child { align-items: stretch; flex-direction: column; }
+  .settings-automation-list > header label { min-width: 0; }
+  .settings-automation-list article,
+  .settings-automation-runtime article { grid-template-columns: 34px minmax(0, 1fr); }
+  .settings-automation-list article > div:last-child { grid-column: 1 / -1; }
+}

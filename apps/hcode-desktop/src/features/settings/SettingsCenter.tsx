@@ -7,6 +7,7 @@ import { WindowControls } from "../layout/WindowControls";
 import { settingsSections } from "./settingsCatalog";
 import { settingsPageDescription, settingsPageLabel, settingsSectionLabel } from "./settingsCatalogI18n";
 import { SettingsDiagnosticsDrawer } from "./SettingsDiagnosticsDrawer";
+import { findSettingsFieldTarget } from "./settingsFieldTargets";
 import { SettingsPage } from "./SettingsPage";
 import {
   searchSettingsFields,
@@ -21,6 +22,7 @@ import {
   SettingsWorkbenchToolbar,
   useSettingsWorkbench,
 } from "./SettingsWorkbench";
+import "./settingsFieldTargets.css";
 
 function findPage(pageId: SettingsPageId): SettingsPageDefinition {
   const page = settingsSections.flatMap((section) => section.pages).find((item) => item.id === pageId);
@@ -69,6 +71,7 @@ function SettingsCenterContent({
   const { advancedMode, requestNavigation } = useSettingsWorkbench();
   const [query, setQuery] = useState("");
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
+  const [fieldNavigationRevision, setFieldNavigationRevision] = useState(0);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const page = findPage(activePage);
   const selectedField = selectedFieldId
@@ -102,18 +105,30 @@ function SettingsCenterContent({
 
   useEffect(() => {
     if (!selectedField || selectedField.pageId !== activePage) return;
+    let highlightedTarget: HTMLElement | null = null;
+    let highlightTimer: number | null = null;
     const timer = window.setTimeout(() => {
-      const escaped = selectedField.id.replace(/"/g, "\\\"");
-      const target = document.querySelector<HTMLElement>(`[data-setting-id="${escaped}"]`);
+      const target = findSettingsFieldTarget(selectedField.id);
       if (target) {
+        if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+        highlightedTarget = target;
+        target.classList.add("settings-field-target-active");
         target.scrollIntoView({ behavior: "smooth", block: "center" });
         target.focus({ preventScroll: true });
+        highlightTimer = window.setTimeout(() => {
+          target.classList.remove("settings-field-target-active");
+          highlightedTarget = null;
+        }, 1900);
       } else {
         document.querySelector<HTMLElement>(".settings-page-body")?.scrollIntoView({ block: "start" });
       }
     }, 60);
-    return () => window.clearTimeout(timer);
-  }, [activePage, selectedField]);
+    return () => {
+      window.clearTimeout(timer);
+      if (highlightTimer !== null) window.clearTimeout(highlightTimer);
+      highlightedTarget?.classList.remove("settings-field-target-active");
+    };
+  }, [activePage, fieldNavigationRevision, selectedField]);
 
   const runtimeState = runtime.connection.status;
   const runtimeLabel = runtimeState === "error"
@@ -133,6 +148,7 @@ function SettingsCenterContent({
     if (definition.pageId !== activePage && !(await requestNavigation())) return;
     setActivePage(definition.pageId);
     setSelectedFieldId(definition.id);
+    setFieldNavigationRevision((current) => current + 1);
     setQuery("");
   }
 

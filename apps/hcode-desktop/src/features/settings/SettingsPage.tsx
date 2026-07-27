@@ -13,12 +13,6 @@ import { useSettingsWorkbench } from "./SettingsWorkbench";
 import { PluginsSettings } from "./pages/PluginsSettings";
 import { SkillsSettings } from "./pages/SkillsSettings";
 import {
-  DocsSettingsPanel,
-  HarmonySettingsPanel,
-  LicenseTelemetrySettingsPanel,
-  VersionSettingsPanel,
-} from "./pages/ProductSettingsPanels";
-import {
   AppearancePreferencesSettings,
   GeneralPreferencesSettings,
 } from "./pages/GeneralAppearanceSettings";
@@ -29,11 +23,12 @@ import { PermissionsPreferencesSettings } from "./pages/PermissionsPreferencesSe
 import { McpManagementSettings } from "./pages/McpManagementSettings";
 import { BotManagementSettings } from "./pages/BotManagementSettings";
 import { HooksManagementSettings } from "./pages/HooksManagementSettings";
-import {
-  DataExportSettings,
-  TelemetrySettings,
-  UpdateSettings,
-} from "./pages/DataPrivacyUpdateSettings";
+import { HarmonyEnvironmentSettings } from "./pages/HarmonyEnvironmentSettings";
+import { DocsIndexSettings } from "./pages/DocsIndexSettings";
+import { DataGovernanceSettings } from "./pages/DataGovernanceSettings";
+import { TelemetryWorkbenchSettings } from "./pages/TelemetryWorkbenchSettings";
+import { UpdateWorkbenchSettings } from "./pages/UpdateWorkbenchSettings";
+import { LicenseInventorySettings, VersionDiagnosticsSettings } from "./pages/ProductInfoSettings";
 
 export function SettingsPage({
   onOpenWorkspace,
@@ -72,21 +67,21 @@ export function SettingsPage({
       case "hooks":
         return <HooksManagementSettings runtime={runtime} />;
       case "harmony":
-        return <HarmonySettingsPanel runtime={runtime} />;
+        return <HarmonyEnvironmentSettings runtime={runtime} />;
       case "openharmonyDocs":
-        return <DocsSettingsPanel runtime={runtime} />;
+        return <DocsIndexSettings runtime={runtime} />;
       case "skills":
         return <SkillsSettings runtime={runtime} />;
       case "data":
-        return <DataExportSettings runtime={runtime} />;
+        return <DataGovernanceSettings runtime={runtime} />;
       case "telemetry":
-        return <TelemetrySettings runtime={runtime} />;
+        return <TelemetryWorkbenchSettings runtime={runtime} />;
       case "updates":
-        return <UpdateSettings runtime={runtime} />;
+        return <UpdateWorkbenchSettings runtime={runtime} />;
       case "licenses":
-        return <LicenseTelemetrySettingsPanel mode="licenses" runtime={runtime} />;
+        return <LicenseInventorySettings runtime={runtime} />;
       case "version":
-        return <VersionSettingsPanel mode="version" runtime={runtime} />;
+        return <VersionDiagnosticsSettings runtime={runtime} />;
       default:
         return (
           <section className="settings-field-group settings-empty-page">
@@ -118,7 +113,7 @@ export function SettingsPage({
         {selectedField ? (
           <section
             className={`settings-field-location${selectedOrigin?.locked ? " is-locked" : ""}`}
-            data-setting-id={selectedField.id}
+            data-search-field-id={selectedField.id}
             tabIndex={-1}
             aria-label={`已定位到 ${selectedField.label}`}
           >

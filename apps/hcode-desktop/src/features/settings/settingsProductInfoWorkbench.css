@@ -1,0 +1,522 @@
+.settings-license-workbench,
+.settings-version-workbench {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-license-overview,
+.settings-license-boundary,
+.settings-license-inventory,
+.settings-license-checklist,
+.settings-version-overview,
+.settings-version-build,
+.settings-version-runtime,
+.settings-version-actions,
+.settings-version-surface {
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: var(--surface-raised);
+  box-shadow: 0 12px 36px color-mix(in srgb, #000 7%, transparent);
+}
+
+.settings-license-overview,
+.settings-version-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.settings-license-overview > div,
+.settings-version-overview > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.settings-license-overview-icon,
+.settings-license-item-icon,
+.settings-version-overview-icon,
+.settings-version-surface article > span {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+  color: var(--accent);
+}
+
+.settings-license-overview-icon,
+.settings-version-overview-icon {
+  width: 42px;
+  height: 42px;
+}
+
+.settings-license-overview h2,
+.settings-license-inventory h2,
+.settings-license-checklist h2,
+.settings-version-overview h2,
+.settings-version-build h2,
+.settings-version-runtime h2,
+.settings-version-actions h2,
+.settings-version-surface h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.settings-license-overview p,
+.settings-license-inventory p,
+.settings-license-checklist p,
+.settings-license-boundary p,
+.settings-version-overview p,
+.settings-version-build p,
+.settings-version-runtime p,
+.settings-version-actions p,
+.settings-version-surface p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.settings-license-overview button,
+.settings-version-overview button,
+.settings-version-runtime button,
+.settings-version-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.settings-license-metrics,
+.settings-version-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-license-metrics > div,
+.settings-version-metrics > div {
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-muted) 82%, var(--surface-raised));
+}
+
+.settings-license-metrics span,
+.settings-version-metrics span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.settings-license-metrics strong,
+.settings-version-metrics strong {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 18px;
+  letter-spacing: -.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-license-feedback,
+.settings-version-feedback {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--success) 24%, var(--border-subtle));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--success) 6%, var(--surface-raised));
+  color: var(--success);
+  font-size: 9px;
+}
+
+.settings-license-feedback.is-error,
+.settings-version-feedback.is-error {
+  border-color: color-mix(in srgb, var(--danger) 24%, var(--border-subtle));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface-raised));
+  color: var(--danger);
+}
+
+.settings-license-boundary {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-color: color-mix(in srgb, var(--warning) 28%, var(--border-subtle));
+  background: color-mix(in srgb, var(--warning) 6%, var(--surface-raised));
+  color: var(--warning);
+}
+
+.settings-license-boundary strong {
+  color: var(--text-primary);
+  font-size: 10px;
+}
+
+.settings-license-inventory,
+.settings-license-checklist,
+.settings-version-build,
+.settings-version-runtime,
+.settings-version-actions,
+.settings-version-surface {
+  padding: 16px;
+}
+
+.settings-license-inventory > header,
+.settings-license-checklist > header,
+.settings-version-build > header,
+.settings-version-runtime > header,
+.settings-version-actions > header,
+.settings-version-surface > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-license-inventory > header > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-license-inventory > header label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 240px;
+  min-height: 31px;
+  padding: 0 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--surface-muted);
+  color: var(--text-tertiary);
+}
+
+.settings-license-inventory > header input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 9px;
+}
+
+.settings-license-inventory > div,
+.settings-license-checklist > div,
+.settings-version-surface > div {
+  display: grid;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.settings-license-inventory article {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.settings-license-item-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.settings-license-inventory article strong,
+.settings-license-checklist article strong,
+.settings-version-surface article strong {
+  font-size: 10px;
+}
+
+.settings-license-inventory article > em {
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 8px;
+  font-style: normal;
+}
+
+.settings-license-inventory article > em.is-missing {
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  color: var(--warning);
+}
+
+.settings-license-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.settings-license-tags span {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-tertiary);
+  font-size: 8px;
+}
+
+.settings-license-checklist > header > svg,
+.settings-version-build > header > svg,
+.settings-version-actions > header > svg {
+  color: var(--accent);
+}
+
+.settings-license-checklist article {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  background: var(--surface-muted);
+}
+
+.settings-license-checklist article > span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--surface-raised);
+  color: var(--text-tertiary);
+}
+
+.settings-license-checklist article.is-ready > span {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.settings-license-checklist article.is-warning > span {
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  color: var(--warning);
+}
+
+.settings-license-empty,
+.settings-version-empty {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  padding: 24px;
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+.settings-license-empty strong,
+.settings-version-empty strong {
+  margin-top: 8px;
+  color: var(--text-primary);
+  font-size: 10px;
+}
+
+.settings-license-empty p,
+.settings-version-empty p {
+  max-width: 340px;
+  font-size: 9px;
+}
+
+.settings-version-overview > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-version-overview > div:last-child > span {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.settings-version-overview > div:last-child > span.is-ready {
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.settings-version-overview > div:last-child > span.is-error {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+}
+
+.settings-version-build dl {
+  display: grid;
+  gap: 8px;
+  margin: 13px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.settings-version-build dl div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 9px;
+}
+
+.settings-version-build dt {
+  color: var(--text-tertiary);
+}
+
+.settings-version-build dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-version-runtime-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.settings-version-runtime-grid article {
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.settings-version-runtime-grid article.is-ready {
+  border-color: color-mix(in srgb, var(--success) 26%, var(--border-subtle));
+}
+
+.settings-version-runtime-grid article.is-error {
+  border-color: color-mix(in srgb, var(--danger) 26%, var(--border-subtle));
+}
+
+.settings-version-runtime-grid span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.settings-version-runtime-grid strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+}
+
+.settings-version-runtime-grid code {
+  display: block;
+  margin-top: 7px;
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-version-issues {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.settings-version-issues p {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface-muted));
+  color: var(--danger);
+  font-size: 9px;
+}
+
+.settings-version-actions > div:nth-of-type(1) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.settings-version-actions pre {
+  max-height: 360px;
+  margin: 12px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  line-height: 1.55;
+}
+
+.settings-version-surface > div {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.settings-version-surface article {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.settings-version-surface article > span {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+@media (max-width: 980px) {
+  .settings-license-metrics,
+  .settings-version-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-version-runtime-grid { grid-template-columns: 1fr; }
+  .settings-version-surface > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 680px) {
+  .settings-license-overview,
+  .settings-license-inventory > header,
+  .settings-license-checklist > header,
+  .settings-version-overview,
+  .settings-version-build > header,
+  .settings-version-runtime > header,
+  .settings-version-actions > header,
+  .settings-version-surface > header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .settings-license-inventory > header > div:last-child,
+  .settings-version-overview > div:last-child { align-items: stretch; flex-direction: column; }
+  .settings-license-inventory > header label { min-width: 0; }
+  .settings-license-inventory article { grid-template-columns: 36px minmax(0, 1fr); }
+  .settings-license-inventory article > em { grid-column: 1 / -1; }
+  .settings-version-build dl div { grid-template-columns: 1fr; }
+  .settings-version-surface > div { grid-template-columns: 1fr; }
+}
